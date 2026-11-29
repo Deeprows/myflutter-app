@@ -80,10 +80,12 @@
     "league": "LaLiga - Spain",
     "kickoff": "2026-11-29T14:00:00+01:00",
     "duration": 130,
-    "url": "",
-    "altUrl": "",
+    "url": "https://streamtp99a.sbs/return/dsports-fullHD-recomendado.html",
+    "altUrl": "https://streamtp99a.sbs/global1.php?stream=espndeportes",
     "homeLogo": "532",
-    "awayLogo": "727"
+    "awayLogo": "727",
+    "altUrl2": "https://abisnews.com/arena1premiumserbia.php",
+    "altUrl3": "https://abisnews.com/espn.php"
   },
   {
     "id": "8",
