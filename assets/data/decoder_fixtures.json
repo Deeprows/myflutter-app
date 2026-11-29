@@ -76,10 +76,12 @@
     "league": "Premier League - England",
     "kickoff": "2026-11-29T17:30:00+01:00",
     "duration": 130,
-    "url": "",
-    "altUrl": "",
+    "url": "https://streamtp99a.sbs/global1.php?stream=espn",
+    "altUrl": "https://abisnews.com/skysport8nz.php",
     "homeLogo": "42",
-    "awayLogo": "50"
+    "awayLogo": "50",
+    "altUrl2": "https://abisnews.com/skymainevent.php",
+    "altUrl3": "https://abisnews.com/skymainevent.php"
   },
   {
     "id": "7",
