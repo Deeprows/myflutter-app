@@ -48,10 +48,12 @@
     "league": "Premier League - England",
     "kickoff": "2026-11-29T15:05:00+01:00",
     "duration": 130,
-    "url": "",
-    "altUrl": "",
+    "url": "https://abisnews.com/sky1nz.php",
+    "altUrl": "https://abisnews.com/arenasport1hr.php",
     "homeLogo": "36",
-    "awayLogo": "35"
+    "awayLogo": "35",
+    "altUrl2": "https://vivtops.st/frame/espn-401879228?source=0",
+    "altUrl3": "https://embedme.st/play/game-soccer_401879228.php"
   },
   {
     "id": "5",
