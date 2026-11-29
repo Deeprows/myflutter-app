@@ -102,10 +102,12 @@
     "league": "LaLiga - Spain",
     "kickoff": "2026-11-29T16:15:00+01:00",
     "duration": 130,
-    "url": "",
-    "altUrl": "",
+    "url": "https://streamtp99a.sbs/return/dsports-fullHD-recomendado.html",
+    "altUrl": "https://streamtp99a.sbs/global1.php?stream=espnplus2",
     "homeLogo": "560",
-    "awayLogo": "529"
+    "awayLogo": "529",
+    "altUrl2": "https://streamtp99a.sbs/global1.php?stream=espndeportes",
+    "altUrl3": "https://vivtops.st/frame/espn-401882794?source=0"
   },
   {
     "id": "9",
