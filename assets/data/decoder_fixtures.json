@@ -130,9 +130,11 @@
     "league": "LaLiga - Spain",
     "kickoff": "2026-11-29T21:00:00+01:00",
     "duration": 130,
-    "url": "",
-    "altUrl": "",
+    "url": "https://streamtp99a.sbs/global1.php?stream=espn3",
+    "altUrl": "https://streamtp99a.sbs/global1.php?stream=espndeportes",
     "homeLogo": "548",
-    "awayLogo": "536"
+    "awayLogo": "536",
+    "altUrl2": "https://abisnews.com/espn.php",
+    "altUrl3": "https://vivtops.st/frame/espn-401882788?source=0"
   }
 ]
