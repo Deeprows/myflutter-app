@@ -35,9 +35,11 @@
     "kickoff": "2026-11-29T15:05:00+01:00",
     "duration": 130,
     "url": "https://abisnews.com/skyelectnz.php",
-    "altUrl": "",
+    "altUrl": "https://embedme.st/play/game-soccer_401879230.php",
     "homeLogo": "52",
-    "awayLogo": "64"
+    "awayLogo": "64",
+    "altUrl2": "https://abisnews.com/arenasport8hr.php",
+    "altUrl3": "https://streamtp99a.sbs/global1.php?stream=espn"
   },
   {
     "id": "4",
