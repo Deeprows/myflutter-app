@@ -73,6 +73,13 @@ class AppConfig {
   static const tvUrl =
       'https://raw.githubusercontent.com/Deeprows/myflutter-app/main/assets/data/tv.json';
 
+  /// ---- Matchora replays ---------------------------------------------------
+  ///
+  /// Finished games to watch again. The Highlights screen calls
+  /// `<replaysBase>/api/v1/replays` and plays `<replaysBase>/embed/replay/<id>`
+  /// in the app player (so the ad shield applies). Empty = Replays pill hidden.
+  static const replaysBase = 'https://matchora.st';
+
   /// ---- IPTV Nexus (static JSON API, no key / auth) ----------------------
   ///
   /// Live channels with health data. The app downloads
