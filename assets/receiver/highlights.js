@@ -21,14 +21,14 @@ async function fetchPage(cursor,gen){
  return {items:json.replays.filter(x=>x&&x.id!=null&&x.home),next:json.next?String(json.next):null};
 }
 async function load(reset=true){
- if(loading||moreLoading)return;
- if(reset){generation++;items=[];next=null;render();loading=true;}else{if(!next)return;moreLoading=true;}
+ if(!reset&&(loading||moreLoading||!next))return;
+ if(reset){generation++;items=[];next=null;render();loading=true;}else{moreLoading=true;}
  const gen=generation;status(reset?'Loading Matchora replays…':'Loading older replays…');
  try{const page=await fetchPage(reset?null:next,gen);if(!page)return;
   if(reset)items=page.items;else{const seen=new Set(items.map(x=>String(x.id)));items=[...items,...page.items.filter(x=>!seen.has(String(x.id)))];}
   next=page.next;render();
  }catch(e){if(gen===generation){status(items.length?'Could not refresh replays.':'Matchora replays are temporarily unavailable. Check your connection and try again.');}}
- finally{loading=false;moreLoading=false;const b=$('hlMore');if(b){b.hidden=!next;b.disabled=false;b.textContent='Load older replays';}}
+ finally{if(gen===generation){loading=false;moreLoading=false;const b=$('hlMore');if(b){b.hidden=!next;b.disabled=false;b.textContent='Load older replays';}}}
 }
 function status(t){const s=$('hlStatus');if(s){s.textContent=t;s.hidden=false;}}
 function sports(){
