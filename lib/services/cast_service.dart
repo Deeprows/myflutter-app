@@ -75,6 +75,7 @@ class CastService extends ChangeNotifier {
 
   /// TV volume 0-100, or -1 when the TV does not report it.
   int tvVolume = -1;
+  bool tvMuted = false;
   Duration position = Duration.zero;
   Duration duration = Duration.zero;
   final List<CastDevice> savedDevices = [];
@@ -871,6 +872,8 @@ class CastService extends ChangeNotifier {
   Future<void> stop() async {
     _backup = null; // the person stopped it: no automatic backup
     final d = device;
+    // A Kodi stays connected to the remote after Stop (it only stops the video).
+    final keepKodi = d != null && _kodiMode && _kodiPort != null ? d : null;
     if (d != null && _kodiMode && _kodiPort != null) {
       try {
         final id = _kodiPlayerId ?? await _kodiActivePlayer();
@@ -882,6 +885,10 @@ class CastService extends ChangeNotifier {
       await _soapQuiet(d.avControl, d.avType, 'Stop', '<InstanceID>0</InstanceID>');
     }
     _cleanup();
+    if (keepKodi != null) {
+      device = keepKodi;
+      _kodiMode = true;
+    }
     notifyListeners();
   }
 
@@ -969,6 +976,202 @@ class CastService extends ChangeNotifier {
   }
 
   bool get tvVolumeSupported => _kodiMode || device?.rcControl != null;
+
+  // ------------------------------------------- Deeprowss remote (TV / Kodi)
+
+  /// Kodi that answers on its web control: the remote can drive it (arrows,
+  /// OK, Back, Home, volume...) even when nothing is playing.
+  bool get kodiRemote => _kodiMode && _kodiPort != null && device != null;
+
+  /// True when the Deeprowss remote has something to control: a TV / Kodi that
+  /// is playing, or a Kodi that is connected.
+  bool get remoteReady => device != null && (casting || kodiRemote);
+
+  /// A backup stream is waiting for this cast.
+  bool get hasBackup => (_backup?.url ?? '').trim().isNotEmpty;
+
+  /// Casts the backup stream to the same TV now.
+  bool switchToBackupStream() {
+    final d = device;
+    final b = _backup;
+    if (d == null || b == null || (b.url ?? '').trim().isEmpty) return false;
+    _backup = null;
+    unawaited(castUrl(d, b.url!.trim(),
+        title: b.title, kind: b.kind, referer: b.referer, userAgent: b.userAgent));
+    notifyListeners();
+    return true;
+  }
+
+  /// Connects the remote to a Kodi without playing anything. Plain DLNA TVs
+  /// cannot be navigated from a phone, so they become remote-ready once a
+  /// video is cast to them.
+  Future<bool> connectRemote(CastDevice d) async {
+    if (!d.isKodi) return false;
+    if (casting && device?.host != d.host) await stop();
+    kodiNeedsLogin = false;
+    kodiHint = null;
+    error = null;
+    connecting = true;
+    notifyListeners();
+    try {
+      await _loadKodiLogin();
+      final port = await _findKodi(d.host);
+      if (port == null) {
+        kodiHint = kodiNeedsLogin
+            ? 'Kodi is asking for its web login. Enter the username and password from Kodi → Settings → Services → Control.'
+            : 'Kodi is not accepting remote control yet. On the laptop open Kodi → Settings → Services → Control and turn ON "Allow remote control via HTTP" (port 8080). Then try again.';
+        return false;
+      }
+      _kodiPort = port;
+      _kodiMode = true;
+      device = d;
+      unawaited(refreshTvVolume());
+      return true;
+    } catch (e) {
+      _log('Kodi remote connect failed: $e');
+      error = e is TimeoutException ? 'Kodi did not answer. Is Kodi open?' : 'Could not reach Kodi.';
+      return false;
+    } finally {
+      connecting = false;
+      notifyListeners();
+    }
+  }
+
+  /// Ends the remote session: stops a running cast, or just forgets the Kodi.
+  Future<void> disconnectRemote() async {
+    if (casting) {
+      await stop();
+    }
+    _cleanup();
+    notifyListeners();
+  }
+
+  static const _kodiInputs = {
+    'up': 'Input.Up',
+    'down': 'Input.Down',
+    'left': 'Input.Left',
+    'right': 'Input.Right',
+    'enter': 'Input.Select',
+    'back': 'Input.Back',
+    'home': 'Input.Home',
+    'menu': 'Input.ContextMenu',
+  };
+  static const _kodiActions = {
+    'chup': 'pageup',
+    'chdown': 'pagedown',
+    'fullscreen': 'fullscreen',
+  };
+
+  /// Whether [remoteKey] can do something for this key right now.
+  bool remoteKeySupported(String key) {
+    if (device == null) return false;
+    if (kodiRemote) {
+      return _kodiInputs.containsKey(key) ||
+          _kodiActions.containsKey(key) ||
+          key == 'rewind' ||
+          key == 'forward' ||
+          key.startsWith('win:');
+    }
+    return casting && (key == 'rewind' || key == 'forward');
+  }
+
+  /// One remote key. Kodi: real navigation through its JSON-RPC. Plain TVs:
+  /// only the +/-10 s skip while playing.
+  Future<bool> remoteKey(String key) async {
+    final d = device;
+    if (d == null) return false;
+    if (kodiRemote) {
+      final port = _kodiPort!;
+      try {
+        final input = _kodiInputs[key];
+        if (input != null) {
+          await _rpc(d.host, port, input);
+          return true;
+        }
+        final action = _kodiActions[key];
+        if (action != null) {
+          await _rpc(d.host, port, 'Input.ExecuteAction', {'action': action});
+          return true;
+        }
+        if (key == 'rewind' || key == 'forward') {
+          final id = await _kodiActivePlayer();
+          if (id == null) return false;
+          await _rpc(d.host, port, 'Player.Seek', {
+            'playerid': id,
+            'value': {'step': key == 'forward' ? 'smallforward' : 'smallbackward'},
+          });
+          return true;
+        }
+        if (key.startsWith('win:')) {
+          await _rpc(d.host, port, 'GUI.ActivateWindow', {'window': key.substring(4)});
+          return true;
+        }
+      } catch (e) {
+        _log('Kodi key "$key" failed: $e');
+      }
+      return false;
+    }
+    if (casting && (key == 'rewind' || key == 'forward')) {
+      await refreshPosition();
+      if (duration <= Duration.zero) return false;
+      await seekTo(position + Duration(seconds: key == 'forward' ? 10 : -10));
+      return true;
+    }
+    return false;
+  }
+
+  /// Types into Kodi's search / keyboard box.
+  Future<bool> remoteText(String text, {bool submit = false}) async {
+    final d = device;
+    if (d == null || !kodiRemote) return false;
+    try {
+      await _rpc(d.host, _kodiPort!, 'Input.SendText', {'text': text, 'done': submit});
+      return true;
+    } catch (e) {
+      _log('Kodi text failed: $e');
+      return false;
+    }
+  }
+
+  /// Stops the video. A Kodi that is only connected to the remote stays
+  /// connected; a cast session ends as with [stop].
+  Future<void> stopPlayback() async {
+    if (casting) return stop();
+    final d = device;
+    if (d == null || !kodiRemote) return;
+    try {
+      final id = await _kodiActivePlayer();
+      if (id != null) await _rpc(d.host, _kodiPort!, 'Player.Stop', {'playerid': id});
+    } catch (e) {
+      _log('Kodi stop failed: $e');
+    }
+    notifyListeners();
+  }
+
+  /// Turns the TV / Kodi sound off or on.
+  Future<void> toggleTvMute() async {
+    final d = device;
+    if (d == null) return;
+    try {
+      if (kodiRemote) {
+        final r = await _rpc(d.host, _kodiPort!, 'Application.SetMute', {'mute': 'toggle'});
+        tvMuted = r is bool ? r : !tvMuted;
+      } else if (d.rcControl != null) {
+        final want = !tvMuted;
+        await _soap(d.rcControl!, d.rcType!, 'SetMute',
+            '<InstanceID>0</InstanceID><Channel>Master</Channel><DesiredMute>${want ? 1 : 0}</DesiredMute>');
+        tvMuted = want;
+      }
+    } catch (e) {
+      _log('Mute failed: $e');
+    }
+    notifyListeners();
+  }
+
+  /// Volume up / down by [delta] points (0-100).
+  Future<void> nudgeTvVolume(int delta) =>
+      setTvVolume((tvVolume < 0 ? 30 : tvVolume) + delta);
+
 
   /// Opens Android's "Cast screen / Smart View" panel (mirrors the phone
   /// screen to a TV or Chromecast). Used for web embeds, which cannot be sent
@@ -1081,6 +1284,7 @@ class CastService extends ChangeNotifier {
     connecting = false;
     tvPlaying = false;
     tvVolume = -1;
+    tvMuted = false;
     device = null;
     castTitle = '';
     position = Duration.zero;
