@@ -256,12 +256,28 @@ class _HomeScreenState extends State<HomeScreen> {
                 alignment: Alignment.topCenter,
                 child: Padding(
                   padding: const EdgeInsets.only(top: 18),
-                  child: Image.asset(
-                    'assets/icon/logo_header.png',
-                    height: 68,
-                    fit: BoxFit.contain,
-                    filterQuality: FilterQuality.high,
-                    semanticLabel: 'Deeprowss',
+                  child: SizedBox(
+                    width: 72,
+                    height: 72,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Image.asset(
+                          'assets/icon/logo_header.png',
+                          height: 68,
+                          width: 68,
+                          fit: BoxFit.contain,
+                          filterQuality: FilterQuality.high,
+                          semanticLabel: 'Deeprowss',
+                        ),
+                        if (Ui.palette.christmas)
+                          const Positioned(
+                            top: -2,
+                            right: 1,
+                            child: CustomPaint(size: Size(30, 24), painter: _SantaCapPainter()),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -513,4 +529,33 @@ class _PitchPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_PitchPainter old) => old.color != color;
+}
+
+
+/// Tiny Santa hat overlay for the Deeprowss logo in the Christmas theme.
+class _SantaCapPainter extends CustomPainter {
+  const _SantaCapPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final red = Paint()..color = const Color(0xFFC6283D);
+    final white = Paint()..color = const Color(0xFFFFF5E8);
+    final hat = Path()
+      ..moveTo(2, size.height * .78)
+      ..quadraticBezierTo(size.width * .22, size.height * .08, size.width * .76, size.height * .48)
+      ..quadraticBezierTo(size.width * .91, size.height * .60, size.width * .92, size.height * .78)
+      ..close();
+    canvas.drawPath(hat, red);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(1, size.height * .70, size.width * .94, size.height * .23),
+        const Radius.circular(5),
+      ),
+      white,
+    );
+    canvas.drawCircle(Offset(size.width * .83, size.height * .40), 4.2, white);
+  }
+
+  @override
+  bool shouldRepaint(covariant _SantaCapPainter oldDelegate) => false;
 }
