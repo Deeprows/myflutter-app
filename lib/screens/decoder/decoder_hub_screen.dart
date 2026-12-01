@@ -8,6 +8,7 @@ import '../../services/decoder_number.dart';
 import '../../services/stream_resolver.dart';
 import '../../utils/open_channel.dart';
 import '../content_shortcut_screen.dart';
+import '../highlights_screen.dart';
 import '../tv_screen.dart';
 import '../../services/webrtc_mirror_service.dart';
 import '../../theme/app_theme.dart';
@@ -89,6 +90,8 @@ class _DecoderHubScreenState extends State<DecoderHubScreen> {
         return (const DecoderFixturesPage(), 'fixtures');
       case 'movies':
         return (const DecoderMoviesPage(), 'movies');
+      case 'highlights':
+        return (ContentShortcutScreen(title: 'Football Highlights', child: const HighlightsScreen()), 'highlights');
     }
     return null;
   }
@@ -503,6 +506,18 @@ class _DecoderHubScreenState extends State<DecoderHubScreen> {
               await _open(const DecoderFixturesPage(), 'fixtures');
             },
             badge: 'LIVE',
+          ),
+          _featuredCard(
+            Icons.video_library_rounded,
+            'Highlights',
+            'Watch football highlights, goals and match replays.',
+            () => _open(
+              ContentShortcutScreen(
+                title: 'Football Highlights',
+                child: const HighlightsScreen(),
+              ),
+              'highlights',
+            ),
           ),
           // IntrinsicHeight: a stretch Row inside a ListView has unbounded height
           // and throws a layout error, which blanks everything below it.
