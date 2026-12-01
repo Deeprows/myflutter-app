@@ -711,7 +711,7 @@ class _RemoteView extends StatefulWidget {
   /// Set when two targets are connected: label of the one a tap switches to.
   final String? switchLabel;
   final VoidCallback? onSwitch;
-  const _RemoteView({required this.driver, this.switchLabel, this.onSwitch});
+  const _RemoteView({super.key, required this.driver, this.switchLabel, this.onSwitch});
   @override
   State<_RemoteView> createState() => _RemoteViewState();
 }
