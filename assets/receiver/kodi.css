@@ -808,6 +808,7 @@ html.tv .dw-foot{font-size:14px}
   .dw-item{flex-direction:column;align-items:flex-start}
   .dw-seg{justify-content:flex-start}
   .dw-foot{display:none}
+}
 
 /* ======================================================================
    Settings → How to use (guide)
@@ -899,79 +900,8 @@ html.tv .hw-step small,html.tv .hw-tile span,html.tv .hw-hero>p{font-size:15px}
 /* Football replays page */
 #fixturesView .fx-tools{display:flex;justify-content:flex-end;margin:0 0 12px}
 #fixturesView .fx-replays{display:inline-flex;align-items:center;gap:8px;border:1px solid #27beeb70;border-radius:999px;padding:10px 18px;background:linear-gradient(135deg,#19b8e8,#087eaf);color:#04131b;font-weight:800;font-size:14px;cursor:pointer;box-shadow:0 8px 24px #00aadc29}
-#highlightsView{background:linear-gradient(180deg,#050a11c7,#050a11f0),url('https://res.cloudinary.com/hello-tickets/image/upload/c_limit%2Cf_auto%2Cq_auto%2Cw_1300/v1682598050/ajhi8tx2fabe6oeizrep.jpg') center/cover fixed no-repeat}
-#highlightsView .hl-body{max-width:1400px;margin:0 auto;padding:10px 20px 46px}
-#highlightsView .hl-sub{margin:0 0 16px;color:var(--muted);font-size:15px}
-#highlightsView .hl-search{display:flex;align-items:center;gap:10px;max-width:620px;margin:0 0 18px;padding:0 15px;height:48px;border:1px solid var(--line);border-radius:14px;background:#0f1620eb;color:#9ba9b8}
-#highlightsView .hl-search>span{font-size:25px}
-#highlightsView .hl-search input{width:100%;min-width:0;margin:0;padding:0;border:0;outline:0;background:transparent;color:#fff;font-size:15px}
-#highlightsView .hl-status{padding:20px 2px;color:var(--muted);font-size:14px}
-#highlightsView .hl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(245px,1fr));gap:14px}
-#highlightsView .hl-card{display:flex;flex-direction:column;align-items:stretch;min-height:142px;padding:18px;border:1px solid #82a4be33;border-radius:18px;background:linear-gradient(145deg,#121f2ef5,#09111cf7);color:#fff;text-align:left;cursor:pointer;box-shadow:0 12px 30px #0003}
-#highlightsView .hl-card:active{transform:scale(.985)}
-#highlightsView .hl-card-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:15px}
-#highlightsView .hl-tag{color:#67d5f4;font-size:10px;font-weight:900;letter-spacing:1.3px;text-transform:uppercase}
-#highlightsView .hl-date{flex:none;padding:6px 9px;border-radius:999px;background:#ffffff14;color:#b7c4d2;font-size:11px;font-weight:700}
-#highlightsView .hl-title{font-size:17px;font-weight:850;line-height:1.35;overflow-wrap:anywhere}
-#highlightsView .hl-watch{display:flex;justify-content:flex-end;margin-top:auto;padding-top:18px;color:#37c6ee;font-size:12px;font-weight:850}
-html.tv #highlightsView .hl-body{padding:16px 34px 52px}
-html.tv #highlightsView .hl-grid{grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:18px}
-html.tv #highlightsView .hl-card{min-height:170px;padding:22px}
-html.tv #highlightsView .hl-title{font-size:21px}
-@media(max-width:600px){#highlightsView .hl-body{padding:8px 14px 36px}#highlightsView .hl-grid{grid-template-columns:1fr;gap:11px}#highlightsView .hl-card{min-height:126px;padding:15px}}
 
 /* Matchora replay API feed controls and match cards */
-#highlightsView .hl-filter-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 16px;flex-wrap:wrap}
-#highlightsView .hl-sports{display:flex;gap:8px;overflow-x:auto;max-width:100%;padding:2px 0 7px;scrollbar-width:none}
-#highlightsView .hl-sports::-webkit-scrollbar{display:none}
-#highlightsView .hl-sport{flex:none;border:1px solid #ffffff20;border-radius:999px;padding:9px 14px;background:#111b29;color:#d8e5f0;font-size:13px;font-weight:800;cursor:pointer}
-#highlightsView .hl-sport.active{background:#18b6e5;border-color:#18b6e5;color:#06131a}
-#highlightsView .hl-sport small{margin-left:4px;opacity:.72}
-#highlightsView .hl-date-wrap{display:flex;align-items:center;gap:7px;flex:none;padding:7px 10px;border:1px solid #ffffff24;border-radius:12px;background:#111b29;color:#d8e5f0}
-#highlightsView .hl-date-wrap input{width:132px;border:0;outline:0;background:transparent;color:#fff;color-scheme:dark;font:inherit;font-size:12px}
-#highlightsView .hl-date-wrap button{border:0;background:transparent;color:#59d5f6;font-size:11px;font-weight:850;cursor:pointer}
-#highlightsView .hl-day{grid-column:1/-1;padding:12px 2px 0;color:#9daec0;font-size:12px;font-weight:900;letter-spacing:1.1px;text-transform:uppercase}
-#highlightsView .hl-card{min-height:132px;gap:10px}
-#highlightsView .hl-card-teams{display:flex;align-items:center;gap:11px;min-width:0}
-#highlightsView .hl-crest,#highlightsView .hl-crest-fallback{width:38px;height:38px;flex:none;object-fit:contain;border-radius:50%;background:#ffffff0c}
-#highlightsView .hl-crest-fallback{display:grid;place-items:center;color:#b8d5e4;font-size:11px;font-weight:900}
-#highlightsView .hl-card-title{flex:1;min-width:0;font-size:16px;font-weight:900;line-height:1.25}
-#highlightsView .hl-card-league{display:flex;align-items:center;gap:7px;color:#9cacc0;font-size:11px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#highlightsView .hl-card-league img{width:17px;height:17px;object-fit:contain}
-#highlightsView .hl-card-bottom{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto;color:#8396a9;font-size:10px;font-weight:750}
-#highlightsView .hl-more{display:block;margin:20px auto 36px;padding:12px 22px;border:1px solid #ffffff24;border-radius:999px;background:#142235;color:#eaf6ff;font-weight:850;cursor:pointer}
-#highlightsView .hl-more[hidden]{display:none}
-html.tv #highlightsView .hl-card{min-height:150px}
-html.tv #highlightsView .hl-card-title{font-size:19px}
-@media(max-width:600px){#highlightsView .hl-filter-row{align-items:stretch;flex-direction:column}#highlightsView .hl-date-wrap{align-self:flex-start}#highlightsView .hl-card{min-height:122px}}
 
 
 /* Replay cards — consistent grid layout for desktop EXE, hosted receiver and TV. */
-#highlightsView .hl-body{width:100%;max-width:1560px;margin-inline:auto;padding:14px clamp(14px,2.2vw,34px) 48px}
-#highlightsView .hl-grid{display:grid!important;width:100%;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));align-items:stretch;gap:16px}
-#highlightsView .hl-day{grid-column:1/-1;width:100%;margin:8px 0 0;padding:12px 2px 2px;border-bottom:1px solid #ffffff16}
-#highlightsView .hl-card{display:flex!important;position:relative;box-sizing:border-box;width:100%!important;min-width:0;min-height:190px;height:100%;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:0;padding:16px!important;overflow:hidden;border:1px solid #ffffff1c!important;border-radius:18px!important;background:linear-gradient(145deg,#172638 0%,#101a29 58%,#0b1420 100%)!important;color:#f5f8fc!important;text-align:left;white-space:normal;box-shadow:0 10px 26px #0004;transition:transform .18s,border-color .18s,box-shadow .18s}
-#highlightsView .hl-card:hover,#highlightsView .hl-card:focus-visible{transform:translateY(-3px);border-color:#24bde5a8!important;box-shadow:0 14px 32px #0006,0 0 0 1px #24bde533}
-#highlightsView .hl-card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;padding-bottom:12px;border-bottom:1px solid #ffffff12}
-#highlightsView .hl-league{display:flex;align-items:center;gap:7px;min-width:0;color:#9eb3c8;font-size:11px;font-weight:800;letter-spacing:.035em}
-#highlightsView .hl-league b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#highlightsView .hl-league-crest{display:block!important;flex:none;width:19px!important;height:19px!important;max-width:19px!important;max-height:19px!important;object-fit:contain!important}
-#highlightsView .hl-date{flex:none;padding:5px 8px;border:1px solid #ffffff14;border-radius:999px;background:#ffffff0b;color:#b8c7d8;font-size:10px;font-weight:750;white-space:nowrap}
-#highlightsView .hl-matchup{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:9px;min-width:0;flex:1;padding:18px 2px}
-#highlightsView .hl-team{display:flex;min-width:0;flex-direction:column;align-items:center;justify-content:center;gap:9px;text-align:center}
-#highlightsView .hl-team .hl-crest,#highlightsView .hl-team .hl-crest-fallback{display:grid!important;box-sizing:border-box;width:48px!important;height:48px!important;max-width:48px!important;max-height:48px!important;flex:none;object-fit:contain!important;padding:5px;border:1px solid #ffffff18;border-radius:14px;background:#ffffff0b}
-#highlightsView .hl-team .hl-crest-fallback{display:grid;place-items:center;color:#b9d4e8;font-size:11px;font-weight:900}
-#highlightsView .hl-team b{display:-webkit-box;width:100%;min-width:0;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;color:#f2f6fb;font-size:13px;font-weight:850;line-height:1.25;text-align:center;overflow-wrap:anywhere}
-#highlightsView .hl-vs{display:grid;place-items:center;width:34px;height:34px;border:1px solid #26bce54d;border-radius:50%;background:#1bb8e51a;color:#57d9f5;font-size:10px;font-weight:950;letter-spacing:.04em}
-#highlightsView .hl-card-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;padding-top:12px;border-top:1px solid #ffffff12}
-#highlightsView .hl-match-meta{min-width:0;overflow:hidden;color:#91a4b9;font-size:10px;font-weight:700;text-overflow:ellipsis;white-space:nowrap}
-#highlightsView .hl-watch{display:inline-flex;flex:none;align-items:center;justify-content:center;gap:6px;margin:0;padding:8px 11px;border:1px solid #21b9e54d;border-radius:999px;background:#19b9e51a;color:#67def7;font-size:10px;font-weight:900;letter-spacing:.04em;text-transform:uppercase}
-@media(min-width:1100px){#highlightsView .hl-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}}
-@media(min-width:1500px){#highlightsView .hl-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
-@media(max-width:700px){#highlightsView .hl-body{padding:10px 12px 34px}#highlightsView .hl-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#highlightsView .hl-card{min-height:176px;padding:12px!important;border-radius:15px!important}#highlightsView .hl-matchup{gap:5px;padding:14px 0}#highlightsView .hl-team .hl-crest,#highlightsView .hl-team .hl-crest-fallback{width:40px!important;height:40px!important;max-width:40px!important;max-height:40px!important}#highlightsView .hl-team b{font-size:11px}#highlightsView .hl-vs{width:27px;height:27px;font-size:9px}#highlightsView .hl-match-meta{font-size:9px}#highlightsView .hl-watch{padding:7px 8px;font-size:9px}}
-@media(max-width:420px){#highlightsView .hl-grid{grid-template-columns:minmax(0,1fr)}#highlightsView .hl-card{min-height:165px}#highlightsView .hl-team .hl-crest,#highlightsView .hl-team .hl-crest-fallback{width:46px!important;height:46px!important;max-width:46px!important;max-height:46px!important}}
-html.tv #highlightsView .hl-grid{grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:20px}
-html.tv #highlightsView .hl-card{min-height:220px;padding:20px!important}
-html.tv #highlightsView .hl-team .hl-crest,html.tv #highlightsView .hl-team .hl-crest-fallback{width:60px!important;height:60px!important;max-width:60px!important;max-height:60px!important}
-html.tv #highlightsView .hl-team b{font-size:17px}
-html.tv #highlightsView .hl-vs{width:40px;height:40px;font-size:12px}
