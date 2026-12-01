@@ -27,11 +27,28 @@ import '../widgets/cast_button.dart';
 import '../widgets/live_dot.dart';
 import '../widgets/match_chat.dart';
 import '../services/remote_config.dart';
+import '../services/support_gate.dart';
 import '../widgets/movie_card.dart' show MoviePoster;
 import '../widgets/movie_info_panel.dart';
 import '../utils/premium_gate.dart';
 import 'trailer_player_screen.dart';
 import 'browser_screen.dart' show siteOf;
+
+/// One suggestion shown under the player ("more to watch"). [card] draws the
+/// tile (the player gives it the tap handler); [url] is what plays when the
+/// tile is tapped.
+class PlayerRelated {
+  final String title;
+  final String? subtitle;
+  final String url;
+  final Widget Function(VoidCallback onTap) card;
+  const PlayerRelated({
+    required this.title,
+    required this.url,
+    required this.card,
+    this.subtitle,
+  });
+}
 
 /// WebView based player. Plays:
 ///  * m3u8 (hls.js), mpd (dash.js) and direct video files through a built-in
@@ -63,6 +80,9 @@ class PlayerScreen extends StatefulWidget {
   /// TMDB details (overview, cast, ...) instead of the stream help box.
   final Movie? movie;
 
+  /// Related content listed under the player (replays and highlights).
+  final List<PlayerRelated> related;
+
   const PlayerScreen({
     super.key,
     required this.title,
@@ -77,6 +97,7 @@ class PlayerScreen extends StatefulWidget {
     this.isLive = false,
     this.chatMatch,
     this.movie,
+    this.related = const [],
   });
 
   @override
@@ -1018,7 +1039,6 @@ class _PlayerScreenState extends State<PlayerScreen>
   }
 
   Widget _portraitBody(Widget video) {
-    final s = _stream;
     // Match prediction cards explicitly pass chatMatch. Keep comments available
     // on that match page even if a stale remote config disables global chat.
     final match = widget.chatMatch != null;
@@ -1082,97 +1102,108 @@ class _PlayerScreenState extends State<PlayerScreen>
           ] else if (widget.movie != null)
             Expanded(child: _movieBody())
           else
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+            Expanded(child: _defaultBody()),
+        ],
+      ),
+    );
+  }
+
+  /// Opens a suggestion in place of the current player.
+  void _openRelated(PlayerRelated r) {
+    SupportGate.guard(context, () {
+      if (!mounted) return;
+      Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
+        builder: (_) => PlayerScreen(
+          title: r.title,
+          subtitle: r.subtitle,
+          url: r.url,
+          related: widget.related,
+        ),
+      ));
+    });
+  }
+
+  /// Slim controls (stream numbers, reload, rotate) followed by related
+  /// content. Players opened without suggestions keep the title block.
+  Widget _defaultBody() {
+    final current = widget.url.trim();
+    final related =
+        widget.related.where((r) => r.url.trim() != current).toList();
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+      children: [
+        _compactControls(side: 0, top: 8),
+        if (related.isEmpty) ...[
+          const SizedBox(height: 8),
+          Text(widget.title,
+              style: const TextStyle(
+                  fontSize: 20, height: 1.2, fontWeight: FontWeight.w900)),
+          if (widget.subtitle != null) ...[
+            const SizedBox(height: 4),
+            Text(widget.subtitle!,
+                style: TextStyle(
+                    color: Ui.muted,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600)),
+          ],
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Ui.card,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: Ui.line),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(widget.title,
-                    style: const TextStyle(
-                        fontSize: 20,
-                        height: 1.2,
-                        fontWeight: FontWeight.w900)),
-                if (widget.subtitle != null) ...[
-                  const SizedBox(height: 4),
-                  Text(widget.subtitle!,
-                      style: TextStyle(
-                          color: Ui.muted,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600)),
-                ],
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    _Chip(icon: Icons.play_circle_outline_rounded, label: s.label),
-                    if (_sources.length > 1)
-                      _Chip(
-                          icon: Icons.layers_outlined,
-                          label: 'Stream ${_srcIdx + 1} of ${_sources.length}'),
-                  ],
-                ),
-                if (_sources.length > 2) ...[
-                  const SizedBox(height: 12),
-                  _sourcePicker(),
-                ],
-                const SizedBox(height: 18),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _Action(
-                          icon: Icons.refresh_rounded,
-                          label: 'Reload',
-                          onTap: _reload),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _Action(
-                          icon: Icons.swap_horiz_rounded,
-                          label: _sources.length > 1
-                              ? 'Switch ${_srcIdx + 1}/${_sources.length}'
-                              : 'Switch',
-                          enabled: _sources.length > 1,
-                          onTap: _switchSource),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _Action(
-                          icon: Icons.screen_rotation_rounded,
-                          label: 'Rotate',
-                          onTap: _toggleLandscape),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 18),
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: Ui.card,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: Ui.line),
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(Icons.info_outline_rounded, size: 18, color: Ui.muted),
-                      SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          'Stream not loading? Tap Reload, or Switch to try the '
-                          'backup source. Pop-ups, redirects and on-screen ads are blocked '
-                          'automatically.',
-                          style: TextStyle(
-                              color: Ui.muted, fontSize: 12.5, height: 1.45),
-                        ),
-                      ),
-                    ],
+                Icon(Icons.info_outline_rounded, size: 18, color: Ui.muted),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Stream not loading? Tap reload, or pick another stream '
+                    'number. Pop-ups, redirects and on-screen ads are blocked '
+                    'automatically.',
+                    style: TextStyle(
+                        color: Ui.muted, fontSize: 12.5, height: 1.45),
                   ),
                 ),
               ],
             ),
           ),
+        ] else ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(0, 6, 0, 10),
+            child: Row(
+              children: [
+                Container(
+                  width: 4,
+                  height: 14,
+                  decoration: BoxDecoration(
+                    color: Ui.red,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  'MORE TO WATCH',
+                  style: TextStyle(
+                    color: Ui.muted,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 1.2,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          for (final r in related)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: SizedBox(height: 96, child: r.card(() => _openRelated(r))),
+            ),
         ],
-      ),
+      ],
     );
   }
 }
@@ -1228,103 +1259,6 @@ class _ErrorOverlay extends StatelessWidget {
   }
 }
 
-class _Chip extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  const _Chip({required this.icon, required this.label});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: Ui.text.withValues(alpha: .05),
-        borderRadius: BorderRadius.circular(99),
-        border: Border.all(color: Ui.line),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 14, color: Ui.muted),
-          const SizedBox(width: 6),
-          Text(label,
-              style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
-                  color: Ui.muted)),
-        ],
-      ),
-    );
-  }
-}
-
-class _Action extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  final bool enabled;
-  const _Action({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.enabled = true,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Opacity(
-      opacity: enabled ? 1 : .4,
-      child: Material(
-        color: Ui.card,
-        borderRadius: BorderRadius.circular(14),
-        child: InkWell(
-          onTap: enabled ? onTap : null,
-          borderRadius: BorderRadius.circular(14),
-          child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: Ui.line),
-            ),
-            child: Column(
-              children: [
-                Icon(icon, size: 22, color: Ui.text),
-                const SizedBox(height: 6),
-                Text(label,
-                    style: const TextStyle(
-                        fontSize: 11, fontWeight: FontWeight.w800)),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _RoundButton extends StatelessWidget {
-  final IconData icon;
-  final VoidCallback onTap;
-  const _RoundButton({required this.icon, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.black.withValues(alpha: .5),
-      shape: const CircleBorder(),
-      child: InkWell(
-        customBorder: const CircleBorder(),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(10),
-          child: Icon(icon, color: Colors.white, size: 22),
-        ),
-      ),
-    );
-  }
-}
-
-/// Compact round icon-only button (reload / rotate).
 class _IconAction extends StatelessWidget {
   final IconData icon;
   final String tooltip;
