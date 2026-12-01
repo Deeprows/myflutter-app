@@ -572,6 +572,7 @@ class _DecoderHubScreenState extends State<DecoderHubScreen> {
           ]),
           _manualCard(),
                 ]),
+                ),
               ]),
             ),
           ),
