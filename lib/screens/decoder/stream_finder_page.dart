@@ -193,3 +193,136 @@ class _StreamFinderPageState extends State<StreamFinderPage> {
     );
   }
 }
+
+/// Same job as [StreamFinderPage], but nothing is shown: the page loads in an
+/// invisible web view, the first .m3u8 / .mpd it asks for is returned, and the
+/// view is thrown away. Returns null when no stream turns up in [timeout].
+class HiddenStreamFinder {
+  static final RegExp _ad = RegExp(r'doubleclick|googlesyndication|adservice|/ads?/|adserver|analytics|pixel|vast', caseSensitive: false);
+  static const String _autoPlay = r'''
+(function(){try{
+  document.querySelectorAll('video').forEach(function(v){v.muted=true;try{v.play();}catch(e){}});
+  ['.jw-icon-display','.vjs-big-play-button','.plyr__control--overlaid','.fp-play','#play','.play-button','.btn-play','[aria-label="Play"]','[class*="play-btn"]','[class*="PlayButton"]'].forEach(function(s){
+    try{var e=document.querySelector(s); if(e) e.click();}catch(x){}
+  });
+}catch(e){}})();
+''';
+
+  static String? _header(Map<String, String>? h, String name) {
+    if (h == null) return null;
+    for (final e in h.entries) {
+      if (e.key.toLowerCase() == name.toLowerCase() && e.value.trim().isNotEmpty) return e.value;
+    }
+    return null;
+  }
+
+  static Future<FoundStream?> find(
+    String url, {
+    String? referer,
+    Duration timeout = const Duration(seconds: 25),
+  }) async {
+    final done = Completer<void>();
+    final initialHost = Uri.tryParse(url)?.host ?? '';
+    var loadedOnce = false;
+    var seconds = 0;
+    String? ua;
+    FoundStream? result;
+    ({String url, Map<String, String>? headers})? video; // direct file, last resort
+    InAppWebViewController? web;
+    Timer? tick;
+
+    void finish(String u, StreamKind kind, Map<String, String>? headers) {
+      if (result != null) return;
+      result = FoundStream(
+        url: u,
+        kind: kind,
+        referer: _header(headers, 'referer') ?? url,
+        userAgent: _header(headers, 'user-agent') ?? ua,
+      );
+      StreamFinderPage.cache[url] = result!;
+      if (!done.isCompleted) done.complete();
+    }
+
+    void consider(String? raw, Map<String, String>? headers) {
+      if (result != null || raw == null) return;
+      final lower = raw.toLowerCase();
+      if (!lower.startsWith('http')) return;
+      final path = (Uri.tryParse(raw)?.path ?? '').toLowerCase();
+      StreamKind? kind;
+      if (path.contains('.m3u8')) {
+        kind = StreamKind.hls;
+      } else if (path.endsWith('.mpd')) {
+        kind = StreamKind.dash;
+      } else if (RegExp(r'\.(mp4|webm|mkv|m4v)$').hasMatch(path)) {
+        kind = StreamKind.video;
+      }
+      if (kind == null || _ad.hasMatch(lower)) return;
+      if (kind == StreamKind.video) {
+        video ??= (url: raw, headers: headers);
+        return;
+      }
+      finish(raw, kind, headers);
+    }
+
+    final headless = HeadlessInAppWebView(
+      initialSize: const Size(360, 640),
+      initialUrlRequest: URLRequest(
+        url: WebUri(url),
+        headers: (referer ?? '').trim().isEmpty ? null : {'Referer': referer!.trim()},
+      ),
+      initialSettings: InAppWebViewSettings(
+        javaScriptEnabled: true,
+        useOnLoadResource: true,
+        useShouldInterceptRequest: true,
+        useShouldOverrideUrlLoading: true,
+        mediaPlaybackRequiresUserGesture: false,
+        supportMultipleWindows: false,
+        javaScriptCanOpenWindowsAutomatically: false,
+        domStorageEnabled: true,
+        allowsInlineMediaPlayback: true,
+      ),
+      onWebViewCreated: (c) => web = c,
+      shouldOverrideUrlLoading: (c, action) async {
+        final host = action.request.url?.host ?? '';
+        if (loadedOnce && action.isForMainFrame && initialHost.isNotEmpty && host != initialHost) {
+          return NavigationActionPolicy.CANCEL;
+        }
+        return NavigationActionPolicy.ALLOW;
+      },
+      shouldInterceptRequest: (c, request) async {
+        consider(request.url.toString(), request.headers);
+        return null;
+      },
+      onLoadResource: (c, resource) => consider(resource.url?.toString(), null),
+      onLoadStop: (c, u) async {
+        loadedOnce = true;
+        try {
+          final agent = await c.evaluateJavascript(source: 'navigator.userAgent');
+          if (agent is String && agent.isNotEmpty) ua = agent;
+        } catch (_) {}
+      },
+    );
+
+    tick = Timer.periodic(const Duration(seconds: 2), (_) async {
+      seconds += 2;
+      try {
+        await web?.evaluateJavascript(source: _autoPlay);
+      } catch (_) {}
+      if (seconds >= 12 && video != null) finish(video!.url, StreamKind.video, video!.headers);
+    });
+
+    try {
+      await headless.run();
+      await done.future.timeout(timeout, onTimeout: () {});
+      if (result == null && video != null) finish(video!.url, StreamKind.video, video!.headers);
+      return result;
+    } catch (_) {
+      return result;
+    } finally {
+      tick.cancel();
+      try {
+        await headless.dispose();
+      } catch (_) {}
+    }
+  }
+}
