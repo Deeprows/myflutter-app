@@ -12,6 +12,10 @@ class DownloadTask {
   String? error;
   final DateTime createdAt;
 
+  /// Full path of the saved file. Only set for downloads the app writes
+  /// itself (HLS streams); the native downloader knows its own paths.
+  String? path;
+
   DownloadTask({
     required this.id,
     required this.url,
@@ -21,6 +25,7 @@ class DownloadTask {
     this.total,
     this.status = DownloadStatus.downloading,
     this.error,
+    this.path,
     DateTime? createdAt,
   }) : createdAt = createdAt ?? DateTime.now();
 
@@ -50,6 +55,7 @@ class DownloadTask {
         'total': total,
         'status': status.name,
         'error': error,
+        'path': path,
         'createdAt': createdAt.toIso8601String(),
       };
 
@@ -70,6 +76,7 @@ class DownloadTask {
         orElse: () => DownloadStatus.failed,
       ),
       error: raw['error']?.toString(),
+      path: raw['path']?.toString(),
       createdAt: DateTime.tryParse((raw['createdAt'] ?? '').toString()),
     );
   }
