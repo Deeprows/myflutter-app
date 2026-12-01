@@ -175,7 +175,7 @@ class _ChristmasPainter extends CustomPainter {
       ..strokeWidth = 1.2;
     final path = Path()..moveTo(0, 18);
     for (var x = 0.0; x <= size.width; x += 24) {
-      path.lineTo(x, 18 + 8 * (1 - (x / 24).floor().isEven ? 1 : 0));
+      path.lineTo(x, 18 + ((x / 24).floor().isEven ? 0 : 8));
     }
     canvas.drawPath(path, wire);
     for (var x = 14.0, i = 0; x < size.width; x += 34, i++) {
