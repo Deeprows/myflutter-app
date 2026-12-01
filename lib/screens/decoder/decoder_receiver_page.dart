@@ -5,11 +5,48 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../models/cast_target.dart';
+import '../../services/cast_service.dart';
 import '../../services/webrtc_mirror_service.dart';
 import '../../services/stream_resolver.dart' show StreamKind;
 import '../../theme/app_theme.dart';
 import 'decoder_common.dart';
 import 'decoder_qr_scan_page.dart';
+
+// ═══════════════════════════ connecting a receiver ═══════════════════════════
+
+/// Scans the receiver's QR code and pairs with it. When [target] is given it
+/// is sent to the receiver straight away.
+Future<void> _connectReceiverByQr(BuildContext context, {CastTarget? target}) async {
+  final m = DeeprowssMirrorService.instance;
+  final pair = await Navigator.of(context).push<Map<String, String>>(
+    MaterialPageRoute(builder: (_) => const DecoderQrScanPage()),
+  );
+  if (!context.mounted || pair == null) return;
+  try {
+    await m.start(captureScreen: false, relayRoom: pair['room'], relayToken: pair['token']);
+    if (target != null && (target.url ?? '').trim().isNotEmpty) {
+      await m.sendChannel(url: target.url!, title: target.title,
+        kind: target.kind == StreamKind.invalid ? StreamKind.embed : target.kind,
+        referer: target.referer, userAgent: target.userAgent,
+        backupUrl: target.backup?.url, backupKind: target.backup?.kind);
+    }
+    if (context.mounted) decoderToast(context, target == null ? 'Paired with receiver. Choose a video or channel to send.' : 'Sending ' + target.title + ' to your receiver.');
+  } catch (_) {
+    if (context.mounted) decoderToast(context, m.error ?? 'Could not connect to receiver.');
+  }
+}
+
+Future<void> _connectReceiverLegacy(BuildContext context) async {
+  final m = DeeprowssMirrorService.instance;
+  try {
+    await m.start(captureScreen: false);
+    if (context.mounted) decoderToast(context, 'Manual receiver session started.');
+  } catch (_) {
+    if (context.mounted) decoderToast(context, m.error ?? 'Could not start receiver.');
+  }
+}
+
+// ═══════════════════════════ send to receiver page ═══════════════════════════
 
 class DecoderReceiverPage extends StatefulWidget {
   final CastTarget? target;
@@ -22,86 +59,724 @@ class _DecoderReceiverPageState extends State<DecoderReceiverPage> {
   final m = DeeprowssMirrorService.instance;
   bool _busy = false;
 
+  Future<void> _run(Future<void> Function() job) async {
+    setState(() => _busy = true);
+    try {
+      await job();
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Widget _connectionCard() => decoderPanel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    Row(children: [
+      Icon(Icons.connected_tv_rounded, size: 29, color: Ui.red),
+      const SizedBox(width: 11),
+      Expanded(child: Text(m.running ? m.status : 'No receiver connected',
+        style: TextStyle(color: Ui.text, fontWeight: FontWeight.w900))),
+      Icon(Icons.circle, size: 10, color: m.connected ? Colors.green : Ui.muted),
+    ]),
+    if (!m.running) ...[
+      const SizedBox(height: 10),
+      Text('On your TV or laptop, open the Deeprowss web receiver page and select Connect app. Then scan its QR code with this phone.',
+        style: TextStyle(color: Ui.muted, fontSize: 12, height: 1.5)),
+    ],
+    const SizedBox(height: 14),
+    if (!m.running) ...[
+      SizedBox(width: double.infinity, child: FilledButton.icon(
+        onPressed: _busy ? null : () => _run(() => _connectReceiverByQr(context, target: widget.target)),
+        icon: _busy ? const SizedBox(width: 17, height: 17, child: CircularProgressIndicator(strokeWidth: 2))
+          : const Icon(Icons.qr_code_scanner_rounded),
+        label: Text(_busy ? 'Connecting…' : 'Scan TV QR code'))),
+      const SizedBox(height: 8),
+      SizedBox(width: double.infinity, child: OutlinedButton.icon(
+        onPressed: _busy ? null : () => _run(() => _connectReceiverLegacy(context)),
+        icon: const Icon(Icons.pin_outlined), label: const Text('Use legacy PIN connection'))),
+    ] else
+      SizedBox(width: double.infinity, child: OutlinedButton.icon(
+        onPressed: () async { await m.stop(); },
+        icon: const Icon(Icons.stop_circle_outlined), label: const Text('Disconnect receiver'))),
+    if (m.error != null) Padding(padding: const EdgeInsets.only(top: 10),
+      child: Text(m.error!, style: TextStyle(color: Ui.red, fontSize: 12))),
+  ]));
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(listenable: m, builder: (context, _) => Scaffold(
+    backgroundColor: Ui.bg,
+    // The header only shows before a receiver is connected; the system back
+    // button still leaves the page.
+    appBar: m.running ? null : AppBar(backgroundColor: Ui.panel,
+      title: const Text('Connect to receiver', style: TextStyle(fontWeight: FontWeight.w900))),
+    body: m.running
+      ? SafeArea(child: _RemoteView(driver: _ReceiverDriver(m)))
+      : ListView(
+          padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.of(context).viewPadding.bottom + 28),
+          children: [
+            _connectionCard(),
+            const _ReceiverGuideCard(),
+          ],
+        ),
+  ));
+}
+
+class _ReceiverGuideCard extends StatelessWidget {
+  const _ReceiverGuideCard();
+
+  @override
+  Widget build(BuildContext context) {
+    const receiverUrl = 'https://deeprowss.pages.dev';
+    const instruction = 'Copy the Deeprowss web receiver page URL https://deeprowss.pages.dev, open it on your TV or laptop, click Connect with app, then use this app to scan the QR code.';
+    return Container(
+      margin: const EdgeInsets.only(top: 14),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Ui.card,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: Ui.line),
+      ),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+        Expanded(child: SelectableText(
+          instruction,
+          style: TextStyle(color: Ui.muted, fontSize: 12, height: 1.45),
+        )),
+        const SizedBox(width: 8),
+        IconButton(
+          tooltip: 'Copy receiver URL',
+          visualDensity: VisualDensity.compact,
+          onPressed: () {
+            Clipboard.setData(const ClipboardData(text: receiverUrl));
+            HapticFeedback.selectionClick();
+            decoderToast(context, 'Receiver URL copied.');
+          },
+          icon: Icon(Icons.copy_rounded, color: Ui.red, size: 20),
+        ),
+      ]),
+    );
+  }
+}
+
+// ═══════════════════════════ smart remote page ═══════════════════════════
+
+/// The Deeprowss remote as a page of its own. Switched off it offers to search
+/// for a TV / Kodi on the Wi-Fi or to pair a receiver; as soon as either is
+/// connected the remote takes over. Casting to a TV / Kodi also ends up here.
+class DecoderControlPage extends StatefulWidget {
+  /// Which remote shows first when a receiver AND a TV / Kodi are connected.
+  final bool preferCast;
+  const DecoderControlPage({super.key, this.preferCast = false});
+  @override
+  State<DecoderControlPage> createState() => _DecoderControlPageState();
+}
+
+class _DecoderControlPageState extends State<DecoderControlPage> {
+  final m = DeeprowssMirrorService.instance;
+  final svc = CastService.instance;
+  bool _busy = false;
+  late bool _preferCast = widget.preferCast; // which remote shows when both are connected
+
+  @override
+  void initState() {
+    super.initState();
+    svc.loadDeviceMemory();
+    if (svc.devices.isEmpty && !svc.scanning && !svc.casting && !m.running) svc.scan();
+  }
+
+  Future<void> _run(Future<void> Function() job) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await job();
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _manualAdd() async {
+    final c = TextEditingController();
+    final value = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: Ui.panel,
+        title: const Text('Add TV or Kodi by IP address'),
+        content: TextField(
+          controller: c,
+          keyboardType: TextInputType.url,
+          decoration: const InputDecoration(hintText: '192.168.1.100', labelText: 'TV or laptop IP'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, c.text), child: const Text('Find')),
+        ],
+      ),
+    );
+    c.dispose();
+    if (value == null || value.trim().isEmpty) return;
+    final d = await svc.addDeviceByIp(value);
+    if (!mounted) return;
+    if (d == null) {
+      decoderToast(context, svc.error ?? 'Could not add this device.');
+      return;
+    }
+    await svc.saveDevice(d);
+    if (mounted) decoderToast(context, '${d.name} added');
+  }
+
+  Future<void> _connectDevice(CastDevice d) async {
+    var retry = false;
+    await _run(() async {
+      if (!d.isKodi) {
+        await svc.saveDevice(d);
+        if (mounted) {
+          decoderToast(context, '${d.name} saved. Cast a movie or channel to it and this remote opens by itself. Only Kodi can also be navigated from here.');
+        }
+        return;
+      }
+      final ok = await svc.connectRemote(d);
+      if (!mounted) return;
+      if (ok) {
+        setState(() => _preferCast = true);
+        await svc.saveDevice(d);
+        return;
+      }
+      decoderToast(context, svc.error ?? svc.kodiHint ?? 'Could not connect to ${d.name}.');
+      if (svc.kodiNeedsLogin && await decoderKodiLogin(context) && mounted) retry = true;
+    });
+    if (retry && mounted) await _connectDevice(d);
+  }
+
+  Widget _deviceTile(CastDevice d, bool saved) => decoderPanel(Row(children: [
+        Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(color: Ui.panel, borderRadius: BorderRadius.circular(12)),
+          child: Icon(d.isKodi ? Icons.laptop_mac_rounded : Icons.tv, color: Colors.white70),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(d.name, style: TextStyle(color: Ui.text, fontWeight: FontWeight.w800)),
+            Text(d.isKodi ? '${d.host} · Kodi' : d.host, style: TextStyle(color: Ui.muted, fontSize: 11)),
+          ]),
+        ),
+        FilledButton(
+          onPressed: _busy || svc.connecting ? null : () => _connectDevice(d),
+          child: Text(d.isKodi ? 'Control' : 'Select'),
+        ),
+      ]));
+
+  Widget _switchOn() {
+    final saved = svc.savedDevices;
+    final others = saved.where((d) => !svc.devices.any((x) => x.host == d.host));
+    return ListView(
+      padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.of(context).viewPadding.bottom + 28),
+      children: [
+        decoderPanel(Row(children: [
+          Icon(Icons.settings_remote_rounded, color: Ui.red, size: 30),
+          const SizedBox(width: 12),
+          Expanded(child: Text('Switch on the remote: search for a TV / Kodi on your Wi-Fi, or pair a receiver page.',
+              style: TextStyle(color: Ui.muted, fontSize: 12.5, height: 1.4))),
+        ])),
+        decoderHeading('TV / Kodi on your Wi-Fi', 'Kodi can be navigated from here. Other TVs get playback and volume while they play.'),
+        Row(children: [
+          Expanded(
+            child: FilledButton.icon(
+              onPressed: svc.scanning ? null : () => svc.scan(),
+              icon: svc.scanning
+                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.radar),
+              label: Text(svc.scanning ? 'Searching…' : 'Search for TV / Kodi'),
+            ),
+          ),
+          const SizedBox(width: 8),
+          OutlinedButton.icon(onPressed: _manualAdd, icon: const Icon(Icons.add), label: const Text('IP')),
+        ]),
+        const SizedBox(height: 12),
+        if (svc.kodiHint != null)
+          decoderPanel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Kodi setup', style: TextStyle(color: Ui.text, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 6),
+            Text(svc.kodiHint!, style: TextStyle(color: Ui.muted, fontSize: 12, height: 1.4)),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(onPressed: () => decoderKodiLogin(context), child: const Text('Kodi login')),
+            ),
+          ])),
+        if (svc.devices.isEmpty && !svc.scanning && others.isEmpty)
+          decoderPanel(Text(
+            'No TVs found yet. Keep your phone and TV on the same Wi-Fi. For Kodi, turn on Settings → Services → Control → "Allow remote control via HTTP" and "via UPnP".',
+            style: TextStyle(color: Ui.muted, fontSize: 12, height: 1.4),
+          )),
+        ...svc.devices.map((d) => _deviceTile(d, saved.any((x) => x.host == d.host))),
+        if (others.isNotEmpty) ...[
+          decoderHeading('Saved TVs', 'Reconnect to devices you use often.'),
+          ...others.map((d) => _deviceTile(d, true)),
+        ],
+        decoderHeading('Receiver page', 'Browser, PC or TV app running the Deeprowss receiver.'),
+        SizedBox(width: double.infinity, child: FilledButton.icon(
+          onPressed: _busy ? null : () => _run(() => _connectReceiverByQr(context)),
+          icon: const Icon(Icons.qr_code_scanner_rounded),
+          label: const Text('Scan receiver QR code'),
+        )),
+        const SizedBox(height: 8),
+        SizedBox(width: double.infinity, child: OutlinedButton.icon(
+          onPressed: _busy ? null : () => _run(() => _connectReceiverLegacy(context)),
+          icon: const Icon(Icons.pin_outlined),
+          label: const Text('Use legacy PIN connection'),
+        )),
+        const _ReceiverGuideCard(),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: Listenable.merge([m, svc]),
+        builder: (context, _) {
+          final recv = m.running;
+          final cast = svc.remoteReady;
+          if (!recv && !cast) {
+            return Scaffold(
+              backgroundColor: Ui.bg,
+              appBar: AppBar(
+                backgroundColor: Ui.panel,
+                title: const Text('Smart remote', style: TextStyle(fontWeight: FontWeight.w900)),
+                actions: [
+                  IconButton(
+                    tooltip: 'Search again',
+                    onPressed: svc.scanning ? null : () => svc.scan(),
+                    icon: const Icon(Icons.refresh_rounded),
+                  ),
+                ],
+              ),
+              body: _switchOn(),
+            );
+          }
+          final showCast = cast && (!recv || _preferCast);
+          return Scaffold(
+            backgroundColor: Ui.bg,
+            body: SafeArea(
+              child: _RemoteView(
+                key: ValueKey(showCast),
+                driver: showCast ? _CastDriver(svc) : _ReceiverDriver(m),
+                // Both connected: let the person flip between them.
+                switchLabel: recv && cast ? (showCast ? 'Receiver' : 'TV / Kodi') : null,
+                onSwitch: () => setState(() => _preferCast = !showCast),
+              ),
+            ),
+          );
+        },
+      );
+}
+
+// ═══════════════════════════ what the remote drives ═══════════════════════════
+
+class _Quick {
+  final IconData icon;
+  final String label;
+  final Color color;
+  final String command;
+  const _Quick(this.icon, this.label, this.color, this.command);
+}
+
+/// The remote looks the same for every target; a driver says what the target
+/// can do and carries the keys out.
+abstract class _RemoteDriver {
+  Listenable get listenable;
+  String get title; // header line
+  bool get live; // green dot
+  String? get error;
+  String get screenLabel; // status chip
+  bool get playing; // chip icon
+  bool get isPlaying; // play / pause button
+  bool get canTransport; // play, rewind, forward
+  bool get canStop;
+  bool get canVolume;
+  bool get canNav; // arrows, OK, Back, Home, menu
+  bool get canPage;
+  bool get canFull;
+  bool get fullscreen;
+  bool get canKeyboard;
+  bool get hasCursor;
+  bool get muted;
+  String get volumeLabel;
+  bool get hasBackup;
+  List<_Quick> get quick;
+  String get hint;
+  String get notReadyMessage;
+  String get powerTitle;
+  String get powerBody;
+  String get powerAction;
+  bool key(String command);
+  void cursor(double dx, double dy);
+  void togglePlay();
+  void stop();
+  void nudgeVolume(int delta);
+  void toggleMute();
+  bool switchBackup();
+  void text(String value, {bool submit = false});
+  void clearText();
+  Future<void> power();
+  Future<void> disconnect();
+  Widget? nowPlaying() => null;
+}
+
+class _ReceiverDriver extends _RemoteDriver {
+  final DeeprowssMirrorService m;
+  _ReceiverDriver(this.m);
+
+  @override
+  Listenable get listenable => m;
+  @override
+  String get title => m.status;
+  @override
+  bool get live => m.connected;
+  @override
+  String? get error => m.error;
+  @override
+  bool get playing => m.receiverPlayerOpen;
+  bool get _mirror => m.receiverMode == 'mirror';
+  @override
+  bool get isPlaying => m.receiverPlaying;
+  @override
+  bool get canTransport => playing && !_mirror;
+  @override
+  bool get canStop => playing;
+  @override
+  bool get canVolume => playing;
+  @override
+  bool get canNav => true;
+  @override
+  bool get canPage => true;
+  @override
+  bool get canFull => (canTransport || _mirror || m.receiverIsDesktop) && !m.receiverIsTv;
+  @override
+  bool get fullscreen => m.receiverFullscreen;
+  @override
+  bool get canKeyboard => true;
+  @override
+  bool get hasCursor => true;
+  @override
+  bool get muted => m.receiverMuted;
+  @override
+  String get volumeLabel => playing ? (m.receiverMuted ? 'MUTE' : '${m.receiverVolume}%') : '';
+  @override
+  bool get hasBackup => m.receiverHasBackup;
+  @override
+  String get hint => 'Use OK button as mouse to navigate';
+  @override
+  String get notReadyMessage => 'Receiver is not connected yet.';
+  @override
+  String get powerTitle => 'Turn off receiver?';
+  @override
+  String get powerBody => 'This closes the Deeprowss app on the TV or PC.';
+  @override
+  String get powerAction => 'Turn off';
+
+  @override
+  String get screenLabel {
+    if (m.receiverPlayerOpen) {
+      return m.nowPlayingTitle.isEmpty ? 'Playing on receiver' : m.nowPlayingTitle;
+    }
+    if (m.receiverOverlay) return 'Dialog open on receiver';
+    final pc = m.receiverIsDesktop;
+    switch (m.receiverView) {
+      case 'movies':
+        return pc ? 'Browsing movies on the PC' : 'Browsing movies on the TV';
+      case 'tv':
+        return 'TV channels';
+      case 'fixtures':
+        return 'Live football';
+      case 'downloads':
+        return 'Download apps';
+      case 'learn':
+        return 'Learn';
+      case 'connect':
+        return 'Receiver is waiting for a video';
+      default:
+        return pc ? 'Windows app home screen' : 'TV home screen';
+    }
+  }
+
+  @override
+  List<_Quick> get quick => const [
+        _Quick(Icons.movie_creation_outlined, 'Movies', Color(0xFFE5484D), 'movies'),
+        _Quick(Icons.live_tv_rounded, 'TV channels', Color(0xFF3E8BFF), 'tv'),
+        _Quick(Icons.sports_soccer_rounded, 'Live football', Color(0xFF2FB36B), 'football'),
+        _Quick(Icons.download_rounded, 'Download apps', Color(0xFFF59E0B), 'downloads'),
+        _Quick(Icons.qr_code_2_rounded, 'Connect app', Color(0xFF8B5CF6), 'connect'),
+        _Quick(Icons.workspace_premium_rounded, 'Subscribe', Color(0xFFEC4899), 'subscribe'),
+      ];
+
+  @override
+  bool key(String command) => m.sendRemoteKey(command);
+  @override
+  void cursor(double dx, double dy) =>
+      m.sendRemoteCommand('cursor', text: '${dx.toStringAsFixed(1)},${dy.toStringAsFixed(1)}');
+  @override
+  void togglePlay() => m.toggleReceiverPlay();
+  @override
+  void stop() => m.stopPlayback();
+  @override
+  void nudgeVolume(int delta) => m.nudgeReceiverVolume(delta);
+  @override
+  void toggleMute() => m.toggleReceiverMute();
+  @override
+  bool switchBackup() => m.switchToBackup();
+  @override
+  void text(String value, {bool submit = false}) => m.sendRemoteText(value, submit: submit);
+  @override
+  void clearText() => m.sendRemoteCommand('clear');
+  @override
+  Future<void> power() async {
+    m.sendRemoteKey('off');
+  }
+  @override
+  Future<void> disconnect() => m.stop();
+}
+
+class _CastDriver extends _RemoteDriver {
+  final CastService s;
+  _CastDriver(this.s);
+
+  bool get _kodi => s.kodiRemote;
+
+  @override
+  Listenable get listenable => s;
+  @override
+  String get title {
+    final d = s.device;
+    if (d == null) return 'TV not connected';
+    return '${_kodi ? 'Kodi' : 'TV'} · ${d.name}';
+  }
+
+  @override
+  bool get live => s.remoteReady;
+  @override
+  String? get error => s.error;
+  @override
+  bool get playing => s.casting;
+  @override
+  bool get isPlaying => s.tvPlaying;
+  @override
+  bool get canTransport => s.casting || _kodi;
+  @override
+  bool get canStop => s.casting || _kodi;
+  @override
+  bool get canVolume => s.tvVolumeSupported;
+  @override
+  bool get canNav => _kodi;
+  @override
+  bool get canPage => _kodi;
+  @override
+  bool get canFull => _kodi;
+  @override
+  bool get fullscreen => false;
+  @override
+  bool get canKeyboard => _kodi;
+  @override
+  bool get hasCursor => false;
+  @override
+  bool get muted => s.tvMuted;
+  @override
+  String get volumeLabel {
+    if (!canVolume) return '';
+    if (s.tvMuted) return 'MUTE';
+    return s.tvVolume >= 0 ? '${s.tvVolume}%' : '';
+  }
+
+  @override
+  bool get hasBackup => s.hasBackup;
+  @override
+  String get hint => _kodi
+      ? 'Arrows, OK, Back and Home control Kodi directly'
+      : 'Plain TVs get playback, volume and skip. Only Kodi can also be navigated from the phone.';
+  @override
+  String get notReadyMessage => _kodi
+      ? 'Kodi did not accept that button.'
+      : 'This TV only takes play, pause, stop, skip and volume. Arrows, OK and Home need Kodi.';
+  @override
+  String get powerTitle => 'Disconnect the remote?';
+  @override
+  String get powerBody => s.casting
+      ? 'This stops the video on ${s.device?.name ?? 'the TV'} and disconnects the remote.'
+      : 'This disconnects the remote from ${s.device?.name ?? 'Kodi'}.';
+  @override
+  String get powerAction => 'Disconnect';
+
+  @override
+  String get screenLabel {
+    if (s.casting) {
+      return s.castTitle.isEmpty ? 'Playing on ${s.device?.name ?? 'TV'}' : s.castTitle;
+    }
+    return 'Kodi is ready. Pick something to play';
+  }
+
+  @override
+  List<_Quick> get quick => _kodi
+      ? const [
+          _Quick(Icons.video_library_rounded, 'Videos', Color(0xFFE5484D), 'win:videos'),
+          _Quick(Icons.live_tv_rounded, 'Live TV', Color(0xFF3E8BFF), 'win:tvchannels'),
+          _Quick(Icons.extension_rounded, 'Add-ons', Color(0xFF2FB36B), 'win:addonbrowser'),
+          _Quick(Icons.music_note_rounded, 'Music', Color(0xFFF59E0B), 'win:music'),
+          _Quick(Icons.photo_library_rounded, 'Pictures', Color(0xFF8B5CF6), 'win:pictures'),
+          _Quick(Icons.settings_rounded, 'Settings', Color(0xFFEC4899), 'win:settings'),
+        ]
+      : const [];
+
+  @override
+  bool key(String command) {
+    if (!s.remoteKeySupported(command)) return false;
+    unawaited(s.remoteKey(command));
+    return true;
+  }
+
+  @override
+  void cursor(double dx, double dy) {}
+  @override
+  void togglePlay() => unawaited(s.togglePlay());
+  @override
+  void stop() => unawaited(s.stopPlayback());
+  @override
+  void nudgeVolume(int delta) => unawaited(s.nudgeTvVolume(delta));
+  @override
+  void toggleMute() => unawaited(s.toggleTvMute());
+  @override
+  bool switchBackup() => s.switchToBackupStream();
+  @override
+  void text(String value, {bool submit = false}) => unawaited(s.remoteText(value, submit: submit));
+  @override
+  void clearText() => unawaited(s.remoteText(''));
+  @override
+  Future<void> power() => s.disconnectRemote();
+  @override
+  Future<void> disconnect() => s.disconnectRemote();
+
+  @override
+  Widget? nowPlaying() => _CastNowPlaying(s);
+}
+
+/// Shown instead of the Quick access tiles for a TV that only plays: title,
+/// LIVE chip or the seek bar.
+class _CastNowPlaying extends StatelessWidget {
+  final CastService s;
+  const _CastNowPlaying(this.s);
+
+  String _clock(Duration d) =>
+      '${d.inMinutes.remainder(60).toString().padLeft(2, '0')}:${d.inSeconds.remainder(60).toString().padLeft(2, '0')}';
+
+  @override
+  Widget build(BuildContext context) {
+    final live = s.duration <= Duration.zero;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+      decoration: BoxDecoration(
+        color: Ui.bg.withValues(alpha: .45),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Ui.line),
+      ),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Icon(Icons.cast_connected_rounded, size: 16, color: Ui.red),
+          const SizedBox(width: 6),
+          Expanded(child: Text(s.castTitle.isEmpty ? 'Now playing' : s.castTitle, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: Ui.text, fontWeight: FontWeight.w800, fontSize: 12))),
+          if (live) Text('LIVE', style: TextStyle(color: Ui.red, fontWeight: FontWeight.w900, fontSize: 11)),
+        ]),
+        if (!live) ...[
+          SliderTheme(
+            data: SliderTheme.of(context).copyWith(trackHeight: 3, overlayShape: SliderComponentShape.noOverlay),
+            child: Slider(
+              value: s.position.inSeconds.clamp(0, s.duration.inSeconds).toDouble(),
+              min: 0,
+              max: s.duration.inSeconds.toDouble(),
+              onChanged: (v) => s.seekTo(Duration(seconds: v.round())),
+            ),
+          ),
+          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            Text(_clock(s.position), style: TextStyle(color: Ui.muted, fontSize: 10)),
+            Text(_clock(s.duration), style: TextStyle(color: Ui.muted, fontSize: 10)),
+          ]),
+        ] else
+          const SizedBox(height: 6),
+      ]),
+    );
+  }
+}
+
+// ═══════════════════════════ the remote ═══════════════════════════
+
+class _RemoteView extends StatefulWidget {
+  final _RemoteDriver driver;
+
+  /// Set when two targets are connected: label of the one a tap switches to.
+  final String? switchLabel;
+  final VoidCallback? onSwitch;
+  const _RemoteView({required this.driver, this.switchLabel, this.onSwitch});
+  @override
+  State<_RemoteView> createState() => _RemoteViewState();
+}
+
+class _RemoteViewState extends State<_RemoteView> {
+  _RemoteDriver get d => widget.driver;
+
   /// Counts fingers that are on a remote button. While > 0 the page does not
   /// scroll, so pressing and holding a button can never scroll the page.
   final ValueNotifier<int> _touching = ValueNotifier<int>(0);
   DateTime _lastToast = DateTime.fromMillisecondsSinceEpoch(0);
+  Timer? _poll;
+
+  @override
+  void initState() {
+    super.initState();
+    // A TV answers slowly: keep position / volume fresh while the remote is open.
+    final drv = widget.driver;
+    if (drv is _CastDriver) {
+      _poll = Timer.periodic(const Duration(seconds: 5), (_) {
+        drv.s.refreshPosition();
+        drv.s.refreshTvVolume();
+      });
+    }
+  }
 
   @override
   void dispose() {
+    _poll?.cancel();
     _touching.dispose();
     super.dispose();
   }
 
-  // ───────────────────────── connection ─────────────────────────
-
-  Future<void> _scanAndConnect() async {
-    final pair = await Navigator.of(context).push<Map<String, String>>(
-      MaterialPageRoute(builder: (_) => const DecoderQrScanPage()),
-    );
-    if (!mounted || pair == null) return;
-    setState(() => _busy = true);
-    try {
-      await m.start(captureScreen: false, relayRoom: pair['room'], relayToken: pair['token']);
-      final target = widget.target;
-      if (target != null && (target.url ?? '').trim().isNotEmpty) {
-        await m.sendChannel(url: target.url!, title: target.title,
-          kind: target.kind == StreamKind.invalid ? StreamKind.embed : target.kind,
-          referer: target.referer, userAgent: target.userAgent,
-          backupUrl: target.backup?.url, backupKind: target.backup?.kind);
-      }
-      if (mounted) decoderToast(context, target == null ? 'Paired with receiver. Choose a video or channel to send.' : 'Sending ' + target.title + ' to your receiver.');
-    } catch (_) {
-      if (mounted) decoderToast(context, m.error ?? 'Could not connect to receiver.');
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _startLegacy() async {
-    setState(() => _busy = true);
-    try {
-      await m.start(captureScreen: false);
-      if (mounted) decoderToast(context, 'Manual receiver session started.');
-    } catch (_) {
-      if (mounted) decoderToast(context, m.error ?? 'Could not start receiver.');
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
   // ───────────────────────── remote keys ─────────────────────────
 
-  /// Sends one remote key. Returns false when the receiver is not connected
-  /// (the toast is rate-limited so a held button does not spam the screen).
+  /// Sends one remote key. Returns false when the target can't take it (the
+  /// toast is rate-limited so a held button does not spam the screen).
   bool _key(String command) {
-    final ok = m.sendRemoteKey(command);
+    final ok = d.key(command);
     if (!ok && mounted) {
       final now = DateTime.now();
       if (now.difference(_lastToast).inMilliseconds > 2500) {
         _lastToast = now;
-        decoderToast(context, 'Receiver is not connected yet.');
+        decoderToast(context, d.notReadyMessage);
       }
     }
     return ok;
   }
 
-  Future<void> _confirmOff() async {
+  Future<void> _confirmPower() async {
     final go = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: Ui.panel,
-        title: Text('Turn off receiver?', style: TextStyle(color: Ui.text, fontWeight: FontWeight.w900)),
-        content: Text('This closes the Deeprowss app on the TV or PC.', style: TextStyle(color: Ui.muted)),
+        title: Text(d.powerTitle, style: TextStyle(color: Ui.text, fontWeight: FontWeight.w900)),
+        content: Text(d.powerBody, style: TextStyle(color: Ui.muted)),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Turn off')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(d.powerAction)),
         ],
       ),
     );
     if (go == true) {
       HapticFeedback.mediumImpact();
-      _key('off');
+      await d.power();
     }
   }
 
@@ -140,17 +815,17 @@ class _DecoderReceiverPageState extends State<DecoderReceiverPage> {
                 icon: Icon(Icons.backspace_outlined, color: Ui.muted),
                 onPressed: () {
                   ctrl.clear();
-                  m.sendRemoteCommand('clear');
+                  d.clearText();
                 },
               ),
             ),
             onChanged: (v) {
               debounce?.cancel();
-              debounce = Timer(const Duration(milliseconds: 350), () => m.sendRemoteText(v));
+              debounce = Timer(const Duration(milliseconds: 350), () => d.text(v));
             },
             onSubmitted: (v) {
               debounce?.cancel();
-              m.sendRemoteText(v, submit: true);
+              d.text(v, submit: true);
               Navigator.pop(ctx);
             },
           ),
@@ -158,7 +833,7 @@ class _DecoderReceiverPageState extends State<DecoderReceiverPage> {
           SizedBox(width: double.infinity, child: FilledButton.icon(
             onPressed: () {
               debounce?.cancel();
-              m.sendRemoteText(ctrl.text, submit: true);
+              d.text(ctrl.text, submit: true);
               Navigator.pop(ctx);
             },
             icon: const Icon(Icons.search_rounded),
@@ -171,41 +846,19 @@ class _DecoderReceiverPageState extends State<DecoderReceiverPage> {
     ctrl.dispose();
   }
 
-  // ───────────────────────── labels ─────────────────────────
-
-  String get _screenLabel {
-    if (m.receiverPlayerOpen) {
-      return m.nowPlayingTitle.isEmpty ? 'Playing on receiver' : m.nowPlayingTitle;
-    }
-    if (m.receiverOverlay) return 'Dialog open on receiver';
-    final pc = m.receiverIsDesktop;
-    switch (m.receiverView) {
-      case 'movies':
-        return pc ? 'Browsing movies on the PC' : 'Browsing movies on the TV';
-      case 'tv':
-        return 'TV channels';
-      case 'fixtures':
-        return 'Live football';
-      case 'downloads':
-        return 'Download apps';
-      case 'learn':
-        return 'Learn';
-      case 'connect':
-        return 'Receiver is waiting for a video';
-      default:
-        return pc ? 'Windows app home screen' : 'TV home screen';
-    }
-  }
-
   // ───────────────────────── remote body ─────────────────────────
 
   Widget _remote() {
-    final playing = m.receiverPlayerOpen;
-    final mirror = m.receiverMode == 'mirror';
-    final canPlay = playing && !mirror;
-    final pc = m.receiverIsDesktop;
-    final canFull = (canPlay || mirror || pc) && !m.receiverIsTv;
-    final vol = m.receiverMuted ? 0 : m.receiverVolume;
+    final nav = d.canNav;
+    final quick = d.quick;
+
+    Widget tiles(List<_Quick> row) => SizedBox(height: 62, child: Row(children: [
+      for (var i = 0; i < row.length; i++) ...[
+        if (i > 0) const SizedBox(width: 6),
+        Expanded(child: _AppTile(icon: row[i].icon, label: row[i].label, color: row[i].color,
+          onPress: () => _key(row[i].command), lock: _touching)),
+      ],
+    ]));
 
     return Container(
       width: double.infinity,
@@ -226,11 +879,11 @@ class _DecoderReceiverPageState extends State<DecoderReceiverPage> {
         SizedBox(
           height: _topRowHeight,
           child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-            _Round(icon: Icons.power_settings_new_rounded, size: 38, tone: _Tone.danger, onPress: _confirmOff, lock: _touching, semantics: 'Power off'),
+            _Round(icon: Icons.power_settings_new_rounded, size: 38, tone: _Tone.danger, onPress: _confirmPower, lock: _touching, semantics: 'Power off'),
             const SizedBox(width: 8),
-            Expanded(child: _statusChip(playing)),
+            Expanded(child: _statusChip(d.playing)),
             const SizedBox(width: 8),
-            _Round(icon: Icons.settings_rounded, size: 38, onPress: () => _key('menu'), lock: _touching, semantics: 'Settings menu'),
+            _Round(icon: Icons.settings_rounded, size: 38, onPress: nav ? () => _key('menu') : null, lock: _touching, semantics: 'Settings menu'),
           ]),
         ),
         const SizedBox(height: 8),
@@ -238,19 +891,19 @@ class _DecoderReceiverPageState extends State<DecoderReceiverPage> {
         // ── navigation wheel ──
         Expanded(child: _DPad(
           onKey: _key,
-          onCursor: (dx, dy) => m.sendRemoteCommand('cursor', text: '${dx.toStringAsFixed(1)},${dy.toStringAsFixed(1)}'),
+          onCursor: d.hasCursor ? d.cursor : null,
           lock: _touching,
         )),
         const SizedBox(height: 8),
 
         // ── back · home · full screen ──
         Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-          _LabeledRound(icon: Icons.arrow_back_rounded, label: 'Back', onPress: () => _key('back'), lock: _touching),
-          _LabeledRound(icon: Icons.home_rounded, label: 'Home', onPress: () => _key('home'), lock: _touching, tone: _Tone.accent),
+          _LabeledRound(icon: Icons.arrow_back_rounded, label: 'Back', onPress: nav ? () => _key('back') : null, lock: _touching),
+          _LabeledRound(icon: Icons.home_rounded, label: 'Home', onPress: nav ? () => _key('home') : null, lock: _touching, tone: _Tone.accent),
           _LabeledRound(
-            icon: m.receiverFullscreen ? Icons.fullscreen_exit_rounded : Icons.fullscreen_rounded,
-            label: m.receiverFullscreen ? 'Exit full' : 'Full screen',
-            onPress: canFull ? () => _key('fullscreen') : null,
+            icon: d.fullscreen ? Icons.fullscreen_exit_rounded : Icons.fullscreen_rounded,
+            label: d.fullscreen ? 'Exit full' : 'Full screen',
+            onPress: d.canFull ? () => _key('fullscreen') : null,
             lock: _touching,
           ),
         ]),
@@ -260,31 +913,31 @@ class _DecoderReceiverPageState extends State<DecoderReceiverPage> {
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, crossAxisAlignment: CrossAxisAlignment.center, children: [
           _Rocker(
             label: 'VOL',
-            sub: playing ? (m.receiverMuted ? 'MUTE' : '$vol%') : '',
+            sub: d.volumeLabel,
             upIcon: Icons.add_rounded,
             downIcon: Icons.remove_rounded,
-            enabled: playing,
-            onUp: () => m.nudgeReceiverVolume(10),
-            onDown: () => m.nudgeReceiverVolume(-10),
+            enabled: d.canVolume,
+            onUp: () => d.nudgeVolume(10),
+            onDown: () => d.nudgeVolume(-10),
             lock: _touching,
           ),
           Column(mainAxisSize: MainAxisSize.min, children: [
             _LabeledRound(
-              icon: m.receiverMuted ? Icons.volume_up_rounded : Icons.volume_off_rounded,
-              label: m.receiverMuted ? 'Unmute' : 'Mute',
-              onPress: playing ? () => m.toggleReceiverMute() : null,
+              icon: d.muted ? Icons.volume_up_rounded : Icons.volume_off_rounded,
+              label: d.muted ? 'Unmute' : 'Mute',
+              onPress: d.canVolume ? d.toggleMute : null,
               lock: _touching,
               size: 38,
             ),
             const SizedBox(height: 8),
-            _LabeledRound(icon: Icons.keyboard_alt_outlined, label: 'Keyboard', onPress: _openKeyboard, lock: _touching, size: 38),
+            _LabeledRound(icon: Icons.keyboard_alt_outlined, label: 'Keyboard', onPress: d.canKeyboard ? _openKeyboard : null, lock: _touching, size: 38),
           ]),
           _Rocker(
             label: 'PAGE',
             sub: '',
             upIcon: Icons.keyboard_arrow_up_rounded,
             downIcon: Icons.keyboard_arrow_down_rounded,
-            enabled: true,
+            enabled: d.canPage,
             onUp: () => _key('chup'),
             onDown: () => _key('chdown'),
             lock: _touching,
@@ -301,52 +954,43 @@ class _DecoderReceiverPageState extends State<DecoderReceiverPage> {
             border: Border.all(color: Ui.line),
           ),
           child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-            _Round(icon: Icons.replay_10_rounded, size: 38, onPress: canPlay ? () => _key('rewind') : null, lock: _touching, semantics: 'Back 10 seconds'),
+            _Round(icon: Icons.replay_10_rounded, size: 38, onPress: d.canTransport ? () => _key('rewind') : null, lock: _touching, semantics: 'Back 10 seconds'),
             _Round(
-              icon: m.receiverPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+              icon: d.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
               size: 52,
               tone: _Tone.accent,
               iconSize: 28,
-              onPress: canPlay ? () => m.toggleReceiverPlay() : null,
+              onPress: d.canTransport ? d.togglePlay : null,
               lock: _touching,
-              semantics: m.receiverPlaying ? 'Pause' : 'Play',
+              semantics: d.isPlaying ? 'Pause' : 'Play',
             ),
-            _Round(icon: Icons.forward_10_rounded, size: 38, onPress: canPlay ? () => _key('forward') : null, lock: _touching, semantics: 'Forward 10 seconds'),
-            _Round(icon: Icons.stop_rounded, size: 38, onPress: playing ? () => m.stopPlayback() : null, lock: _touching, semantics: 'Stop'),
+            _Round(icon: Icons.forward_10_rounded, size: 38, onPress: d.canTransport ? () => _key('forward') : null, lock: _touching, semantics: 'Forward 10 seconds'),
+            _Round(icon: Icons.stop_rounded, size: 38, onPress: d.canStop ? d.stop : null, lock: _touching, semantics: 'Stop'),
           ]),
         ),
-        if (m.receiverHasBackup) ...[
+        if (d.hasBackup) ...[
           const SizedBox(height: 8),
           _Pill(
             icon: Icons.swap_horiz_rounded,
             label: 'Switch to backup stream',
             lock: _touching,
             onPress: () {
-              if (!m.switchToBackup()) decoderToast(context, 'Receiver is not connected yet.');
+              if (!d.switchBackup()) decoderToast(context, d.notReadyMessage);
             },
           ),
         ],
         const SizedBox(height: 8),
 
-        // ── app shortcuts ──
-        Align(alignment: Alignment.centerLeft, child: Text('QUICK ACCESS',
-          style: TextStyle(color: Ui.muted, fontSize: 9, letterSpacing: 1.3, fontWeight: FontWeight.w900))),
-        const SizedBox(height: 6),
-        SizedBox(height: 62, child: Row(children: [
-          Expanded(child: _AppTile(icon: Icons.movie_creation_outlined, label: 'Movies', color: const Color(0xFFE5484D), onPress: () => _key('movies'), lock: _touching)),
-          const SizedBox(width: 6),
-          Expanded(child: _AppTile(icon: Icons.live_tv_rounded, label: 'TV channels', color: const Color(0xFF3E8BFF), onPress: () => _key('tv'), lock: _touching)),
-          const SizedBox(width: 6),
-          Expanded(child: _AppTile(icon: Icons.sports_soccer_rounded, label: 'Live football', color: const Color(0xFF2FB36B), onPress: () => _key('football'), lock: _touching)),
-        ]),),
-        const SizedBox(height: 6),
-        SizedBox(height: 62, child: Row(children: [
-          Expanded(child: _AppTile(icon: Icons.download_rounded, label: 'Download apps', color: const Color(0xFFF59E0B), onPress: () => _key('downloads'), lock: _touching)),
-          const SizedBox(width: 6),
-          Expanded(child: _AppTile(icon: Icons.qr_code_2_rounded, label: 'Connect app', color: const Color(0xFF8B5CF6), onPress: () => _key('connect'), lock: _touching)),
-          const SizedBox(width: 6),
-          Expanded(child: _AppTile(icon: Icons.workspace_premium_rounded, label: 'Subscribe', color: const Color(0xFFEC4899), onPress: () => _key('subscribe'), lock: _touching)),
-        ]),),
+        // ── shortcuts (receiver apps / Kodi windows) or now playing ──
+        if (quick.isNotEmpty) ...[
+          Align(alignment: Alignment.centerLeft, child: Text('QUICK ACCESS',
+            style: TextStyle(color: Ui.muted, fontSize: 9, letterSpacing: 1.3, fontWeight: FontWeight.w900))),
+          const SizedBox(height: 6),
+          tiles(quick.take(3).toList()),
+          const SizedBox(height: 6),
+          tiles(quick.skip(3).take(3).toList()),
+        ] else
+          d.nowPlaying() ?? const SizedBox.shrink(),
       ]),
     );
   }
@@ -378,7 +1022,7 @@ class _DecoderReceiverPageState extends State<DecoderReceiverPage> {
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
           child: Text(
-            _abbrev(_screenLabel),
+            _abbrev(d.screenLabel),
             maxLines: 1,
             softWrap: false,
             overflow: TextOverflow.ellipsis,
@@ -389,42 +1033,8 @@ class _DecoderReceiverPageState extends State<DecoderReceiverPage> {
     ]),
   );
 
-  // ───────────────────────── page ─────────────────────────
-
-  Widget _connectionCard() => decoderPanel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    Row(children: [
-      Icon(Icons.connected_tv_rounded, size: 29, color: Ui.red),
-      const SizedBox(width: 11),
-      Expanded(child: Text(m.running ? m.status : 'No receiver connected',
-        style: TextStyle(color: Ui.text, fontWeight: FontWeight.w900))),
-      Icon(Icons.circle, size: 10, color: m.connected ? Colors.green : Ui.muted),
-    ]),
-    if (!m.running) ...[
-      const SizedBox(height: 10),
-      Text('On your TV or laptop, open the Deeprowss web receiver page and select Connect app. Then scan its QR code with this phone.',
-        style: TextStyle(color: Ui.muted, fontSize: 12, height: 1.5)),
-    ],
-    const SizedBox(height: 14),
-    if (!m.running) ...[
-      SizedBox(width: double.infinity, child: FilledButton.icon(
-        onPressed: _busy ? null : _scanAndConnect,
-        icon: _busy ? const SizedBox(width: 17, height: 17, child: CircularProgressIndicator(strokeWidth: 2))
-          : const Icon(Icons.qr_code_scanner_rounded),
-        label: Text(_busy ? 'Connecting…' : 'Scan TV QR code'))),
-      const SizedBox(height: 8),
-      SizedBox(width: double.infinity, child: OutlinedButton.icon(
-        onPressed: _busy ? null : _startLegacy,
-        icon: const Icon(Icons.pin_outlined), label: const Text('Use legacy PIN connection'))),
-    ] else
-      SizedBox(width: double.infinity, child: OutlinedButton.icon(
-        onPressed: () async { await m.stop(); },
-        icon: const Icon(Icons.stop_circle_outlined), label: const Text('Disconnect receiver'))),
-    if (m.error != null) Padding(padding: const EdgeInsets.only(top: 10),
-      child: Text(m.error!, style: TextStyle(color: Ui.red, fontSize: 12))),
-  ]));
-
-  /// One-line version of the connection card, used while the remote is shown
-  /// so the whole remote fits on screen without scrolling.
+  /// One-line connection card, so the whole remote fits on screen without
+  /// scrolling.
   Widget _compactConnectionCard() => Container(
     padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
     decoration: BoxDecoration(
@@ -436,100 +1046,60 @@ class _DecoderReceiverPageState extends State<DecoderReceiverPage> {
       Row(children: [
         Icon(Icons.connected_tv_rounded, size: 22, color: Ui.red),
         const SizedBox(width: 8),
-        Expanded(child: Text(m.status, maxLines: 1, overflow: TextOverflow.ellipsis,
+        Expanded(child: Text(d.title, maxLines: 1, overflow: TextOverflow.ellipsis,
           style: TextStyle(color: Ui.text, fontWeight: FontWeight.w800, fontSize: 13))),
-        Icon(Icons.circle, size: 9, color: m.connected ? Colors.green : Ui.muted),
+        Icon(Icons.circle, size: 9, color: d.live ? Colors.green : Ui.muted),
         const SizedBox(width: 4),
+        if (widget.switchLabel != null)
+          TextButton(
+            style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 8)),
+            onPressed: widget.onSwitch,
+            child: Text('→ ${widget.switchLabel}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+          ),
         TextButton(
           style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 10)),
-          onPressed: () async { await m.stop(); },
+          onPressed: () async { await d.disconnect(); },
           child: const Text('Disconnect', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800)),
         ),
       ]),
-      if (m.error != null) Padding(padding: const EdgeInsets.only(bottom: 4),
-        child: Text(m.error!, style: TextStyle(color: Ui.red, fontSize: 11))),
+      if (d.error != null) Padding(padding: const EdgeInsets.only(bottom: 4),
+        child: Text(d.error!, style: TextStyle(color: Ui.red, fontSize: 11))),
     ]),
   );
 
-  Widget _receiverGuideCard() {
-    const receiverUrl = 'https://deeprowss.pages.dev';
-    const instruction = 'Copy the Deeprowss web receiver page URL https://deeprowss.pages.dev, open it on your TV or laptop, click Connect with app, then use this app to scan the QR code.';
-    return Container(
-      margin: const EdgeInsets.only(top: 14),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Ui.card,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: Ui.line),
-      ),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-        Expanded(child: SelectableText(
-          instruction,
-          style: TextStyle(color: Ui.muted, fontSize: 12, height: 1.45),
-        )),
-        const SizedBox(width: 8),
-        IconButton(
-          tooltip: 'Copy receiver URL',
-          visualDensity: VisualDensity.compact,
-          onPressed: () {
-            Clipboard.setData(const ClipboardData(text: receiverUrl));
-            HapticFeedback.selectionClick();
-            decoderToast(context, 'Receiver URL copied.');
-          },
-          icon: Icon(Icons.copy_rounded, color: Ui.red, size: 20),
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: d.listenable,
+    builder: (context, _) => Padding(
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 4),
+      child: Column(children: [
+        _compactConnectionCard(),
+        const SizedBox(height: 8),
+        // The remote uses all the remaining width and height. On very short
+        // screens it is scaled down uniformly instead of scrolling.
+        Expanded(child: LayoutBuilder(builder: (context, box) {
+          const minH = 520.0;
+          return FittedBox(
+            fit: BoxFit.scaleDown,
+            child: SizedBox(
+              width: box.maxWidth,
+              height: math.max(box.maxHeight, minH),
+              child: _remote(),
+            ),
+          );
+        })),
+        Padding(
+          padding: const EdgeInsets.only(top: 6, bottom: 2),
+          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Icon(d.hasCursor ? Icons.mouse_rounded : Icons.info_outline_rounded, size: 15, color: Ui.muted),
+            const SizedBox(width: 6),
+            Flexible(child: Text(d.hint, textAlign: TextAlign.center,
+              style: TextStyle(color: Ui.muted, fontSize: 11.5, fontWeight: FontWeight.w600))),
+          ]),
         ),
       ]),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(listenable: m, builder: (context, _) => Scaffold(
-    backgroundColor: Ui.bg,
-    // The header only shows before a receiver is connected; the system back
-    // button still leaves the page.
-    appBar: m.running ? null : AppBar(backgroundColor: Ui.panel,
-      title: const Text('Connect to receiver', style: TextStyle(fontWeight: FontWeight.w900))),
-    body: m.running
-      ? SafeArea(child: Padding(
-          padding: const EdgeInsets.fromLTRB(10, 8, 10, 4),
-          child: Column(children: [
-            _compactConnectionCard(),
-            const SizedBox(height: 8),
-            // The remote uses all the remaining width and height. On very short
-            // screens it is scaled down uniformly instead of scrolling.
-            Expanded(child: LayoutBuilder(builder: (context, box) {
-              const minH = 520.0;
-              return FittedBox(
-                fit: BoxFit.scaleDown,
-                child: SizedBox(
-                  width: box.maxWidth,
-                  height: math.max(box.maxHeight, minH),
-                  child: _remote(),
-                ),
-              );
-            })),
-            Padding(
-              padding: const EdgeInsets.only(top: 6, bottom: 2),
-              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Icon(Icons.mouse_rounded, size: 15, color: Ui.muted),
-                const SizedBox(width: 6),
-                Text('Use OK button as mouse to navigate', style: TextStyle(color: Ui.muted, fontSize: 11.5, fontWeight: FontWeight.w600)),
-              ]),
-            ),
-          ]),
-        ))
-      : ValueListenableBuilder<int>(
-          valueListenable: _touching,
-          builder: (context, touching, _) => ListView(
-            physics: touching > 0 ? const NeverScrollableScrollPhysics() : null,
-            padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.of(context).viewPadding.bottom + 28),
-            children: [
-              _connectionCard(),
-              _receiverGuideCard(),
-            ],
-          ),
-        ),
-  ));
+    ),
+  );
 }
 
 // ═══════════════════════════ remote widgets ═══════════════════════════
