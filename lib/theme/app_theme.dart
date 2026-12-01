@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -227,10 +229,59 @@ class Ui {
 /// changes (without losing the current screen).
 class ThemeController {
   static final ValueNotifier<int> index = ValueNotifier<int>(Palettes.defaultIndex);
+  static Timer? _seasonEndTimer;
+
+  /// Christmas is the scheduled default from 1 December 2026 through
+  /// 10 January 2027 (device-local time), then automatically returns to CR7.
+  static final DateTime _christmasStart = DateTime(2026, 12, 1);
+  static final DateTime _christmasEnd = DateTime(2027, 1, 11);
 
   static Future<void> load() async {
+    final now = DateTime.now();
+    final scheduled = await Settings.christmasScheduleActive();
+    final inChristmasWindow =
+        !now.isBefore(_christmasStart) && now.isBefore(_christmasEnd);
+
+    if (inChristmasWindow) {
+      _apply(_indexOf(Palettes.christmas));
+      await Settings.setThemeIndex(_indexOf(Palettes.christmas));
+      await Settings.setChristmasScheduleActive(true);
+      _scheduleChristmasEnd();
+      return;
+    }
+
+    if (scheduled && !now.isBefore(_christmasEnd)) {
+      _apply(_indexOf(Palettes.cr7));
+      await Settings.setThemeIndex(_indexOf(Palettes.cr7));
+      await Settings.setChristmasScheduleActive(false);
+      return;
+    }
+
     final i = await Settings.themeIndex(Palettes.defaultIndex);
     _apply(i.clamp(0, Palettes.all.length - 1));
+  }
+
+  static int _indexOf(Palette palette) =>
+      Palettes.all.indexWhere((p) => p.name == palette.name);
+
+  static void _scheduleChristmasEnd() {
+    _seasonEndTimer?.cancel();
+    final now = DateTime.now();
+    final remaining = _christmasEnd.difference(now);
+    if (remaining.isNegative || remaining == Duration.zero) {
+      _switchToCr7();
+      return;
+    }
+    _seasonEndTimer = Timer(remaining, _switchToCr7);
+  }
+
+  static Future<void> _switchToCr7() async {
+    final i = _indexOf(Palettes.cr7);
+    _apply(i);
+    await Settings.setThemeIndex(i);
+    await Settings.setChristmasScheduleActive(false);
+    _seasonEndTimer?.cancel();
+    _seasonEndTimer = null;
   }
 
   static void _apply(int i) {
