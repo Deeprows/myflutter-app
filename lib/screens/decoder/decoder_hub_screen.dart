@@ -445,9 +445,7 @@ class _DecoderHubScreenState extends State<DecoderHubScreen> {
         child: ListenableBuilder(
         listenable: Listenable.merge([svc, mirror]),
         builder: (context, _) => LayoutBuilder(
-          builder: (context, constraints) => FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.topCenter,
+          builder: (context, constraints) => SingleChildScrollView(
             child: SizedBox(
               width: constraints.maxWidth,
               child: Column(mainAxisSize: MainAxisSize.min, children: [
