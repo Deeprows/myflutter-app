@@ -221,17 +221,17 @@ class _DecoderHubScreenState extends State<DecoderHubScreen> {
         ),
       );
 
-  /// Half-width card used in pairs.
+  /// Half-width card used in pairs (compact: icon beside the text).
   Widget _gridCard(IconData icon, String title, String subtitle, VoidCallback onTap) => Material(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(16),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
           child: Ink(
-            padding: const EdgeInsets.all(9),
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.circular(16),
               border: Border.all(color: Ui.line),
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
@@ -239,15 +239,18 @@ class _DecoderHubScreenState extends State<DecoderHubScreen> {
                 colors: [Color.alphaBlend(Ui.red.withValues(alpha: .08), Ui.card), Ui.card],
               ),
             ),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                _iconTile(icon, size: 32),
-                _arrowDot(),
-              ]),
-              const SizedBox(height: 7),
-              Text(title, style: TextStyle(color: Ui.text, fontSize: 12.5, fontWeight: FontWeight.w900)),
-              const SizedBox(height: 3),
-              Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: Ui.muted, fontSize: 9.5, height: 1.2)),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+              _iconTile(icon, size: 32),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: Ui.text, fontSize: 12.5, fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 2),
+                  Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: Ui.muted, fontSize: 9.5, height: 1.2)),
+                ]),
+              ),
             ]),
           ),
         ),
@@ -257,9 +260,9 @@ class _DecoderHubScreenState extends State<DecoderHubScreen> {
   Widget _toolRow(IconData icon, String title, String subtitle, VoidCallback onTap) => InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3.5),
           child: Row(children: [
-            _iconTile(icon, size: 32),
+            _iconTile(icon, size: 28),
             const SizedBox(width: 9),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -269,7 +272,7 @@ class _DecoderHubScreenState extends State<DecoderHubScreen> {
               ]),
             ),
             const SizedBox(width: 8),
-            Icon(Icons.chevron_right_rounded, size: 22, color: Ui.muted),
+            Icon(Icons.chevron_right_rounded, size: 20, color: Ui.muted),
           ]),
         ),
       );
@@ -289,42 +292,43 @@ class _DecoderHubScreenState extends State<DecoderHubScreen> {
             for (var i = 0; i < rows.length; i++) ...[
               rows[i],
               if (i != rows.length - 1)
-                Divider(height: 1, thickness: 1, indent: 70, endIndent: 14, color: Ui.line),
+                Divider(height: 1, thickness: 1, indent: 47, endIndent: 12, color: Ui.line),
             ],
           ]),
         ),
       );
 
   Widget _manualCard() => Padding(
-        padding: const EdgeInsets.only(top: 16),
+        padding: const EdgeInsets.only(top: 8),
         child: Material(
           color: Colors.transparent,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(16),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: () => Navigator.of(context).push<void>(
               MaterialPageRoute(builder: (_) => const DecoderGuidePage()),
             ),
             child: Ink(
-              padding: const EdgeInsets.all(14),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: Ui.red.withValues(alpha: .35)),
                 gradient: LinearGradient(
                   colors: [Color.alphaBlend(Ui.red.withValues(alpha: .14), Ui.card), Ui.card],
                 ),
               ),
               child: Row(children: [
-                _iconTile(Icons.menu_book_rounded, size: 44, solid: true),
-                const SizedBox(width: 13),
+                _iconTile(Icons.menu_book_rounded, size: 30, solid: true),
+                const SizedBox(width: 10),
                 Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('Decoder Manual', style: TextStyle(color: Ui.text, fontSize: 14.5, fontWeight: FontWeight.w900)),
-                    const SizedBox(height: 2),
-                    Text('Setup guide for TVs, Kodi and receiver', style: TextStyle(color: Ui.muted, fontSize: 11.5)),
+                  child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('Decoder Manual', style: TextStyle(color: Ui.text, fontSize: 12.5, fontWeight: FontWeight.w900)),
+                    const SizedBox(height: 1),
+                    Text('Setup guide for TVs, Kodi and receiver',
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Ui.muted, fontSize: 10)),
                   ]),
                 ),
-                Icon(Icons.chevron_right_rounded, size: 22, color: Ui.redSoft),
+                Icon(Icons.chevron_right_rounded, size: 20, color: Ui.redSoft),
               ]),
             ),
           ),
@@ -361,21 +365,21 @@ class _DecoderHubScreenState extends State<DecoderHubScreen> {
   Widget _numberPill() {
     final n = _number;
     return Container(
-      margin: const EdgeInsets.only(bottom: 14),
+      margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
-        boxShadow: [BoxShadow(color: Ui.red.withValues(alpha: Ui.isLight ? .10 : .16), blurRadius: 22, offset: const Offset(0, 8))],
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [BoxShadow(color: Ui.red.withValues(alpha: Ui.isLight ? .10 : .16), blurRadius: 16, offset: const Offset(0, 5))],
       ),
       child: Material(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(16),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: _copyNumber,
           child: Ink(
-            padding: const EdgeInsets.fromLTRB(11, 10, 5, 10),
+            padding: const EdgeInsets.fromLTRB(10, 6, 2, 6),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(22),
+              borderRadius: BorderRadius.circular(16),
               border: Border.all(color: Ui.red.withValues(alpha: .55), width: 1.2),
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
@@ -384,27 +388,31 @@ class _DecoderHubScreenState extends State<DecoderHubScreen> {
               ),
             ),
             child: Row(children: [
-              _iconTile(Icons.key_rounded, size: 40, solid: true),
+              _iconTile(Icons.key_rounded, size: 32, solid: true),
               const SizedBox(width: 10),
               Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('DECODER NUMBER',
-                      style: TextStyle(color: Ui.muted, fontSize: 10, letterSpacing: 1.4, fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 2),
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Text('DECODER NUMBER',
+                        style: TextStyle(color: Ui.muted, fontSize: 9, letterSpacing: 1.2, fontWeight: FontWeight.w800)),
+                    const SizedBox(width: 8),
+                    Text('· Tap to copy', style: TextStyle(color: Ui.redSoft, fontSize: 9.5, fontWeight: FontWeight.w700)),
+                  ]),
                   FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerLeft,
                     child: Text(n == null ? '···' : DecoderNumber.format(n),
-                        style: TextStyle(color: Ui.text, fontSize: 21, letterSpacing: 2.1, fontWeight: FontWeight.w900)),
+                        style: TextStyle(color: Ui.text, fontSize: 18, letterSpacing: 1.8, fontWeight: FontWeight.w900)),
                   ),
-                  const SizedBox(height: 2),
-                  Text('Tap to copy', style: TextStyle(color: Ui.redSoft, fontSize: 10.5, fontWeight: FontWeight.w700)),
                 ]),
               ),
               IconButton(
                 tooltip: 'What is this?',
                 onPressed: _explainNumber,
-                icon: Icon(Icons.info_outline_rounded, color: Ui.muted, size: 21),
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+                icon: Icon(Icons.info_outline_rounded, color: Ui.muted, size: 19),
               ),
             ]),
           ),
@@ -445,7 +453,9 @@ class _DecoderHubScreenState extends State<DecoderHubScreen> {
         child: ListenableBuilder(
         listenable: Listenable.merge([svc, mirror]),
         builder: (context, _) => LayoutBuilder(
-          builder: (context, constraints) => SingleChildScrollView(
+          builder: (context, constraints) => FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.topCenter,
             child: SizedBox(
               width: constraints.maxWidth,
               child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -508,7 +518,7 @@ class _DecoderHubScreenState extends State<DecoderHubScreen> {
             kicker: '01 · Entertainment',
             title: 'Watch on your screen',
             subtitle: 'Live events, movies and TV channels.',
-            padding: const EdgeInsets.only(top: 0, bottom: 7),
+            padding: const EdgeInsets.only(top: 0, bottom: 5),
           ),
           IntrinsicHeight(
             child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -520,7 +530,7 @@ class _DecoderHubScreenState extends State<DecoderHubScreen> {
                   await _open(const DecoderFixturesPage(), 'fixtures');
                 },
               )),
-              const SizedBox(width: 10),
+              const SizedBox(width: 8),
               Expanded(child: _gridCard(
                 Icons.video_library_rounded, 'Highlights',
                 'Goals and match replays.',
@@ -534,7 +544,7 @@ class _DecoderHubScreenState extends State<DecoderHubScreen> {
               )),
             ]),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           IntrinsicHeight(
             child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Expanded(child: _gridCard(
@@ -542,7 +552,7 @@ class _DecoderHubScreenState extends State<DecoderHubScreen> {
                 'Search and cast a title',
                 () => _open(const DecoderMoviesPage(), 'movies'),
               )),
-              const SizedBox(width: 10),
+              const SizedBox(width: 8),
               Expanded(child: _gridCard(
                 Icons.live_tv_rounded, 'TV Channels',
                 'Browse compatible channels',
@@ -555,7 +565,7 @@ class _DecoderHubScreenState extends State<DecoderHubScreen> {
             kicker: '02 · Control room',
             title: 'Decoder tools',
             subtitle: 'Connect and control your display.',
-            padding: const EdgeInsets.only(top: 12, bottom: 6),
+            padding: const EdgeInsets.only(top: 8, bottom: 5),
           ),
           _groupCard([
             _toolRow(Icons.settings_remote_rounded, 'Smart remote', 'Search for a TV, Kodi or receiver and control it',
