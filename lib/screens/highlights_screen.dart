@@ -46,21 +46,18 @@ class _HighlightsScreenState extends State<HighlightsScreen> {
 
   bool _loading = true;
   String _query = '';
-  String? _comp;
-  bool _listMode = false;
   final _search = TextEditingController();
 
-  // ---- Matchora replays ----------------------------------------------------
+  // ---- Matchora replays (merged with the highlights into one feed) ---------
   final _replays = ReplayService();
   final _scroll = ScrollController();
-  bool _replayMode = false;
   List<Replay> _replayItems = const [];
   String? _replayNext; // cursor for the next (older) page, null = no more
   bool _replayLoading = false; // first page of the current filter
   bool _replayMore = false; // older page
   bool _replayFailed = false;
   String? _replayDate; // YYYY-MM-DD, null = newest
-  String? _replaySport; // client-side filter on the loaded replays
+  String? _sport; // null = Replays tab (everything)
   Timer? _replayDebounce;
   int _replayGen = 0; // drops answers that belong to an older filter
 
@@ -72,12 +69,18 @@ class _HighlightsScreenState extends State<HighlightsScreen> {
     _load().then((_) {
       if (AppConfig.highlightsUrl.isNotEmpty) _load(remote: true);
     });
+    if (_replays.enabled) {
+      _replayLoading = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_reloadReplays(showCache: true));
+      });
+    }
     PushService.instance.target.addListener(_onTarget);
     ContentSync.tick.addListener(_onSync);
   }
 
   void _onSync() {
-    if (_replayMode) unawaited(_refreshReplays());
+    if (_replays.enabled) unawaited(_refreshReplays());
     _loadCommunity();
     if (_loading) {
       // First load still running: try again shortly instead of skipping.
@@ -202,52 +205,16 @@ class _HighlightsScreenState extends State<HighlightsScreen> {
     _afterLoad(last: remote || AppConfig.highlightsUrl.isEmpty);
   }
 
-  List<MapEntry<String, int>> get _competitions {
-    final counts = <String, int>{};
-    for (final h in _all) {
-      final c = h.competition;
-      if (c != null) counts[c] = (counts[c] ?? 0) + 1;
-    }
-    final entries = counts.entries.toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
-    return entries.take(8).toList();
-  }
-
   // ---- replays: loading ----------------------------------------------------
 
   static String _ymd(DateTime d) => '${d.year}-${two(d.month)}-${two(d.day)}';
 
-  List<Replay> get _visibleReplays => _replaySport == null
-      ? _replayItems
-      : _replayItems.where((r) => r.sport == _replaySport).toList();
-
-  List<MapEntry<String, int>> get _replaySports {
-    final counts = <String, int>{};
-    for (final r in _replayItems) {
-      if (r.sport.isNotEmpty) counts[r.sport] = (counts[r.sport] ?? 0) + 1;
-    }
-    final entries = counts.entries.toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
-    return entries.take(8).toList();
-  }
-
   void _setQuery(String v) {
     setState(() => _query = v);
-    if (_replayMode) {
+    if (_replays.enabled) {
       _replayDebounce?.cancel();
       _replayDebounce =
           Timer(const Duration(milliseconds: 450), _reloadReplays);
-    }
-  }
-
-  void _setReplayMode(bool on) {
-    if (_replayMode == on) return;
-    setState(() => _replayMode = on);
-    if (!on) return;
-    if (_replayItems.isEmpty) {
-      unawaited(_reloadReplays(showCache: true));
-    } else {
-      unawaited(_refreshReplays());
     }
   }
 
@@ -263,7 +230,6 @@ class _HighlightsScreenState extends State<HighlightsScreen> {
       _replayMore = false;
       _replayFailed = false;
       _replayLoading = true;
-      _replaySport = null;
     });
     if (showCache && plain) {
       final cached = await _replays.cachedFirstPage();
@@ -341,7 +307,7 @@ class _HighlightsScreenState extends State<HighlightsScreen> {
   }
 
   void _onScroll() {
-    if (!_replayMode || !_scroll.hasClients) return;
+    if (!_scroll.hasClients) return;
     final p = _scroll.position;
     if (p.pixels > p.maxScrollExtent - 500) _loadMoreReplays();
   }
@@ -359,39 +325,132 @@ class _HighlightsScreenState extends State<HighlightsScreen> {
     _reloadReplays();
   }
 
-  void _openReplay(Replay r) {
+  // ---- the merged, time-ordered feed ---------------------------------------
+
+  /// Sport name used for highlight clips (they are football).
+  String get _soccer {
+    for (final r in _replayItems) {
+      if (RegExp(r'soccer|football', caseSensitive: false).hasMatch(r.sport)) {
+        return r.sport;
+      }
+    }
+    return 'Soccer';
+  }
+
+  /// Every replay and highlight that matches the search / date, newest first
+  /// (by match time). Entries without a time go last.
+  List<_Entry> _baseEntries() {
+    final q = _query.trim().toLowerCase();
+    final soccer = _soccer;
+    final out = <_Entry>[
+      for (final r in _replayItems) _Entry.fromReplay(r),
+    ];
+    for (final h in _all) {
+      if (q.isNotEmpty && !h.name.toLowerCase().contains(q)) continue;
+      if (_replayDate != null &&
+          (h.date == null || _ymd(h.date!) != _replayDate)) {
+        continue;
+      }
+      out.add(_Entry.fromHighlight(h, soccer));
+    }
+    out.sort((a, b) {
+      final x = a.time, y = b.time;
+      if (x == null && y == null) return a.title.compareTo(b.title);
+      if (x == null) return 1;
+      if (y == null) return -1;
+      final c = y.compareTo(x);
+      return c != 0 ? c : a.title.compareTo(b.title);
+    });
+    return out;
+  }
+
+  /// Sport tabs: soccer first, then the rest by size.
+  List<MapEntry<String, int>> _sportTabs(List<_Entry> base) {
+    final counts = <String, int>{};
+    for (final e in base) {
+      if (e.sport.isNotEmpty) counts[e.sport] = (counts[e.sport] ?? 0) + 1;
+    }
+    if (_sport != null) counts.putIfAbsent(_sport!, () => 0);
+    final soccer = _soccer.toLowerCase();
+    final entries = counts.entries.toList()
+      ..sort((a, b) {
+        final sa = a.key.toLowerCase() == soccer ? 0 : 1;
+        final sb = b.key.toLowerCase() == soccer ? 0 : 1;
+        if (sa != sb) return sa - sb;
+        return b.value.compareTo(a.value);
+      });
+    return entries.take(10).toList();
+  }
+
+  /// Day headers (a `(label, count)` record) and entries in time order.
+  List<Object> _feedRows(List<_Entry> list) {
+    final now = DateTime.now();
+    final groups = <String, List<_Entry>>{};
+    for (final e in list) {
+      final key = e.time == null ? 'Earlier' : dayLabel(e.time!, now);
+      groups.putIfAbsent(key, () => []).add(e);
+    }
+    return [
+      for (final g in groups.entries) ...[
+        (g.key, g.value.length),
+        ...g.value,
+      ],
+    ];
+  }
+
+  Widget _cardFor(_Entry e, VoidCallback onTap) {
+    final r = e.replay;
+    if (r != null) return ReplayCard(item: r, onTap: onTap);
+    return HighlightCard(
+      item: e.highlight!,
+      style: HighlightCardStyle.wide,
+      onTap: onTap,
+    );
+  }
+
+  /// 5+ suggestions for the player: same competition first, then the same
+  /// sport, then anything else (each group newest first).
+  List<PlayerRelated> _relatedFor(_Entry current) {
+    final pool = _baseEntries().where((e) => e.url != current.url).toList();
+    final comp = current.league.toLowerCase();
+    final sport = current.sport.toLowerCase();
+    int rank(_Entry e) {
+      if (comp.isNotEmpty && e.league.toLowerCase() == comp) return 0;
+      if (sport.isNotEmpty && e.sport.toLowerCase() == sport) return 1;
+      return 2;
+    }
+
+    final ordered = [
+      for (var r = 0; r < 3; r++) ...pool.where((e) => rank(e) == r),
+    ].take(12);
+    return [
+      for (final e in ordered)
+        PlayerRelated(
+          title: e.title,
+          subtitle: e.subtitle,
+          url: e.url,
+          card: (onTap) => _cardFor(e, onTap),
+        ),
+    ];
+  }
+
+  void _openEntry(_Entry e) {
     SupportGate.guard(context, () {
       if (!mounted) return;
       Navigator.of(context).push(MaterialPageRoute<void>(
         builder: (_) => PlayerScreen(
-          title: r.title,
-          subtitle: [
-            'Replay',
-            if (r.league.isNotEmpty) r.league,
-            longDate(r.kickoff),
-          ].join(' · '),
-          url: r.embedUrl,
+          title: e.title,
+          subtitle: e.subtitle,
+          url: e.url,
+          related: _relatedFor(e),
         ),
       ));
     });
   }
 
-  /// Day headers (a `(label, count)` record) and replays, newest first.
-  List<Object> _replayEntries(List<Replay> list) {
-    final now = DateTime.now();
-    final groups = <String, List<Replay>>{};
-    for (final r in list) {
-      groups.putIfAbsent(dayLabel(r.kickoff, now), () => []).add(r);
-    }
-    return [
-      for (final e in groups.entries) ...[
-        (e.key, e.value.length),
-        ...e.value,
-      ],
-    ];
-  }
+  void _open(Highlight h) => _openEntry(_Entry.fromHighlight(h, _soccer));
 
-  Widget _replayMessage(IconData icon, String text, {VoidCallback? retry}) =>
+  Widget _message(IconData icon, String text, {VoidCallback? retry, String? retryLabel}) =>
       Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
@@ -407,14 +466,24 @@ class _HighlightsScreenState extends State<HighlightsScreen> {
           ),
           if (retry != null) ...[
             const SizedBox(height: 12),
-            OutlinedButton(onPressed: retry, child: Text('Try again'.tr)),
+            OutlinedButton(
+                onPressed: retry, child: Text((retryLabel ?? 'Try again').tr)),
           ],
         ],
       );
 
-  List<Widget> _replaySlivers() {
-    final list = _visibleReplays;
-    if (_replayLoading && list.isEmpty) {
+  void _clearFilters() {
+    _search.clear();
+    setState(() {
+      _query = '';
+      _sport = null;
+    });
+    _replayDate = null;
+    if (_replays.enabled) _reloadReplays();
+  }
+
+  List<Widget> _feedSlivers(List<_Entry> list) {
+    if ((_loading || _replayLoading) && list.isEmpty) {
       return [
         SliverToBoxAdapter(
           child: Padding(
@@ -438,49 +507,44 @@ class _HighlightsScreenState extends State<HighlightsScreen> {
       ];
     }
     if (list.isEmpty) {
+      final filtered = _query.isNotEmpty || _replayDate != null || _sport != null;
       return [
         SliverFillRemaining(
           hasScrollBody: false,
           child: _replayFailed
-              ? _replayMessage(
+              ? _message(
                   Icons.cloud_off_rounded,
                   'Could not load replays'.tr,
                   retry: _reloadReplays,
                 )
-              : _replayMessage(
+              : _message(
                   Icons.search_off_rounded,
                   'No replays found'.tr,
-                  retry: _replayDate != null || _query.isNotEmpty
-                      ? () {
-                          _search.clear();
-                          _query = '';
-                          _replayDate = null;
-                          _reloadReplays();
-                        }
-                      : null,
+                  retry: filtered ? _clearFilters : null,
+                  retryLabel: 'Clear filters',
                 ),
         ),
       ];
     }
-    final entries = _replayEntries(list);
+    final rows = _feedRows(list);
     return [
       SliverList(
         delegate: SliverChildBuilderDelegate(
           (context, i) {
-            final e = entries[i];
-            if (e is Replay) {
+            final e = rows[i];
+            if (e is _Entry) {
               return Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
                 child: SizedBox(
                   height: 96,
-                  child: ReplayCard(item: e, onTap: () => _openReplay(e)),
+                  child: _cardFor(e, () => _openEntry(e)),
                 ),
               );
             }
             final h = e as (String, int);
             return _dayHeader(h.$1, h.$2);
           },
-          childCount: entries.length,
+          childCount: rows.length,
         ),
       ),
       SliverToBoxAdapter(
@@ -503,60 +567,6 @@ class _HighlightsScreenState extends State<HighlightsScreen> {
         ),
       ),
     ];
-  }
-
-  void _open(Highlight h) {
-    SupportGate.guard(context, () {
-      if (!mounted) return;
-      Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => PlayerScreen(
-          title: h.title,
-          subtitle: [
-            'Highlights',
-            if (h.competition != null) h.competition!,
-            if (h.date != null) longDate(h.date!),
-          ].join(' · '),
-          url: h.url,
-        ),
-      ));
-    });
-  }
-
-  /// Lays the filtered highlights out as: a featured banner for the newest
-  /// one, then one section per day. Inside a day, an odd leftover becomes a
-  /// full-width row and the rest sit two per line, so no half-empty rows.
-  List<_Row> _rows(List<Highlight> filtered, bool featured) {
-    final rows = <_Row>[];
-    var rest = filtered;
-    if (featured && filtered.isNotEmpty) {
-      rows.add(_Row.hero(filtered.first));
-      rest = filtered.sublist(1);
-    }
-    final now = DateTime.now();
-    final groups = <String, List<Highlight>>{};
-    for (final h in rest) {
-      final key = h.date == null ? 'Earlier' : dayLabel(h.date!, now);
-      groups.putIfAbsent(key, () => []).add(h);
-    }
-    for (final e in groups.entries) {
-      rows.add(_Row.header(e.key, e.value.length));
-      final items = e.value;
-      if (_listMode) {
-        for (final h in items) {
-          rows.add(_Row.wide(h));
-        }
-        continue;
-      }
-      var i = 0;
-      if (items.length.isOdd) {
-        rows.add(_Row.wide(items.first));
-        i = 1;
-      }
-      for (; i < items.length; i += 2) {
-        rows.add(_Row.pair(items[i], items[i + 1]));
-      }
-    }
-    return rows;
   }
 
   Widget _dayHeader(String label, int count) {
@@ -597,57 +607,6 @@ class _HighlightsScreenState extends State<HighlightsScreen> {
     );
   }
 
-  Widget _buildRow(_Row r) {
-    switch (r.kind) {
-      case _RowKind.header:
-        return _dayHeader(r.label, r.count);
-      case _RowKind.hero:
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
-          child: SizedBox(
-            height: 210,
-            child: HighlightCard(
-              item: r.items.first,
-              style: HighlightCardStyle.hero,
-              onTap: () => _open(r.items.first),
-            ),
-          ),
-        );
-      case _RowKind.wide:
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-          child: SizedBox(
-            height: 96,
-            child: HighlightCard(
-              item: r.items.first,
-              style: HighlightCardStyle.wide,
-              onTap: () => _open(r.items.first),
-            ),
-          ),
-        );
-      case _RowKind.pair:
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-          child: SizedBox(
-            height: 196,
-            child: Row(
-              children: [
-                for (var i = 0; i < r.items.length; i++) ...[
-                  if (i > 0) const SizedBox(width: 10),
-                  Expanded(
-                    child: HighlightCard(
-                      item: r.items[i],
-                      onTap: () => _open(r.items[i]),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        );
-    }
-  }
-
   Widget _roundButton(IconData icon, String tip, VoidCallback onTap) =>
       Tooltip(
         message: tip,
@@ -666,7 +625,7 @@ class _HighlightsScreenState extends State<HighlightsScreen> {
         ),
       );
 
-  Widget _header(double top) {
+  Widget _header(double top, int count) {
     final canPop = Navigator.of(context).canPop();
     return Container(
       padding: EdgeInsets.fromLTRB(16, top + 10, 16, 12),
@@ -709,13 +668,9 @@ class _HighlightsScreenState extends State<HighlightsScreen> {
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          _replayMode
-                              ? (_replayLoading && _replayItems.isEmpty
-                                  ? 'Loading…'
-                                  : '${_visibleReplays.length} full-match replays')
-                              : _loading
-                                  ? 'Loading…'
-                                  : '${_all.length} match replays and goals',
+                          (_loading || _replayLoading) && count == 0
+                              ? 'Loading…'
+                              : '$count replays and highlights',
                           style: TextStyle(
                             color: Ui.muted,
                             fontSize: 13,
@@ -724,14 +679,6 @@ class _HighlightsScreenState extends State<HighlightsScreen> {
                         ),
                       ],
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  _roundButton(
-                    _listMode
-                        ? Icons.grid_view_rounded
-                        : Icons.view_agenda_outlined,
-                    _listMode ? 'Grid view' : 'List view',
-                    () => setState(() => _listMode = !_listMode),
                   ),
                 ],
               ),
@@ -777,39 +724,13 @@ class _HighlightsScreenState extends State<HighlightsScreen> {
     );
   }
 
-  Widget _skeleton() {
-    Widget block(double h) => Expanded(
-          child: Container(
-            height: h,
-            decoration: BoxDecoration(
-              color: Ui.card,
-              borderRadius: BorderRadius.circular(Ui.radius),
-              border: Border.all(color: Ui.line),
-            ),
-          ),
-        );
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-      child: Column(
-        children: [
-          Row(children: [block(210)]),
-          const SizedBox(height: 14),
-          Row(children: [block(196), const SizedBox(width: 10), block(196)]),
-          const SizedBox(height: 10),
-          Row(children: [block(196), const SizedBox(width: 10), block(196)]),
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    final q = _query.trim().toLowerCase();
-    final filtered = _all.where((h) {
-      if (_comp != null && h.competition != _comp) return false;
-      return q.isEmpty || h.name.toLowerCase().contains(q);
-    }).toList();
-    final rows = _rows(filtered, q.isEmpty);
+    final base = _baseEntries();
+    final sports = _sportTabs(base);
+    final list = _sport == null
+        ? base
+        : base.where((e) => e.sport == _sport).toList();
     final mq = MediaQuery.of(context);
 
     // A Scaffold gives the page its Material text style (without it the text
@@ -818,16 +739,17 @@ class _HighlightsScreenState extends State<HighlightsScreen> {
       backgroundColor: Colors.transparent,
       body: AppRefresh(
         onRefresh: () async {
-          if (_replayMode) return _refreshReplays();
           unawaited(_loadCommunity());
           await _load(remote: true);
-          return !feed.lastRemoteFailed;
+          final okFeed = !feed.lastRemoteFailed;
+          final okReplays = _replays.enabled ? await _refreshReplays() : true;
+          return okFeed && okReplays;
         },
         child: CustomScrollView(
           controller: _scroll,
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
-            SliverToBoxAdapter(child: _header(mq.padding.top)),
+            SliverToBoxAdapter(child: _header(mq.padding.top, list.length)),
             SliverToBoxAdapter(
               child: SizedBox(
                 height: 46,
@@ -836,104 +758,36 @@ class _HighlightsScreenState extends State<HighlightsScreen> {
                   padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
                   children: [
                     _Pill(
-                      'All'.tr,
-                      !_replayMode && _comp == null,
-                      () {
-                        _setReplayMode(false);
-                        setState(() => _comp = null);
-                      },
-                      count: _all.length,
+                      'Replays'.tr,
+                      _sport == null,
+                      () => setState(() => _sport = null),
+                      count: base.length,
                     ),
-                    if (_replays.enabled)
+                    for (final sp in sports)
                       _Pill(
-                        'Replays'.tr,
-                        _replayMode,
-                        () => _setReplayMode(true),
+                        sp.key,
+                        _sport == sp.key,
+                        () => setState(() => _sport = sp.key),
+                        count: sp.value,
                       ),
-                    if (!_replayMode)
-                      ...[
-                        for (final c in _competitions)
-                          _Pill(
-                            c.key,
-                            _comp == c.key,
-                            () {
-                              _setReplayMode(false);
-                              setState(() => _comp = c.key);
-                            },
-                            count: c.value,
-                          ),
-                      ]
-                    else ...[
-                      _Pill(
-                        _replayDate == null
-                            ? 'Pick a date'.tr
-                            : shortDate(DateTime.parse(_replayDate!)),
-                        _replayDate != null,
-                        _pickReplayDate,
-                      ),
-                      if (_replayDate != null)
-                        _Pill('Newest'.tr, false, () {
-                          _replayDate = null;
-                          _reloadReplays();
-                        }),
-                      for (final sp in _replaySports)
-                        _Pill(
-                          sp.key,
-                          _replaySport == sp.key,
-                          () => setState(() => _replaySport =
-                              _replaySport == sp.key ? null : sp.key),
-                          count: sp.value,
-                        ),
-                    ],
+                    _Pill(
+                      _replayDate == null
+                          ? 'Pick a date'.tr
+                          : shortDate(DateTime.parse(_replayDate!)),
+                      _replayDate != null,
+                      _pickReplayDate,
+                    ),
+                    if (_replayDate != null)
+                      _Pill('Newest'.tr, false, () {
+                        _replayDate = null;
+                        _reloadReplays();
+                        setState(() {});
+                      }),
                   ],
                 ),
               ),
             ),
-            if (_replayMode)
-              ..._replaySlivers()
-            else ...[
-            if (_loading)
-              SliverToBoxAdapter(child: _skeleton())
-            else if (filtered.isEmpty)
-              SliverFillRemaining(
-                hasScrollBody: false,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.search_off_rounded, size: 44, color: Ui.dim),
-                    const SizedBox(height: 10),
-                    Text(
-                      'No highlights found'.tr,
-                      style: TextStyle(
-                        color: Ui.muted,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    if (_query.isNotEmpty || _comp != null) ...[
-                      const SizedBox(height: 12),
-                      OutlinedButton(
-                        onPressed: () {
-                          _search.clear();
-                          setState(() {
-                            _query = '';
-                            _comp = null;
-                          });
-                        },
-                        child: Text('Clear filters'.tr),
-                      ),
-                    ],
-                  ],
-                ),
-              )
-            else
-              SliverList(
-                delegate: SliverChildBuilderDelegate(
-                  (context, i) => _buildRow(rows[i]),
-                  childCount: rows.length,
-                ),
-              ),
-            ],
+            ..._feedSlivers(list),
             SliverToBoxAdapter(child: SizedBox(height: 24 + mq.padding.bottom)),
           ],
         ),
@@ -942,33 +796,37 @@ class _HighlightsScreenState extends State<HighlightsScreen> {
   }
 }
 
-enum _RowKind { header, hero, wide, pair }
+/// One row of the merged feed: a full-match replay or a highlight clip.
+class _Entry {
+  final Replay? replay;
+  final Highlight? highlight;
+  final String sport;
+  const _Entry._(this.replay, this.highlight, this.sport);
 
-/// One line of the feed: a day header, the featured banner, a full-width
-/// card, or two half-width cards side by side.
-class _Row {
-  final _RowKind kind;
-  final String label;
-  final int count;
-  final List<Highlight> items;
-  const _Row.header(this.label, this.count)
-      : kind = _RowKind.header,
-        items = const [];
-  _Row.hero(Highlight h)
-      : kind = _RowKind.hero,
-        label = '',
-        count = 1,
-        items = [h];
-  _Row.wide(Highlight h)
-      : kind = _RowKind.wide,
-        label = '',
-        count = 1,
-        items = [h];
-  _Row.pair(Highlight a, Highlight b)
-      : kind = _RowKind.pair,
-        label = '',
-        count = 2,
-        items = [a, b];
+  _Entry.fromReplay(Replay r) : this._(r, null, r.sport);
+  _Entry.fromHighlight(Highlight h, String sport) : this._(null, h, sport);
+
+  DateTime? get time => replay?.kickoff ?? highlight?.date;
+  String get title => replay?.title ?? highlight!.title;
+  String get url => replay?.embedUrl ?? highlight!.url;
+  String get league => replay?.league ?? highlight?.competition ?? '';
+
+  String get subtitle {
+    final r = replay;
+    if (r != null) {
+      return [
+        'Replay',
+        if (r.league.isNotEmpty) r.league,
+        longDate(r.kickoff),
+      ].join(' · ');
+    }
+    final h = highlight!;
+    return [
+      'Highlights',
+      if (h.competition != null) h.competition!,
+      if (h.date != null) longDate(h.date!),
+    ].join(' · ');
+  }
 }
 
 class _Pill extends StatelessWidget {
