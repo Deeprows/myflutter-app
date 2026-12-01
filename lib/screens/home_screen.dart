@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../services/login_gate.dart';
+import '../services/feed_service.dart';
+import '../models/ticker.dart';
+import '../widgets/news_ticker.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_drawer.dart';
 import 'cast_screen.dart';
@@ -19,6 +22,18 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   DateTime? _lastBack;
+  TickerData _ticker = TickerData.empty;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadHomeTicker();
+  }
+
+  Future<void> _loadHomeTicker() async {
+    final data = await feed.loadTicker(remote: true);
+    if (mounted) setState(() => _ticker = data);
+  }
 
   void _handleBack() {
     final now = DateTime.now();
@@ -81,6 +96,7 @@ class _HomeScreenState extends State<HomeScreen> {
     required String subtitle,
     required VoidCallback onTap,
     bool featured = false,
+    bool liveBadge = false,
   }) {
     final onAccent = Ui.palette.onAccent;
     return Padding(
@@ -163,7 +179,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        if (featured) ...[
+                        if (featured && liveBadge) ...[
                           const _LiveBadge(),
                           const SizedBox(height: 5),
                         ],
@@ -278,6 +294,10 @@ class _HomeScreenState extends State<HomeScreen> {
                           height: 1.45,
                         ),
                       ),
+                      if (_ticker.visible) ...[
+                        const SizedBox(height: 16),
+                        NewsTicker(data: _ticker),
+                      ],
                     ],
                   ),
                 ),
@@ -289,6 +309,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     title: 'LIVE EVENTS',
                     subtitle: 'Follow live matches, fixtures and football action.',
                     featured: true,
+                    liveBadge: true,
                     onTap: () => _openSection(context, thread: false),
                   ),
                 ),
@@ -298,6 +319,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     icon: Icons.forum_rounded,
                     title: 'DEEPROWSS THREAD',
                     subtitle: 'Join the conversation, AI predictions and Match Room.',
+                    featured: true,
                     onTap: () => _openSection(context, thread: true),
                   ),
                 ),
@@ -307,6 +329,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     icon: Icons.cast_connected_rounded,
                     title: 'SMART DECODER',
                     subtitle: 'Connect your TV, Kodi or browser receiver.',
+                    featured: true,
                     onTap: () => _openDecoder(context),
                   ),
                 ),
