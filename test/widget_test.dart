@@ -672,7 +672,9 @@ void main() {
       expect(Palettes.cr7.stripes, isFalse);
       expect(Palettes.messi.stripes, isFalse);
       expect(Palettes.facebook.watermark, isNull);
-      expect(Palettes.all.length, 7);
+      expect(Palettes.christmas.watermark, isNull);
+      expect(Palettes.christmas.christmas, isTrue);
+      expect(Palettes.all.length, 8);
     });
 
     test('CR7 is the default theme', () {
