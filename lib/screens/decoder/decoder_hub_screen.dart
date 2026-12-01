@@ -189,7 +189,7 @@ class _DecoderHubScreenState extends State<DecoderHubScreen> {
           child: InkWell(
             onTap: onTap,
             child: Ink(
-              padding: const EdgeInsets.fromLTRB(16, 18, 14, 18),
+              padding: const EdgeInsets.fromLTRB(12, 12, 11, 12),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(22),
                 border: Border.all(color: Ui.red.withValues(alpha: .55), width: 1.2),
@@ -203,14 +203,14 @@ class _DecoderHubScreenState extends State<DecoderHubScreen> {
                 ),
               ),
               child: Row(children: [
-                _iconTile(icon, size: 58, solid: true),
-                const SizedBox(width: 14),
+                _iconTile(icon, size: 48, solid: true),
+                const SizedBox(width: 11),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     if (badge != null) ...[_pill(badge), const SizedBox(height: 7)],
-                    Text(title, style: TextStyle(color: Ui.text, fontSize: 17, fontWeight: FontWeight.w900, letterSpacing: .3)),
+                    Text(title, style: TextStyle(color: Ui.text, fontSize: 15.5, fontWeight: FontWeight.w900, letterSpacing: .3)),
                     const SizedBox(height: 3),
-                    Text(subtitle, style: TextStyle(color: Ui.muted, fontSize: 12, height: 1.35)),
+                    Text(subtitle, style: TextStyle(color: Ui.muted, fontSize: 11, height: 1.3)),
                   ]),
                 ),
                 const SizedBox(width: 8),
@@ -229,7 +229,7 @@ class _DecoderHubScreenState extends State<DecoderHubScreen> {
         child: InkWell(
           onTap: onTap,
           child: Ink(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(11),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(20),
               border: Border.all(color: Ui.line),
@@ -241,13 +241,13 @@ class _DecoderHubScreenState extends State<DecoderHubScreen> {
             ),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                _iconTile(icon, size: 44),
+                _iconTile(icon, size: 38),
                 _arrowDot(),
               ]),
-              const SizedBox(height: 14),
-              Text(title, style: TextStyle(color: Ui.text, fontSize: 15, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 10),
+              Text(title, style: TextStyle(color: Ui.text, fontSize: 14, fontWeight: FontWeight.w900)),
               const SizedBox(height: 3),
-              Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: Ui.muted, fontSize: 11.5, height: 1.35)),
+              Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: Ui.muted, fontSize: 10.5, height: 1.3)),
             ]),
           ),
         ),
@@ -361,7 +361,7 @@ class _DecoderHubScreenState extends State<DecoderHubScreen> {
   Widget _numberPill() {
     final n = _number;
     return Container(
-      margin: const EdgeInsets.only(bottom: 18),
+      margin: const EdgeInsets.only(bottom: 14),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(22),
         boxShadow: [BoxShadow(color: Ui.red.withValues(alpha: Ui.isLight ? .10 : .16), blurRadius: 22, offset: const Offset(0, 8))],
@@ -373,7 +373,7 @@ class _DecoderHubScreenState extends State<DecoderHubScreen> {
         child: InkWell(
           onTap: _copyNumber,
           child: Ink(
-            padding: const EdgeInsets.fromLTRB(14, 14, 6, 14),
+            padding: const EdgeInsets.fromLTRB(11, 10, 5, 10),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(22),
               border: Border.all(color: Ui.red.withValues(alpha: .55), width: 1.2),
@@ -384,8 +384,8 @@ class _DecoderHubScreenState extends State<DecoderHubScreen> {
               ),
             ),
             child: Row(children: [
-              _iconTile(Icons.key_rounded, size: 46, solid: true),
-              const SizedBox(width: 14),
+              _iconTile(Icons.key_rounded, size: 40, solid: true),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text('DECODER NUMBER',
@@ -395,7 +395,7 @@ class _DecoderHubScreenState extends State<DecoderHubScreen> {
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerLeft,
                     child: Text(n == null ? '···' : DecoderNumber.format(n),
-                        style: TextStyle(color: Ui.text, fontSize: 25, letterSpacing: 2.6, fontWeight: FontWeight.w900)),
+                        style: TextStyle(color: Ui.text, fontSize: 21, letterSpacing: 2.1, fontWeight: FontWeight.w900)),
                   ),
                   const SizedBox(height: 2),
                   Text('Tap to copy', style: TextStyle(color: Ui.redSoft, fontSize: 10.5, fontWeight: FontWeight.w700)),
