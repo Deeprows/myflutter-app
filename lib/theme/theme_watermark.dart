@@ -187,6 +187,48 @@ class _ChristmasPainter extends CustomPainter {
         Paint()..color = lights[i % lights.length].withValues(alpha: .07),
       );
     }
+    // A large, soft Christmas tree sits behind page content as a seasonal watermark.
+    final cx = size.width * .79;
+    final baseY = size.height * .88;
+    final treeWidth = size.width * .34;
+    final treeHeight = size.height * .43;
+    final treePaint = Paint()
+      ..color = green.withValues(alpha: .105)
+      ..style = PaintingStyle.fill;
+    final treePath = Path()
+      ..moveTo(cx, baseY - treeHeight)
+      ..lineTo(cx - treeWidth * .50, baseY - treeHeight * .30)
+      ..lineTo(cx - treeWidth * .27, baseY - treeHeight * .34)
+      ..lineTo(cx - treeWidth * .62, baseY - treeHeight * .04)
+      ..lineTo(cx + treeWidth * .62, baseY - treeHeight * .04)
+      ..lineTo(cx + treeWidth * .27, baseY - treeHeight * .34)
+      ..lineTo(cx + treeWidth * .50, baseY - treeHeight * .30)
+      ..close();
+    canvas.drawPath(treePath, treePaint);
+    canvas.drawRect(
+      Rect.fromCenter(center: Offset(cx, baseY + treeHeight * .025),
+          width: treeWidth * .13, height: treeHeight * .16),
+      Paint()..color = gold.withValues(alpha: .12),
+    );
+    final star = Path()
+      ..moveTo(cx, baseY - treeHeight - 13)
+      ..lineTo(cx + 4, baseY - treeHeight - 4)
+      ..lineTo(cx + 13, baseY - treeHeight)
+      ..lineTo(cx + 4, baseY - treeHeight + 4)
+      ..lineTo(cx, baseY - treeHeight + 13)
+      ..lineTo(cx - 4, baseY - treeHeight + 4)
+      ..lineTo(cx - 13, baseY - treeHeight)
+      ..lineTo(cx - 4, baseY - treeHeight - 4)
+      ..close();
+    canvas.drawPath(star, Paint()..color = gold.withValues(alpha: .30));
+    for (var row = 0; row < 4; row++) {
+      for (var col = -1; col <= 1; col++) {
+        final x = cx + col * treeWidth * (.13 + row * .055);
+        final y = baseY - treeHeight * (.72 - row * .19) + (col.abs() * 5);
+        canvas.drawCircle(Offset(x, y), 3.4,
+            Paint()..color = lights[(row + col.abs()) % lights.length].withValues(alpha: .28));
+      }
+    }
     final flakes = <Offset>[
       Offset(size.width * .12, size.height * .18),
       Offset(size.width * .82, size.height * .14),
