@@ -439,8 +439,23 @@ html.tv .card:focus{transform:scale(1.06);z-index:2}html.tv .card:focus .poster{
   </header>
   <div class="fx-body">
     <p class="fx-sub">Upcoming live football matches. Tap a match to watch it.</p>
+    <div class="fx-tools"><button class="fx-replays" type="button" data-go="highlights"><span aria-hidden="true">▶</span> Replays</button></div>
     <div class="fx-chips" id="fxChips"></div>
     <div id="fxList"></div>
+  </div>
+</section>
+
+<section class="view" id="highlightsView" aria-label="Football Replays">
+  <header class="bar">
+    <button class="ibtn" type="button" data-go="fixtures" aria-label="Back to Live Football"><svg viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
+    <h2>Replays</h2><span class="badge" id="hlCount"></span>
+    <button class="ibtn" id="hlRefresh" type="button" aria-label="Refresh replays" title="Refresh replays"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></svg></button>
+  </header>
+  <div class="hl-body">
+    <p class="hl-sub">Watch football highlights, goals and match replays.</p>
+    <label class="hl-search"><span aria-hidden="true">⌕</span><input id="hlSearch" type="search" placeholder="Search teams or competitions…" autocomplete="off"></label>
+    <div id="hlStatus" class="hl-status" role="status">Loading replays…</div>
+    <div id="hlList" class="hl-grid"></div>
   </div>
 </section>
 
@@ -674,7 +689,7 @@ html.tv .card:focus{transform:scale(1.06);z-index:2}html.tv .card:focus .poster{
   (() => {
     const $ = id => document.getElementById(id);
     const desktop=window.deeprowssDesktop||null;let winFullscreen=false; // Windows app bridge (null on TVs / browsers)
-    const views={landing:$('landing'),movies:$('moviesView'),tv:$('tvView'),fixtures:$('fixturesView'),downloads:$('downloadsView'),learn:$('learnView'),connect:$('connectView')};const markMode=()=>{document.body.dataset.mode=views.movies.classList.contains('active')?'movies':(views.tv.classList.contains('active')?'tv':'connect');};
+    const views={landing:$('landing'),movies:$('moviesView'),tv:$('tvView'),fixtures:$('fixturesView'),highlights:$('highlightsView'),downloads:$('downloadsView'),learn:$('learnView'),connect:$('connectView')};const markMode=()=>{document.body.dataset.mode=views.movies.classList.contains('active')?'movies':(views.tv.classList.contains('active')?'tv':'connect');};
     const pinInput=$('pin'),hostInput=$('host'),video=$('screen'),movieFrame=$('movieFrame'),tvFrame=$('tvFrame'),join=$('join'),panel=$('playerPanel');let frame=movieFrame; // frame = whichever iframe is on screen (movies use movieFrame, live TV uses its own tvFrame)
     let socket,peer,hls,dash,urlPlaying=false,iframePlaying=false,currentTitle='',reconnectAttempts=0,reconnectTimer,hideControlsTimer;const pendingCandidates=[];
     window.deeprowssSetVideoQuality=function(q){if(hls&&hls.levels){if(q==='auto'){hls.currentLevel=-1;return;}const cap=Number(q)||720;let best=-1;hls.levels.forEach((level,i)=>{if((Number(level.height)||0)<=cap)best=i;});hls.currentLevel=best>=0?best:0;}if(dash){try{dash.setAutoSwitchQualityFor('video',q==='auto');if(q!=='auto'&&dash.setMaxAllowedBitrateFor){const rates={1080:5000000,720:2800000,480:1200000,360:650000};dash.setMaxAllowedBitrateFor('video',rates[q]||2800000);}}catch(_){}}};
@@ -1126,7 +1141,7 @@ html.tv .card:focus{transform:scale(1.06);z-index:2}html.tv .card:focus .poster{
     let pairingBusy=false;
     async function ensurePairing(){if(pairingBusy||relayActive||(socket&&socket.readyState===WebSocket.OPEN))return;pairingBusy=true;try{await createPairing();}finally{pairingBusy=false;}}
     function closePlayer(){if(panel.style.display!=='block')return;const m=document.body.dataset.mode;if(m==='connect')remote('stop');else clearMedia();document.body.classList.remove('fixture-streaming');panel.style.display='none';join.style.display='block';}
-    function route(){closePlayer();const n=routeName();setView(n);if(n==='connect')ensurePairing();}
+    function route(){closePlayer();const n=routeName();setView(n);window.dispatchEvent(new CustomEvent('deeprowss:view',{detail:{name:n}}));if(n==='connect')ensurePairing();}
     function go(n){if(routeName()===n){route();return;}location.hash=n;}
     window.addEventListener('hashchange',route);
     document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.go)));
@@ -1230,7 +1245,7 @@ window.__deeprowssPremiumReady = new Promise(function(resolve) {
 (function(){
   function load(src,fail,done){var s=document.createElement('script');s.src=src;if(fail)s.onerror=fail;if(done)s.onload=done;document.body.appendChild(s);}
   function both(n,done){load(n,function(){load('receiver/'+n,function(){if(done)done();},done);},done);}
-  both('adshield.js');both('tvplus.js');both('tv.js');both('fixtures.js');both('downloads.js');both('manualad.js');
+  both('adshield.js');both('tvplus.js');both('tv.js');both('fixtures.js');both('highlights.js');both('downloads.js');both('manualad.js');
   both('updater.js');both('search.js');
   // Load shell first so gate.js can wrap its Back handler, then load the
   // movie library only after the Premium check has been registered.
