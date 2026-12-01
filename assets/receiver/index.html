@@ -454,8 +454,13 @@ html.tv .card:focus{transform:scale(1.06);z-index:2}html.tv .card:focus .poster{
   <div class="hl-body">
     <p class="hl-sub">Watch football highlights, goals and match replays.</p>
     <label class="hl-search"><span aria-hidden="true">⌕</span><input id="hlSearch" type="search" placeholder="Search teams or competitions…" autocomplete="off"></label>
+    <div class="hl-filter-row">
+      <div id="hlSports" class="hl-sports" aria-label="Replay sports"></div>
+      <label class="hl-date-wrap"><span>📅</span><input id="hlDate" type="date" aria-label="Pick a date"><button id="hlClearDate" type="button" hidden>Newest</button></label>
+    </div>
     <div id="hlStatus" class="hl-status" role="status">Loading replays…</div>
     <div id="hlList" class="hl-grid"></div>
+    <button id="hlMore" class="hl-more" type="button" hidden>Load older replays</button>
   </div>
 </section>
 
