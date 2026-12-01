@@ -79,6 +79,8 @@ class _DecoderHubScreenState extends State<DecoderHubScreen> {
         return (const DecoderReceiverPage(), 'receiver');
       case 'remote':
         return (const DecoderRemotePage(), 'remote');
+      case 'control':
+        return (const DecoderControlPage(), 'control');
       case 'channels':
         return (const DecoderChannelsPage(), 'channels');
       case 'tvchannels':
@@ -94,7 +96,7 @@ class _DecoderHubScreenState extends State<DecoderHubScreen> {
   Future<void> _open(Widget page, String id) async {
     if (id == 'fixtures') {
       if (!await PremiumGate.allowLiveEvents(context) || !mounted) return;
-    } else if (id == 'cast' || id == 'mirror' || id == 'receiver' || id == 'remote') {
+    } else if (id == 'cast' || id == 'mirror' || id == 'receiver' || id == 'remote' || id == 'control') {
       if (!await PremiumGate.allowCast(context) || !mounted) return;
     } else if (!await PremiumGate.allowDecoder(context) || !mounted) {
       return;
@@ -443,6 +445,10 @@ class _DecoderHubScreenState extends State<DecoderHubScreen> {
                 child: Text('Playing on ${svc.device?.name ?? 'TV'} · ${svc.castTitle}',
                     maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: Ui.text, fontWeight: FontWeight.w700)),
               ),
+              TextButton(
+                onPressed: () => _open(const DecoderControlPage(preferCast: true), 'control'),
+                child: const Text('Remote'),
+              ),
               TextButton(onPressed: svc.stop, child: const Text('Stop')),
             ]))
           else if (mirror.running)
@@ -521,6 +527,8 @@ class _DecoderHubScreenState extends State<DecoderHubScreen> {
             padding: const EdgeInsets.only(top: 26, bottom: 12),
           ),
           _groupCard([
+            _toolRow(Icons.settings_remote_rounded, 'Smart remote', 'Search for a TV, Kodi or receiver and control it',
+                () => _open(const DecoderControlPage(), 'control')),
             _toolRow(Icons.cast_rounded, 'Cast to TV / Kodi', 'Find compatible screens on your Wi-Fi',
                 () => _open(const DecoderCastPage(), 'cast')),
             _toolRow(Icons.screen_share_rounded, 'Screen mirroring', 'Mirror your phone screen',
