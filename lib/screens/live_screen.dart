@@ -817,7 +817,7 @@ class _Header extends StatelessWidget {
                               ),
                               const SizedBox(width: 5),
                               Text(
-                                'Watch Highlights'.tr,
+                                'Replays'.tr,
                                 style: const TextStyle(
                                   fontSize: 13,
                                   height: 1.1,
