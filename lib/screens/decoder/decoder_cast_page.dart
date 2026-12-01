@@ -7,6 +7,7 @@ import '../../services/cast_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/premium_gate.dart';
 import 'decoder_common.dart';
+import 'decoder_receiver_page.dart' show DecoderControlPage;
 
 /// Cast to TV / Kodi: find TVs on the Wi-Fi and play on them.
 class DecoderCastPage extends StatefulWidget {
@@ -128,8 +129,16 @@ class _DecoderCastPageState extends State<DecoderCastPage> {
         ),
       ]));
 
+  /// Once a TV / Kodi is connected the Deeprowss remote takes over this page
+  /// (Disconnect on the remote brings the device list back).
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: svc,
+        builder: (context, _) =>
+            svc.remoteReady ? const DecoderControlPage(preferCast: true) : _devices(context),
+      );
+
+  Widget _devices(BuildContext context) {
     return Scaffold(
       backgroundColor: Ui.bg,
       appBar: AppBar(
