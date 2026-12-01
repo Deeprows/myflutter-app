@@ -43,6 +43,9 @@ class Palette {
   /// screen. Nothing is shown when the file is missing.
   final String? backdropAsset;
 
+  /// Enables the app-wide Christmas lights and snowfall decoration.
+  final bool christmas;
+
   const Palette({
     required this.name,
     required this.tagline,
@@ -63,6 +66,7 @@ class Palette {
     this.stripes = false,
     this.stripeColor = Colors.white,
     this.backdropAsset,
+    this.christmas = false,
   });
 }
 
@@ -156,6 +160,22 @@ class Palettes {
 
   /// Clean white Facebook-style look: light grey feed background, white
   /// cards, Facebook blue accent.
+  static const christmas = Palette(
+    name: 'Christmas',
+    tagline: 'Festive evergreen, cranberry red and warm gold',
+    bg: Color(0xFF07130F),
+    panel: Color(0xFF0D1D17),
+    card: Color(0xFF11251C),
+    cardDeep: Color(0xFF091710),
+    accent: Color(0xFFC6283D),
+    accentSoft: Color(0xFFFFD166),
+    muted: Color(0xFFC2D5C9),
+    dim: Color(0xFF82998B),
+    line: Color(0x334FD69A),
+    green: Color(0xFF35C77A),
+    christmas: true,
+  );
+
   static const facebook = Palette(
     name: 'Facebook White',
     tagline: 'Clean white cards with classic blue',
@@ -174,7 +194,7 @@ class Palettes {
     isLight: true,
   );
 
-  static const all = [red, ocean, emerald, rose, messi, cr7, facebook];
+  static const all = [red, ocean, emerald, rose, messi, cr7, facebook, christmas];
 
   /// Theme used until the user picks another one.
   static const defaultIndex = 5; // CR7
