@@ -1,9 +1,9 @@
-/* Deeprowss receiver · Matchora replay API (same feed and filters as mobile app) */
+/* Deeprowss receiver · Football replay service */
 (() => {
 'use strict';
 const $=id=>document.getElementById(id);
-const API='https://matchora.st/api/v1/replays';
-const MATCHORA='https://matchora.st';
+const REPLAY_API='https://matchora.st/api/v1/replays';
+const REPLAY_PLAYER='https://matchora.st';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const seconds=v=>Number(v)||0;
 const fmtDuration=n=>{n=seconds(n);if(n<=0)return '';const h=Math.floor(n/3600),m=Math.floor(n%3600/60);return h?h+'h '+String(m).padStart(2,'0')+'m':Math.max(1,m)+'m';};
@@ -12,22 +12,22 @@ const dateLabel=ts=>{const d=new Date(seconds(ts)*1000);return isNaN(d)?'':d.toL
 const timeDay=ts=>{const d=new Date(seconds(ts)*1000),n=new Date();if(isNaN(d))return 'Earlier';const same=(a,b)=>a.getFullYear()===b.getFullYear()&&a.getMonth()===b.getMonth()&&a.getDate()===b.getDate();if(same(d,n))return 'Today';const y=new Date(n);y.setDate(y.getDate()-1);if(same(d,y))return 'Yesterday';return d.toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long',year:'numeric'});};
 const initials=s=>String(s||'?').trim().split(/\s+/).slice(0,2).map(x=>x[0]||'').join('').toUpperCase();
 let items=[],next=null,query='',date='',sport=null,loading=false,moreLoading=false,debounce=null,generation=0;
-function apiUrl(cursor){const u=new URL(API);if(date)u.searchParams.set('date',date);if(query.trim())u.searchParams.set('q',query.trim());if(cursor)u.searchParams.set('before',cursor);return u.toString();}
+function apiUrl(cursor){const u=new URL(REPLAY_API);if(date)u.searchParams.set('date',date);if(query.trim())u.searchParams.set('q',query.trim());if(cursor)u.searchParams.set('before',cursor);return u.toString();}
 async function fetchPage(cursor,gen){
  const res=await fetch(apiUrl(cursor),{headers:{Accept:'application/json'},cache:'no-store'});
- if(!res.ok)throw Error('Matchora API HTTP '+res.status);
- const json=await res.json();if(!json||!Array.isArray(json.replays))throw Error('Invalid Matchora replay response');
+ if(!res.ok)throw Error('Replay service HTTP '+res.status);
+ const json=await res.json();if(!json||!Array.isArray(json.replays))throw Error('Invalid replay response');
  if(gen!==generation)return null;
  return {items:json.replays.filter(x=>x&&x.id!=null&&x.home),next:json.next?String(json.next):null};
 }
 async function load(reset=true){
  if(!reset&&(loading||moreLoading||!next))return;
  if(reset){generation++;items=[];next=null;render();loading=true;}else{moreLoading=true;}
- const gen=generation;status(reset?'Loading Matchora replays…':'Loading older replays…');
+ const gen=generation;status(reset?'Loading replays…':'Loading older replays…');
  try{const page=await fetchPage(reset?null:next,gen);if(!page)return;
   if(reset)items=page.items;else{const seen=new Set(items.map(x=>String(x.id)));items=[...items,...page.items.filter(x=>!seen.has(String(x.id)))];}
   next=page.next;render();
- }catch(e){if(gen===generation){status(items.length?'Could not refresh replays.':'Matchora replays are temporarily unavailable. Check your connection and try again.');}}
+ }catch(e){if(gen===generation){status(items.length?'Could not refresh replays.':'Replays are temporarily unavailable. Check your connection and try again.');}}
  finally{if(gen===generation){loading=false;moreLoading=false;const b=$('hlMore');if(b){b.hidden=!next;b.disabled=false;b.textContent='Load older replays';}}}
 }
 function status(t){const s=$('hlStatus');if(s){s.textContent=t;s.hidden=false;}}
@@ -60,7 +60,7 @@ function render(){
  }).join('');
  list.querySelectorAll('[data-replay]').forEach(b=>b.addEventListener('click',()=>play(filtered[Number(b.dataset.replay)])));
 }
-function play(r){if(!r||!window.deeprowssPlay)return;const title=r.away?r.home+' vs '+r.away:r.home;window.deeprowssPlay(MATCHORA+'/embed/replay/'+encodeURIComponent(r.id),'embed',title);}
+function play(r){if(!r||!window.deeprowssPlay)return;const title=r.away?r.home+' vs '+r.away:r.home;window.deeprowssPlay(REPLAY_PLAYER+'/embed/replay/'+encodeURIComponent(r.id),'embed',title);}
 function setDate(v){date=v||'';const clear=$('hlClearDate');if(clear)clear.hidden=!date;load(true);}
 $('hlSearch')?.addEventListener('input',e=>{query=e.target.value||'';clearTimeout(debounce);debounce=setTimeout(()=>load(true),400);});
 $('hlDate')?.addEventListener('change',e=>setDate(e.target.value));
