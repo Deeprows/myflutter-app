@@ -24,6 +24,12 @@ class Settings {
   static Future<void> setThemeIndex(int v) async =>
       (await SharedPreferences.getInstance()).setInt(_kTheme, v);
 
+  static const _kChristmasSchedule = 'deeprowss_christmas_schedule_active';
+  static Future<bool> christmasScheduleActive() async =>
+      (await SharedPreferences.getInstance()).getBool(_kChristmasSchedule) ?? false;
+  static Future<void> setChristmasScheduleActive(bool v) async =>
+      (await SharedPreferences.getInstance()).setBool(_kChristmasSchedule, v);
+
   static Future<bool> forceLowQuality() async =>
       (await SharedPreferences.getInstance()).getBool(_kLow) ?? false;
   static Future<void> setForceLowQuality(bool v) async =>
