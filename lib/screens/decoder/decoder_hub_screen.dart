@@ -578,6 +578,7 @@ class _DecoderHubScreenState extends State<DecoderHubScreen> {
           ),
         ),
       ),
+      ),
     );
   }
 }
