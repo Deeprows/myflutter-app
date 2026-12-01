@@ -14,8 +14,10 @@ import 'decoder_receiver_page.dart';
 import 'stream_finder_page.dart';
 
 /// Turns any channel / movie into something a TV can be sent: a direct
-/// stream link. Web pages are searched first (quick), and when that fails the
-/// in-app stream finder opens the page and captures the real video address.
+/// stream link. Web pages are searched quickly, then in an invisible web view
+/// (no page is ever shown). If the video still can't be found, the target
+/// comes back unchanged (still an embed) and the caller sends the page itself
+/// to the receiver instead.
 Future<CastTarget?> prepareTarget(BuildContext context, CastTarget t) async {
   if (t.file != null) return t;
   final url = (t.url ?? '').trim();
@@ -55,19 +57,24 @@ Future<CastTarget?> prepareTarget(BuildContext context, CastTarget t) async {
     ),
   );
   final quick = await CastService.instance.resolveStream(url, referer: t.referer, userAgent: t.userAgent);
-  nav.pop();
-  if (quick != null) return fromFound(quick.url, quick.kind, quick.referer, null);
-  if (!context.mounted) return null;
-
-  final found = await Navigator.of(context).push<FoundStream>(
-    MaterialPageRoute(builder: (_) => StreamFinderPage(url: url, title: t.title, referer: t.referer)),
-  );
-  if (found == null) {
-    if (context.mounted) decoderToast(context, 'Could not find the video on that page. Try another channel.');
-    return null;
+  if (quick != null) {
+    nav.pop();
+    return fromFound(quick.url, quick.kind, quick.referer, null);
   }
-  return fromFound(found.url, found.kind, found.referer, found.userAgent);
+  // The page hides its video from the quick search. Look for it in an
+  // invisible web view (nothing is shown; the dialog above stays up).
+  final hidden = await HiddenStreamFinder.find(url, referer: t.referer);
+  nav.pop();
+  if (hidden != null) return fromFound(hidden.url, hidden.kind, hidden.referer, hidden.userAgent);
+  // Still nothing: hand the page back as it is (castToTv sends it to the receiver).
+  return t;
 }
+
+bool _isDirectStream(CastTarget t) =>
+    t.file != null ||
+    t.kind == StreamKind.hls ||
+    t.kind == StreamKind.dash ||
+    t.kind == StreamKind.video;
 
 /// One row of the choice sheets below.
 class _SheetOption {
@@ -267,6 +274,13 @@ Future<void> castToTv(BuildContext context, CastTarget target, {VoidCallback? on
   if (!await PremiumGate.allowCast(context) || !context.mounted) return;
   final ready = await prepareTarget(context, target);
   if (ready == null || !context.mounted) return;
+  if (!_isDirectStream(ready)) {
+    // The page hides its video address. Instead of opening the stream-finder
+    // page, take the same route as "Send to receiver page": the page itself
+    // goes straight to the receiver screen.
+    await sendToReceiver(context, ready);
+    return;
+  }
   await Navigator.of(context).push<void>(MaterialPageRoute(
     builder: (_) => DecoderCastPage(target: ready, onCastStarted: onCastStarted),
   ));
