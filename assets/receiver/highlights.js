@@ -56,7 +56,10 @@ function render(){
   const duration=fmtDuration(r.duration),feeds=seconds(r.recordings);
   const meta=[r.league||'',dateLabel(r.kickoff)].filter(Boolean).join(' · ');
   const extra=[duration,feeds>1?feeds+' feeds':feeds===1?'1 feed':''].filter(Boolean).join(' · ');
-  return header+'<button class="hl-card" type="button" data-replay="'+i+'"><span class="hl-card-teams">'+crest(r.home_badge,r.home)+'<span class="hl-card-title">'+esc(title)+'</span>'+(r.away?crest(r.away_badge,r.away):'')+'</span><span class="hl-card-league">'+(r.league_badge?'<img src="'+esc(r.league_badge)+'" alt="" loading="lazy">':'')+esc(meta)+'</span><span class="hl-card-bottom"><span>'+esc(String(r.sport||'Replay'))+(extra?' · '+esc(extra):'')+'</span><span class="hl-watch">▶ WATCH REPLAY</span></span></button>';
+  const home=String(r.home||'Home'),away=String(r.away||'');
+  const leagueIcon=r.league_badge?'<img class="hl-league-crest" src="'+esc(r.league_badge)+'" alt="" loading="lazy" referrerpolicy="no-referrer">':'';
+  const team=(name,badge)=>'<span class="hl-team">'+crest(badge,name)+'<b>'+esc(name)+'</b></span>';
+  return header+'<button class="hl-card" type="button" data-replay="'+i+'"><span class="hl-card-head"><span class="hl-league">'+leagueIcon+'<b>'+esc(r.league||r.sport||'Match replay')+'</b></span><span class="hl-date">'+esc(dateLabel(r.kickoff)||'Replay')+'</span></span><span class="hl-matchup">'+team(home,r.home_badge)+'<span class="hl-vs">VS</span>'+(away?team(away,r.away_badge):'<span class="hl-team hl-team-away"><span class="hl-crest-fallback">REPLAY</span><b>Full match</b></span>')+'</span><span class="hl-card-footer"><span class="hl-match-meta">'+esc(String(r.sport||'Replay'))+(duration?' · '+esc(duration):'')+(feeds?' · '+feeds+' feed'+(feeds===1?'':'s'):'')+'</span><span class="hl-watch"><span aria-hidden="true">▶</span> Watch</span></span></button>';
  }).join('');
  list.querySelectorAll('[data-replay]').forEach(b=>b.addEventListener('click',()=>play(filtered[Number(b.dataset.replay)])));
 }
