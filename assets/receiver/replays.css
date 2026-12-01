@@ -1,0 +1,242 @@
+/* Deeprowss · Replays page
+   Shared by the Windows EXE, the Android TV app and https://deeprowss.pages.dev.
+   Everything is scoped to #highlightsView and uses the active theme's variables
+   (--ar, --accent, --accent2, --s1, --s2, --line, --text, --muted), so it follows
+   whichever theme the viewer picked. */
+
+#highlightsView{
+  --rp-gap:18px;--rp-d:clamp(64px,5.4vw,84px);
+  --rp-radius:22px;
+  background:
+    radial-gradient(900px 420px at 12% -8%,rgba(var(--ar),.20),transparent 62%),
+    radial-gradient(700px 420px at 100% 4%,rgba(var(--ar),.09),transparent 65%),
+    linear-gradient(180deg,rgba(var(--n0,6,10,16),.96),var(--bg,#060a10));
+}
+#highlightsView .bar h2{font-weight:700;letter-spacing:.01em}
+#highlightsView .bar .badge{background:rgba(var(--ar),.12);border-color:rgba(var(--ar),.38);color:var(--accent2,#fff);font-weight:700}
+
+#highlightsView .hl-body{
+  box-sizing:border-box;width:100%;max-width:1760px;margin:0 auto;
+  padding:18px clamp(14px,2.4vw,40px) 64px;
+}
+
+/* ───────── hero + toolbar ───────── */
+#highlightsView .rp-hero{display:flex;flex-direction:column;gap:4px;margin:2px 0 18px}
+#highlightsView .rp-eyebrow{display:inline-flex;align-items:center;gap:8px;color:var(--accent2,#fff);font-size:11px;font-weight:900;letter-spacing:.2em;text-transform:uppercase}
+#highlightsView .rp-eyebrow::before{content:"";width:22px;height:3px;border-radius:3px;background:linear-gradient(90deg,var(--accent),transparent)}
+#highlightsView .hl-sub{margin:0;color:var(--muted);font-size:clamp(14px,1.2vw,17px);line-height:1.5}
+
+#highlightsView .rp-tools{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:0 0 14px}
+#highlightsView .hl-search{
+  position:relative;display:flex;align-items:center;gap:10px;flex:1 1 340px;max-width:640px;height:52px;margin:0;padding:0 16px;box-sizing:border-box;
+  border:1px solid var(--line2,#2b3c52);border-radius:16px;background:rgba(var(--n1,11,19,29),.78);backdrop-filter:blur(10px);
+  transition:border-color .15s,box-shadow .15s,background .15s;
+}
+#highlightsView .hl-search svg{flex:none;width:20px;height:20px;fill:none;stroke:var(--muted);stroke-width:2.2;stroke-linecap:round;transition:stroke .15s}
+#highlightsView .hl-search:focus-within{border-color:rgba(var(--ar),.8);box-shadow:0 0 0 4px rgba(var(--ar),.16);background:rgba(var(--n1,11,19,29),.95)}
+#highlightsView .hl-search:focus-within svg{stroke:var(--accent2,#fff)}
+#highlightsView .hl-search input{flex:1;width:100%;min-width:0;margin:0;padding:0;border:0;outline:0!important;box-shadow:none!important;background:transparent;color:var(--text,#fff);font:inherit;font-size:15px;font-weight:500}
+#highlightsView .hl-search input::placeholder{color:var(--muted);opacity:.85}
+#highlightsView .hl-search input::-webkit-search-cancel-button{filter:invert(1) opacity(.6);cursor:pointer}
+
+#highlightsView .hl-date-wrap{
+  display:inline-flex;align-items:center;gap:9px;flex:none;height:52px;box-sizing:border-box;margin:0;padding:0 14px;
+  border:1px solid var(--line2,#2b3c52);border-radius:16px;background:rgba(var(--n1,11,19,29),.78);backdrop-filter:blur(10px);color:var(--text,#fff);
+  transition:border-color .15s,box-shadow .15s;
+}
+#highlightsView .hl-date-wrap:focus-within{border-color:rgba(var(--ar),.8);box-shadow:0 0 0 4px rgba(var(--ar),.16)}
+#highlightsView .hl-date-wrap svg{flex:none;width:19px;height:19px;fill:none;stroke:var(--accent2,#fff);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#highlightsView .hl-date-wrap input{width:128px;margin:0;padding:0;border:0;outline:0!important;background:transparent;color:var(--text,#fff);color-scheme:dark;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+#highlightsView .hl-date-wrap input::-webkit-calendar-picker-indicator{opacity:0;position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
+#highlightsView .hl-date-wrap{position:relative}
+#highlightsView .hl-date-wrap button{position:relative;z-index:1;padding:6px 11px;border:0;border-radius:999px;background:rgba(var(--ar),.18);color:var(--accent2,#fff);font-size:12px;font-weight:800;cursor:pointer}
+#highlightsView .hl-date-wrap button[hidden]{display:none}
+
+/* sport chips */
+#highlightsView .hl-filter-row{display:block;margin:0 0 6px}
+#highlightsView .hl-sports{display:flex;gap:10px;overflow-x:auto;max-width:100%;padding:6px 6px 20px;margin:0 -6px -8px;scrollbar-width:none;scroll-snap-type:x proximity}
+#highlightsView .hl-sports::-webkit-scrollbar{display:none}
+#highlightsView .hl-sport{
+  display:inline-flex;align-items:center;gap:9px;flex:none;scroll-snap-align:start;
+  padding:10px 16px;border:1px solid var(--line2,#2b3c52);border-radius:999px;background:rgba(var(--n2,16,27,40),.85);
+  color:#dbe6f1;font-size:14px;font-weight:700;line-height:1;white-space:nowrap;cursor:pointer;
+  transition:background .15s,border-color .15s,color .15s,transform .15s;
+}
+#highlightsView .hl-sport i{width:9px;height:9px;border-radius:50%;background:var(--d,var(--accent));box-shadow:0 0 0 3px #ffffff1c}
+#highlightsView .hl-sport small{min-width:22px;padding:3px 7px;border-radius:999px;background:#ffffff14;color:#b9c7d6;font-size:11px;font-weight:800;text-align:center;opacity:1;margin:0}
+#highlightsView .hl-sport:hover{border-color:rgba(var(--ar),.55);transform:translateY(-1px)}
+#highlightsView .hl-sport.active{background:linear-gradient(135deg,var(--accent),rgba(var(--ar),.72));border-color:transparent;color:var(--ink,#04121a);box-shadow:0 8px 22px rgba(var(--ar),.34)}
+#highlightsView .hl-sport.active small{background:#00000026;color:inherit}
+#highlightsView .hl-sport.active i{box-shadow:0 0 0 3px #00000030;background:var(--ink,#04121a)}
+
+/* ───────── status, skeleton, empty ───────── */
+#highlightsView .hl-status{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 2px;color:var(--muted);font-size:14px}
+#highlightsView .hl-status[hidden]{display:none}
+#highlightsView .hl-status button{padding:9px 16px;border-radius:999px;font-size:13px}
+#highlightsView .rp-empty{display:flex;flex-direction:column;align-items:center;gap:10px;padding:56px 18px;text-align:center;border:1px dashed var(--line2,#2b3c52);border-radius:var(--rp-radius);background:rgba(var(--n1,11,19,29),.5)}
+#highlightsView .rp-empty svg{width:46px;height:46px;fill:none;stroke:var(--accent2,#fff);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;opacity:.9}
+#highlightsView .rp-empty b{font-size:18px}
+#highlightsView .rp-empty span{color:var(--muted);font-size:14px;max-width:360px}
+
+/* ───────── day sections + grid ───────── */
+#highlightsView .hl-grid{display:block;width:100%}
+#highlightsView .rp-day{margin:0 0 30px}
+#highlightsView .rp-day-head{display:flex;align-items:center;gap:12px;margin:8px 0 14px}
+#highlightsView .rp-day-head h3{margin:0;font-size:clamp(18px,1.6vw,24px);font-weight:800;letter-spacing:.01em}
+#highlightsView .rp-day-head small{padding:4px 10px;border-radius:999px;background:rgba(var(--ar),.14);color:var(--accent2,#fff);font-size:12px;font-weight:800}
+#highlightsView .rp-day-head::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,#ffffff24,transparent)}
+#highlightsView .rp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(clamp(280px,20vw,360px),1fr));gap:var(--rp-gap);align-items:stretch}
+
+/* ───────── the card ───────── */
+#highlightsView .rp-card{
+  position:relative;isolation:isolate;display:flex;flex-direction:column;box-sizing:border-box;width:100%;min-width:0;height:100%;margin:0;padding:0;overflow:hidden;
+  border:1px solid #ffffff1c;border-radius:var(--rp-radius);text-align:left;font:inherit;color:var(--text,#fff);cursor:pointer;
+  background:
+    radial-gradient(130% 80% at 50% 38%,rgba(var(--ar),.20),transparent 62%),
+    linear-gradient(180deg,rgba(var(--n3,24,40,58),.95),rgba(var(--n1,11,19,29),.98));
+  box-shadow:0 10px 28px #00000066;
+  transition:transform .22s cubic-bezier(.2,.8,.2,1),border-color .2s,box-shadow .22s;
+  -webkit-tap-highlight-color:transparent;
+}
+/* faint pitch markings */
+#highlightsView .rp-card::before{
+  content:"";position:absolute;inset:0;z-index:-1;opacity:.5;pointer-events:none;
+  background:
+    radial-gradient(circle at 50% 46%,transparent 0 46px,#ffffff10 47px 48px,transparent 49px),
+    linear-gradient(90deg,transparent calc(50% - .5px),#ffffff0d calc(50% - .5px) calc(50% + .5px),transparent calc(50% + .5px));
+}
+#highlightsView .rp-card::after{
+  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:0;transition:opacity .25s;
+  background:radial-gradient(90% 70% at 50% 100%,rgba(var(--ar),.34),transparent 70%);
+}
+#highlightsView .rp-card:hover,#highlightsView .rp-card:focus-visible{
+  transform:translateY(-5px);border-color:rgba(var(--ar),.75);outline:none;
+  box-shadow:0 22px 46px #000000a6,0 0 0 1px rgba(var(--ar),.6),0 0 38px rgba(var(--ar),.26);
+}
+#highlightsView .rp-card:hover::after,#highlightsView .rp-card:focus-visible::after{opacity:1}
+#highlightsView .rp-card:active{transform:translateY(-1px) scale(.985)}
+
+#highlightsView .rp-top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px 0;min-width:0}
+#highlightsView .rp-league{display:flex;align-items:center;gap:8px;min-width:0;color:#c3d0de;font-size:12px;font-weight:800;letter-spacing:.03em}
+#highlightsView .rp-league b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:800}
+#highlightsView .rp-league img{flex:none;width:20px;height:20px;object-fit:contain;border-radius:5px}
+#highlightsView .rp-sport{flex:none;display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;background:#ffffff12;color:#d4deea;font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+#highlightsView .rp-sport i{width:7px;height:7px;border-radius:50%;background:var(--d,var(--accent))}
+
+#highlightsView .rp-stage{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;flex:1;padding:22px 14px 20px}
+#highlightsView .rp-team{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:12px;min-width:0;text-align:center}
+#highlightsView .rp-disc{
+  display:grid;place-items:center;box-sizing:border-box;width:var(--rp-d);height:var(--rp-d);padding:11px;flex:none;border-radius:50%;
+  background:radial-gradient(circle at 32% 26%,#ffffff2e,#ffffff0d 62%);border:1px solid #ffffff22;
+  box-shadow:inset 0 1px 0 #ffffff30,0 10px 22px #00000066;
+  transition:transform .3s cubic-bezier(.2,.8,.2,1);
+}
+#highlightsView .rp-card:hover .rp-disc,#highlightsView .rp-card:focus-visible .rp-disc{transform:scale(1.08)}
+#highlightsView .rp-crest{display:block;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;filter:drop-shadow(0 3px 5px #0000008c)}
+#highlightsView .rp-crest-fallback{display:grid;place-items:center;width:100%;height:100%;color:var(--accent2,#fff);font-size:clamp(16px,1.5vw,22px);font-weight:900;letter-spacing:.04em}
+#highlightsView .rp-name{display:-webkit-box;width:100%;min-height:2.5em;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;color:#f4f8fc;font-size:clamp(13px,1vw,15.5px);font-weight:800;line-height:1.25;overflow-wrap:break-word;word-break:normal}
+#highlightsView .rp-mid{display:grid;place-items:center;align-self:start;margin-top:clamp(20px,1.9vw,30px)}
+#highlightsView .rp-vs{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;border:1px solid rgba(var(--ar),.5);background:rgba(var(--ar),.14);color:var(--accent2,#fff);font-size:11px;font-weight:900;letter-spacing:.06em;font-style:normal;text-transform:uppercase}
+
+#highlightsView .rp-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;padding:12px 14px 14px 16px;border-top:1px solid #ffffff14;background:#00000030}
+#highlightsView .rp-meta{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0;color:#9fb0c3;font-size:11.5px;font-weight:700;line-height:1.25}
+#highlightsView .rp-when{color:#dbe6f1;font-weight:800;white-space:nowrap}
+#highlightsView .rp-extra{color:#8ea1b6;white-space:nowrap}
+#highlightsView .rp-watch{
+  display:inline-flex;align-items:center;gap:7px;flex:none;padding:8px 14px 8px 10px;border-radius:999px;
+  background:rgba(var(--ar),.16);border:1px solid rgba(var(--ar),.5);color:var(--accent2,#fff);font-size:12.5px;font-weight:850;
+  transition:background .2s,color .2s,box-shadow .2s;
+}
+#highlightsView .rp-watch svg{width:16px;height:16px;fill:currentColor}
+#highlightsView .rp-watch em{font-style:normal}
+#highlightsView .rp-card:hover .rp-watch,#highlightsView .rp-card:focus-visible .rp-watch{background:var(--accent);border-color:transparent;color:var(--ink,#04121a);box-shadow:0 6px 18px rgba(var(--ar),.5)}
+
+/* single-event replay (no opponent) */
+#highlightsView .rp-card.solo .rp-stage{grid-template-columns:minmax(0,1fr)}
+#highlightsView .rp-card.solo .rp-team{gap:14px}
+#highlightsView .rp-card.solo .rp-disc{--rp-d:clamp(76px,6.4vw,100px)}
+
+/* entrance */
+@keyframes rpIn{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:none}}
+#highlightsView .rp-card.rp-in{animation:rpIn .5s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(min(var(--i,0),14) * 38ms)}
+
+/* skeleton */
+@keyframes rpShimmer{from{background-position:-240px 0}to{background-position:calc(240px + 100%) 0}}
+#highlightsView .rp-skel{min-height:246px;border:1px solid #ffffff12;border-radius:var(--rp-radius);
+  background:linear-gradient(100deg,transparent 30%,#ffffff12 50%,transparent 70%) 0 0/240px 100% no-repeat,rgba(var(--n2,16,27,40),.8);animation:rpShimmer 1.3s linear infinite}
+
+/* load more */
+#highlightsView .hl-more{display:flex;align-items:center;justify-content:center;gap:9px;margin:10px auto 0;padding:14px 28px;border:1px solid rgba(var(--ar),.5);border-radius:999px;background:rgba(var(--ar),.12);color:var(--accent2,#fff);font-size:14px;font-weight:800;cursor:pointer;transition:background .15s,color .15s,transform .15s}
+#highlightsView .hl-more:hover,#highlightsView .hl-more:focus-visible{background:var(--accent);color:var(--ink,#04121a);transform:translateY(-2px)}
+#highlightsView .hl-more[hidden]{display:none}
+#highlightsView .hl-more:disabled{opacity:.6;transform:none}
+#highlightsView .rp-sentinel{height:1px}
+
+/* ───────── responsive ───────── */
+@media(min-width:1100px) and (hover:hover) and (pointer:fine){
+  html.desktop-layout #highlightsView .hl-body{max-width:1760px}
+}
+@media(max-width:700px){
+  #highlightsView{--rp-gap:10px;--rp-radius:18px}
+  #highlightsView .hl-body{padding:12px 12px 48px}
+  #highlightsView .hl-search{flex:1 1 100%;max-width:none;height:48px}
+  #highlightsView .hl-date-wrap{height:48px;flex:1 1 100%}
+  #highlightsView .rp-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #highlightsView .rp-top{padding:11px 11px 0}
+  #highlightsView .rp-league{font-size:10.5px}
+  #highlightsView .rp-league img{width:16px;height:16px}
+  #highlightsView .rp-sport{display:none}
+  #highlightsView .rp-stage{padding:16px 8px 14px;gap:4px}
+  #highlightsView{--rp-d:54px}
+  #highlightsView .rp-disc{padding:8px}
+  #highlightsView .rp-name{font-size:12px}
+  #highlightsView .rp-vs{width:26px;height:26px;font-size:9px}
+  #highlightsView .rp-mid{margin-top:14px}
+  #highlightsView .rp-foot{padding:9px 10px 10px 12px}
+  #highlightsView .rp-meta{font-size:10.5px}
+  #highlightsView .rp-watch{padding:7px;gap:0}
+  #highlightsView .rp-watch em{display:none}
+  #highlightsView .rp-watch svg{width:17px;height:17px}
+}
+@media(max-width:380px){
+  #highlightsView .rp-grid{grid-template-columns:minmax(0,1fr)}
+  #highlightsView{--rp-d:62px}
+}
+
+/* ───────── Android TV / remote layouts ───────── */
+html.tv #highlightsView .hl-body{padding:20px 40px 80px}
+html.tv #highlightsView .rp-eyebrow{font-size:14px}
+html.tv #highlightsView .hl-sub{font-size:20px}
+html.tv #highlightsView .hl-search,html.tv #highlightsView .hl-date-wrap{height:64px;border-radius:18px;font-size:19px}
+html.tv #highlightsView .hl-search input,html.tv #highlightsView .hl-date-wrap input{font-size:19px}
+html.tv #highlightsView .hl-date-wrap input{width:150px}
+html.tv #highlightsView .hl-sport{padding:14px 22px;font-size:19px}
+html.tv #highlightsView .hl-sport small{font-size:14px}
+html.tv #highlightsView .rp-grid{grid-template-columns:repeat(auto-fill,minmax(clamp(250px,26vw,430px),1fr));gap:22px}
+html.tv #highlightsView .rp-day-head h3{font-size:28px}
+html.tv #highlightsView .rp-league{font-size:15px}
+html.tv #highlightsView .rp-sport{font-size:13px}
+html.tv #highlightsView{--rp-d:clamp(76px,8vw,112px)}
+html.tv #highlightsView .rp-name{font-size:clamp(15px,1.5vw,20px)}
+html.tv #highlightsView .rp-vs{width:44px;height:44px;font-size:13px}
+html.tv #highlightsView .rp-mid{margin-top:clamp(26px,3vw,42px)}
+html.tv #highlightsView .rp-meta{font-size:15px}
+html.tv #highlightsView .rp-watch{padding:11px 18px 11px 14px;font-size:16px}
+html.tv #highlightsView .rp-watch svg{width:20px;height:20px}
+html.tv #highlightsView .rp-card:hover,html.tv #highlightsView .rp-card:focus{transform:none}
+html.tv #highlightsView .rp-card:focus,html.tv #highlightsView .rp-card:focus-visible{
+  transform:scale(1.05);z-index:3;outline:4px solid #fff;outline-offset:3px;border-color:var(--accent);
+  box-shadow:0 26px 60px #000000d0,0 0 46px rgba(var(--ar),.5);
+}
+html.tv #highlightsView .rp-card:focus::after{opacity:1}
+html.tv #highlightsView .rp-card:focus .rp-watch{background:var(--accent);border-color:transparent;color:var(--ink,#04121a)}
+html.tv #highlightsView .rp-card:focus .rp-disc{transform:scale(1.08)}
+html.tv #highlightsView .hl-sport:focus{outline:4px solid #fff;outline-offset:2px;transform:scale(1.06)}
+
+/* focus ring when driven by a TV remote or keyboard on the desktop app */
+#highlightsView .rp-card:focus-visible{outline:3px solid var(--accent2,#fff);outline-offset:3px}
+
+@media(prefers-reduced-motion:reduce){
+  #highlightsView .rp-card,#highlightsView .rp-disc,#highlightsView .hl-sport{transition:none}
+  #highlightsView .rp-card.rp-in,#highlightsView .rp-skel{animation:none}
+}
