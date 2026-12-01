@@ -61,11 +61,9 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
   int _index = 0;
   // Stack slots keep their old numbers so notification targets still work.
   // The Thread entry point hides Live and exposes only its five community tabs.
-  List<int> get _order => widget.liveOnly
-      ? const [0]
-      : widget.threadOnly
-          ? const [-1, 3, 4, 6, 9, 8]
-          : const [0, 3, 4, 6, 9, 8];
+  List<int> get _order => widget.liveOnly || widget.threadOnly
+      ? const [-1, 3, 4, 6, 9, 8]
+      : const [0, 3, 4, 6, 9, 8];
   static const _tvTab = 6;
   static const _searchTab = 8;
   static const _profileTab = 9;
@@ -522,13 +520,10 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
 
   List<NavigationDestination> _navDestinations() {
     final items = <(IconData, IconData, String)>[];
-    if (widget.liveOnly) {
-      items.add((Icons.sensors_rounded, Icons.sensors_rounded, 'Live Events'));
-    } else {
-      if (widget.threadOnly) {
+    if (widget.threadOnly || widget.liveOnly) {
         items.add((Icons.home_rounded, Icons.home_rounded, 'Home'));
       }
-      if (!widget.threadOnly) {
+      if (!widget.threadOnly && !widget.liveOnly) {
         items.add((Icons.sensors_rounded, Icons.sensors_rounded, 'Live'.tr));
       }
       items.addAll([
@@ -612,17 +607,8 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
           mainAxisSize: MainAxisSize.min,
           children: [
             const MiniPlayer(),
-            // Live Events page has a single tab and no bottom bar. The
-            // Scaffold hands the phone's navigation-bar inset to the bottom
-            // bar slot (the body's SafeArea sees 0), so with no NavigationBar
-            // nothing used it and the page ran under the system buttons.
-            if (widget.liveOnly)
-              Container(
-                height: MediaQuery.of(context).viewPadding.bottom,
-                color: Ui.isLight ? Ui.panel : Ui.bg,
-              ),
-            // Live Events page has a single tab: no bottom bar needed.
-            if (!widget.liveOnly)
+            // Keep the same bottom navigation on Live Events and Thread.
+            if (true)
             DecoratedBox(
               decoration: BoxDecoration(
                 border: Border(top: BorderSide(color: Ui.line)),
