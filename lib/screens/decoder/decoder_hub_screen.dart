@@ -229,7 +229,7 @@ class _DecoderHubScreenState extends State<DecoderHubScreen> {
         child: InkWell(
           onTap: onTap,
           child: Ink(
-            padding: const EdgeInsets.all(11),
+            padding: const EdgeInsets.all(9),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(20),
               border: Border.all(color: Ui.line),
@@ -241,13 +241,13 @@ class _DecoderHubScreenState extends State<DecoderHubScreen> {
             ),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                _iconTile(icon, size: 38),
+                _iconTile(icon, size: 32),
                 _arrowDot(),
               ]),
-              const SizedBox(height: 10),
-              Text(title, style: TextStyle(color: Ui.text, fontSize: 14, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 7),
+              Text(title, style: TextStyle(color: Ui.text, fontSize: 12.5, fontWeight: FontWeight.w900)),
               const SizedBox(height: 3),
-              Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: Ui.muted, fontSize: 10.5, height: 1.3)),
+              Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: Ui.muted, fontSize: 9.5, height: 1.2)),
             ]),
           ),
         ),
@@ -257,15 +257,15 @@ class _DecoderHubScreenState extends State<DecoderHubScreen> {
   Widget _toolRow(IconData icon, String title, String subtitle, VoidCallback onTap) => InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           child: Row(children: [
-            _iconTile(icon, size: 42),
-            const SizedBox(width: 13),
+            _iconTile(icon, size: 32),
+            const SizedBox(width: 9),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, style: TextStyle(color: Ui.text, fontSize: 14, fontWeight: FontWeight.w800)),
+                Text(title, style: TextStyle(color: Ui.text, fontSize: 12, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 2),
-                Text(subtitle, style: TextStyle(color: Ui.muted, fontSize: 11.5, height: 1.3)),
+                Text(subtitle, style: TextStyle(color: Ui.muted, fontSize: 9.5, height: 1.2)),
               ]),
             ),
             const SizedBox(width: 8),
@@ -420,9 +420,15 @@ class _DecoderHubScreenState extends State<DecoderHubScreen> {
       backgroundColor: Ui.bg,
       appBar: AppBar(
         backgroundColor: Ui.bg,
-        title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Deeprowss Decoder', style: TextStyle(fontWeight: FontWeight.w900, color: Ui.text)),
-          Text('Watch on a bigger screen', style: TextStyle(fontSize: 11, color: Ui.muted)),
+        title: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text('Deeprowss Decoder', maxLines: 1,
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Ui.text)),
+          ),
+          Text('Watch on a bigger screen', maxLines: 1,
+              style: TextStyle(fontSize: 10, color: Ui.muted)),
         ]),
         actions: [
           TextButton.icon(
@@ -438,7 +444,16 @@ class _DecoderHubScreenState extends State<DecoderHubScreen> {
         bottom: true,
         child: ListenableBuilder(
         listenable: Listenable.merge([svc, mirror]),
-        builder: (context, _) => ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 28), children: [
+        builder: (context, _) => LayoutBuilder(
+          builder: (context, constraints) => FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.topCenter,
+            child: SizedBox(
+              width: constraints.maxWidth,
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 2, 12, 6),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
           _numberPill(),
           if (svc.casting)
             decoderPanel(Row(children: [
@@ -495,43 +510,46 @@ class _DecoderHubScreenState extends State<DecoderHubScreen> {
             kicker: '01 · Entertainment',
             title: 'Watch on your screen',
             subtitle: 'Live events, movies and TV channels.',
-            padding: const EdgeInsets.only(top: 2, bottom: 12),
+            padding: const EdgeInsets.only(top: 0, bottom: 7),
           ),
-          _featuredCard(
-            Icons.sports_soccer_rounded,
-            'Live Events',
-            'Cast live matches with a main and a backup stream.',
-            () async {
-              if (!await PremiumGate.allowLiveEvents(context) || !mounted) return;
-              await _open(const DecoderFixturesPage(), 'fixtures');
-            },
-            badge: 'LIVE',
-          ),
-          _featuredCard(
-            Icons.video_library_rounded,
-            'Highlights',
-            'Watch football highlights, goals and match replays.',
-            () => _open(
-              ContentShortcutScreen(
-                title: 'Football Highlights',
-                child: const HighlightsScreen(),
-              ),
-              'highlights',
-            ),
-          ),
-          // IntrinsicHeight: a stretch Row inside a ListView has unbounded height
-          // and throws a layout error, which blanks everything below it.
           IntrinsicHeight(
             child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Expanded(
-                child: _gridCard(Icons.movie_filter_rounded, 'Moviebox', 'Search the library and cast a title',
-                    () => _open(const DecoderMoviesPage(), 'movies')),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _gridCard(Icons.live_tv_rounded, 'TV Channels', 'Browse and play compatible channels',
-                    _openTvChannels),
-              ),
+              Expanded(child: _gridCard(
+                Icons.sports_soccer_rounded, 'Live Events',
+                'Live matches and football action.',
+                () async {
+                  if (!await PremiumGate.allowLiveEvents(context) || !mounted) return;
+                  await _open(const DecoderFixturesPage(), 'fixtures');
+                },
+              )),
+              const SizedBox(width: 10),
+              Expanded(child: _gridCard(
+                Icons.video_library_rounded, 'Highlights',
+                'Goals and match replays.',
+                () => _open(
+                  ContentShortcutScreen(
+                    title: 'Football Highlights',
+                    child: const HighlightsScreen(),
+                  ),
+                  'highlights',
+                ),
+              )),
+            ]),
+          ),
+          const SizedBox(height: 10),
+          IntrinsicHeight(
+            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Expanded(child: _gridCard(
+                Icons.movie_filter_rounded, 'Moviebox',
+                'Search and cast a title',
+                () => _open(const DecoderMoviesPage(), 'movies'),
+              )),
+              const SizedBox(width: 10),
+              Expanded(child: _gridCard(
+                Icons.live_tv_rounded, 'TV Channels',
+                'Browse compatible channels',
+                _openTvChannels,
+              )),
             ]),
           ),
           decoderSectionHeader(
@@ -539,7 +557,7 @@ class _DecoderHubScreenState extends State<DecoderHubScreen> {
             kicker: '02 · Control room',
             title: 'Decoder tools',
             subtitle: 'Connect and control your display.',
-            padding: const EdgeInsets.only(top: 26, bottom: 12),
+            padding: const EdgeInsets.only(top: 12, bottom: 6),
           ),
           _groupCard([
             _toolRow(Icons.settings_remote_rounded, 'Smart remote', 'Search for a TV, Kodi or receiver and control it',
@@ -553,7 +571,10 @@ class _DecoderHubScreenState extends State<DecoderHubScreen> {
                 () => _open(const DecoderRemotePage(), 'remote')),
           ]),
           _manualCard(),
-        ]),
+                ]),
+              ]),
+            ),
+          ),
         ),
       ),
     );
