@@ -17,6 +17,7 @@ import '../services/content_sync.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_refresh.dart';
 import '../utils/format.dart';
+import '../widgets/download_button.dart';
 import '../widgets/highlight_card.dart';
 import '../widgets/pitch_painter.dart';
 import '../widgets/replay_card.dart';
@@ -400,11 +401,23 @@ class _HighlightsScreenState extends State<HighlightsScreen> {
 
   Widget _cardFor(_Entry e, VoidCallback onTap) {
     final r = e.replay;
-    if (r != null) return ReplayCard(item: r, onTap: onTap);
-    return HighlightCard(
-      item: e.highlight!,
-      style: HighlightCardStyle.wide,
-      onTap: onTap,
+    final card = r != null
+        ? ReplayCard(item: r, onTap: onTap)
+        : HighlightCard(
+            item: e.highlight!,
+            style: HighlightCardStyle.wide,
+            onTap: onTap,
+          );
+    // Small download icon in the bottom-right corner, under the play button.
+    return Stack(
+      children: [
+        Positioned.fill(child: card),
+        Positioned(
+          right: 17,
+          bottom: 4,
+          child: DownloadButton(url: e.url, name: e.downloadName, size: 24),
+        ),
+      ],
     );
   }
 
@@ -809,6 +822,13 @@ class _Entry {
   DateTime? get time => replay?.kickoff ?? highlight?.date;
   String get title => replay?.title ?? highlight!.title;
   String get url => replay?.embedUrl ?? highlight!.url;
+  /// File name for a saved copy: "Team vs Team - 2026-12-01".
+  String get downloadName {
+    final d = time;
+    if (d == null) return title;
+    return '$title - ${d.year}-${two(d.month)}-${two(d.day)}';
+  }
+
   String get league => replay?.league ?? highlight?.competition ?? '';
 
   String get subtitle {
