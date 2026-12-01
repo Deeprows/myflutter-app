@@ -1,11 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io' show Directory;
+import 'dart:io' show Directory, File, IOSink;
 import 'dart:isolate';
 import 'dart:ui' show IsolateNameServer;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_downloader/flutter_downloader.dart' as fd;
+import 'package:open_filex/open_filex.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -13,6 +14,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config.dart';
 import '../models/download_task.dart';
+import '../screens/decoder/stream_finder_page.dart'
+    show FoundStream, HiddenStreamFinder, StreamFinderPage;
+import 'stream_resolver.dart';
 
 // ------------------------------------------------------------- name helpers
 
@@ -323,6 +327,11 @@ class DownloadManager extends ChangeNotifier {
   Future<void> pause(String id) async {
     final t = _find(id);
     if (t == null || !t.active) return;
+    if (_isHls(t)) {
+      t.status = DownloadStatus.paused;
+      _changed();
+      return;
+    }
     try {
       await fd.FlutterDownloader.pause(taskId: id);
       t.status = DownloadStatus.paused;
@@ -333,6 +342,17 @@ class DownloadManager extends ChangeNotifier {
   Future<void> resume(String id) async {
     final t = _find(id);
     if (t == null || t.status == DownloadStatus.completed || t.active) return;
+    if (_isHls(t)) {
+      final wasFailed = t.status == DownloadStatus.failed;
+      t.status = DownloadStatus.downloading;
+      t.error = null;
+      if (wasFailed) {
+        t.percent = 0;
+        unawaited(_runHls(t, t.referer, null));
+      }
+      _changed();
+      return;
+    }
     try {
       final newId = t.status == DownloadStatus.failed
           ? await fd.FlutterDownloader.retry(taskId: id)
@@ -358,7 +378,7 @@ class DownloadManager extends ChangeNotifier {
   Future<void> cancel(String id) async {
     final t = _find(id);
     if (t == null) return;
-    if (t.active) {
+    if (t.active && !_isHls(t)) {
       try {
         await fd.FlutterDownloader.cancel(taskId: id);
       } catch (_) {}
@@ -371,6 +391,10 @@ class DownloadManager extends ChangeNotifier {
     if (t == null) return;
     _tasks.remove(t);
     _changed();
+    if (_isHls(t)) {
+      if (deleteFile) await _deleteQuietly(t.path);
+      return;
+    }
     try {
       await fd.FlutterDownloader.remove(
           taskId: id, shouldDeleteContent: deleteFile);
@@ -383,6 +407,7 @@ class DownloadManager extends ChangeNotifier {
     _tasks.removeWhere((t) => t.status == DownloadStatus.completed);
     _changed();
     for (final t in done) {
+      if (_isHls(t)) continue;
       try {
         await fd.FlutterDownloader.remove(
             taskId: t.id, shouldDeleteContent: false);
@@ -392,10 +417,268 @@ class DownloadManager extends ChangeNotifier {
 
   /// Opens a finished download with an installed app. False if it couldn't.
   Future<bool> open(String id) async {
+    final t = _find(id);
+    if (t != null && _isHls(t)) {
+      final path = t.path;
+      if (path == null) return false;
+      try {
+        final r = await OpenFilex.open(path);
+        return r.type == ResultType.done;
+      } catch (_) {
+        return false;
+      }
+    }
     try {
       return await fd.FlutterDownloader.open(taskId: id);
     } catch (_) {
       return false;
+    }
+  }
+
+
+  // ------------------------------------------- downloads from a video page
+
+  final Set<String> _resolving = {};
+
+  bool _isHls(DownloadTask t) => t.id.startsWith('hls_');
+
+  Future<void> _deleteQuietly(String? path) async {
+    if (path == null) return;
+    try {
+      final f = File(path);
+      if (await f.exists()) await f.delete();
+    } catch (_) {}
+  }
+
+  /// Saves the video behind a replay / highlight page. The page is opened
+  /// invisibly to find the real video address (the same finder the TV
+  /// casting uses), then:
+  ///  * a plain file (mp4, webm, ...) goes to the background downloader,
+  ///  * an HLS stream (m3u8) is fetched segment by segment and joined into
+  ///    one file, shown in the Downloads list with progress.
+  /// Returns null once the download has started, otherwise a message.
+  Future<String?> enqueueFromPage(
+    String pageUrl, {
+    required String title,
+    String referer = '',
+  }) async {
+    if (!_resolving.add(pageUrl)) return null; // second tap while looking
+    try {
+      var found = StreamFinderPage.cache[pageUrl];
+      if (found == null) {
+        final direct = StreamResolver.resolve(pageUrl);
+        if (direct.kind == StreamKind.video ||
+            direct.kind == StreamKind.hls ||
+            direct.kind == StreamKind.dash) {
+          found = FoundStream(
+              url: direct.url, kind: direct.kind, referer: referer);
+        } else {
+          found = await HiddenStreamFinder.find(pageUrl, referer: referer);
+        }
+      }
+      if (found == null) {
+        return 'Couldn\'t find a downloadable video for this one.';
+      }
+      final base = sanitizeFileName(title);
+      switch (found.kind) {
+        case StreamKind.video:
+          final ext = RegExp(r'\.(mp4|webm|mkv|m4v)(\?|#|$)',
+                      caseSensitive: false)
+                  .firstMatch(found.url)
+                  ?.group(1)
+                  ?.toLowerCase() ??
+              'mp4';
+          return enqueue(
+            found.url,
+            referer: found.referer ?? pageUrl,
+            name: '$base.$ext',
+          );
+        case StreamKind.hls:
+          return _enqueueHls(found, pageUrl, base);
+        default:
+          return 'This video type can\'t be saved to the phone.';
+      }
+    } finally {
+      _resolving.remove(pageUrl);
+    }
+  }
+
+  Future<String?> _enqueueHls(
+      FoundStream found, String pageUrl, String baseName) async {
+    for (final t in _tasks) {
+      if (t.url == found.url && t.status != DownloadStatus.completed) {
+        if (t.status == DownloadStatus.paused ||
+            t.status == DownloadStatus.failed) {
+          await resume(t.id);
+        }
+        return null;
+      }
+    }
+    final task = DownloadTask(
+      id: 'hls_${DateTime.now().microsecondsSinceEpoch}',
+      url: found.url,
+      referer: found.referer ?? pageUrl,
+      name: '$baseName.ts',
+    );
+    _tasks.insert(0, task);
+    _changed();
+    unawaited(_runHls(task, task.referer, found.userAgent));
+    return null;
+  }
+
+  Future<String> _getText(
+      http.Client c, Uri uri, Map<String, String> headers) async {
+    final res =
+        await c.get(uri, headers: headers).timeout(const Duration(seconds: 20));
+    if (res.statusCode >= 400) throw 'The server replied ${res.statusCode}.';
+    return utf8.decode(res.bodyBytes, allowMalformed: true);
+  }
+
+  Future<List<int>> _getSegment(
+      http.Client c, Uri uri, Map<String, String> headers) async {
+    Object? last;
+    for (var i = 0; i < 3; i++) {
+      try {
+        final res = await c
+            .get(uri, headers: headers)
+            .timeout(const Duration(seconds: 30));
+        if (res.statusCode < 400) return res.bodyBytes;
+        last = 'HTTP ${res.statusCode}';
+      } catch (e) {
+        last = e;
+      }
+      await Future<void>.delayed(Duration(milliseconds: 400 * (i + 1)));
+    }
+    throw 'A video part failed to download ($last).';
+  }
+
+  void _failHls(DownloadTask t, String message) {
+    t.status = DownloadStatus.failed;
+    t.error = message;
+    _changed();
+  }
+
+  /// Downloads every segment of an HLS playlist and writes them, in order,
+  /// into one file. Handles master playlists (best quality is chosen) and
+  /// fMP4 streams; encrypted or live streams are reported as not possible.
+  Future<void> _runHls(DownloadTask t, String referer, String? ua) async {
+    final client = http.Client();
+    final headers = <String, String>{
+      'User-Agent': (ua != null && ua.isNotEmpty) ? ua : AppConfig.userAgent,
+      'Accept': '*/*',
+      if (referer.isNotEmpty) 'Referer': referer,
+    };
+    IOSink? sink;
+    try {
+      var playlist = Uri.parse(t.url);
+      var text = await _getText(client, playlist, headers);
+
+      if (text.contains('#EXT-X-STREAM-INF')) {
+        final lines = const LineSplitter().convert(text);
+        var best = -1;
+        String? bestUri;
+        for (var i = 0; i < lines.length; i++) {
+          if (!lines[i].startsWith('#EXT-X-STREAM-INF')) continue;
+          final bw = int.tryParse(
+                  RegExp(r'BANDWIDTH=(\d+)').firstMatch(lines[i])?.group(1) ??
+                      '') ??
+              0;
+          for (var j = i + 1; j < lines.length; j++) {
+            final l = lines[j].trim();
+            if (l.isEmpty || l.startsWith('#')) continue;
+            if (bw > best) {
+              best = bw;
+              bestUri = l;
+            }
+            break;
+          }
+        }
+        if (bestUri == null) throw 'No video found in this stream.';
+        playlist = playlist.resolve(bestUri);
+        text = await _getText(client, playlist, headers);
+      }
+
+      final keyLine = RegExp(r'#EXT-X-KEY:([^\r\n]*)').allMatches(text);
+      for (final m in keyLine) {
+        if (!(m.group(1) ?? '').contains('METHOD=NONE')) {
+          throw 'This stream is protected and can\'t be saved.';
+        }
+      }
+      if (text.contains('#EXT-X-BYTERANGE')) {
+        throw 'This stream type can\'t be saved.';
+      }
+      if (!text.contains('#EXT-X-ENDLIST')) {
+        throw 'This is a live stream. Only finished videos can be saved.';
+      }
+
+      Uri? init;
+      final map = RegExp(r'#EXT-X-MAP:[^\r\n]*URI="([^"]+)"').firstMatch(text);
+      if (map != null) init = playlist.resolve(map.group(1)!);
+
+      final segments = <Uri>[
+        for (final raw in const LineSplitter().convert(text))
+          if (raw.trim().isNotEmpty && !raw.trim().startsWith('#'))
+            playlist.resolve(raw.trim()),
+      ];
+      if (segments.isEmpty) throw 'No video found in this stream.';
+
+      // File name: .ts for MPEG-TS, .mp4 for fMP4 streams; never overwrite.
+      final dir = await _saveDir();
+      final ext = init != null ? 'mp4' : 'ts';
+      var stem = t.name.replaceFirst(RegExp(r'\.[A-Za-z0-9]{2,4}$'), '');
+      var file = File('$dir/$stem.$ext');
+      var n = 1;
+      while (await file.exists()) {
+        file = File('$dir/$stem (${n++}).$ext');
+      }
+      t.name = file.uri.pathSegments.last;
+      t.path = file.path;
+      _changed();
+
+      final out = file.openWrite();
+      sink = out;
+      if (init != null) out.add(await _getSegment(client, init, headers));
+
+      const batch = 4;
+      for (var i = 0; i < segments.length; i += batch) {
+        // Paused: wait. Removed from the list: stop and clean up.
+        while (t.status == DownloadStatus.paused && _tasks.contains(t)) {
+          await Future<void>.delayed(const Duration(milliseconds: 500));
+        }
+        if (!_tasks.contains(t)) {
+          await out.close();
+          sink = null;
+          await _deleteQuietly(file.path);
+          return;
+        }
+        final end = i + batch > segments.length ? segments.length : i + batch;
+        final parts = await Future.wait([
+          for (var k = i; k < end; k++) _getSegment(client, segments[k], headers),
+        ]);
+        for (final p in parts) {
+          out.add(p);
+        }
+        t.percent = (end * 100 ~/ segments.length).clamp(0, 99).toInt();
+        _tick();
+      }
+      await out.flush();
+      await out.close();
+      sink = null;
+      t.total = await file.length();
+      t.percent = 100;
+      t.status = DownloadStatus.completed;
+      t.error = null;
+      _changed();
+    } on TimeoutException {
+      _failHls(t, 'The server took too long to respond. Tap retry.');
+    } catch (e) {
+      final msg = e is String ? e : 'Download failed. Check your connection and tap retry.';
+      _failHls(t, msg);
+    } finally {
+      try {
+        await sink?.close();
+      } catch (_) {}
+      client.close();
     }
   }
 
