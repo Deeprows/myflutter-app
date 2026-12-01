@@ -521,19 +521,18 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
   List<NavigationDestination> _navDestinations() {
     final items = <(IconData, IconData, String)>[];
     if (widget.threadOnly || widget.liveOnly) {
-        items.add((Icons.home_rounded, Icons.home_rounded, 'Home'));
-      }
-      if (!widget.threadOnly && !widget.liveOnly) {
-        items.add((Icons.sensors_rounded, Icons.sensors_rounded, 'Live'.tr));
-      }
-      items.addAll([
-        (Icons.forum_rounded, Icons.forum_rounded, 'Thread'.tr),
-        (Icons.auto_awesome_rounded, Icons.auto_awesome_rounded, 'AI Predict'.tr),
-        (Icons.groups_rounded, Icons.groups_rounded, 'Match Room'.tr),
-        (Icons.person_rounded, Icons.person_rounded, 'Profile'.tr),
-        (Icons.search_rounded, Icons.search_rounded, 'Search'.tr),
-      ]);
+      items.add((Icons.home_rounded, Icons.home_rounded, 'Home'));
     }
+    if (!widget.threadOnly && !widget.liveOnly) {
+      items.add((Icons.sensors_rounded, Icons.sensors_rounded, 'Live'.tr));
+    }
+    items.addAll([
+      (Icons.forum_rounded, Icons.forum_rounded, 'Thread'.tr),
+      (Icons.auto_awesome_rounded, Icons.auto_awesome_rounded, 'AI Predict'.tr),
+      (Icons.groups_rounded, Icons.groups_rounded, 'Match Room'.tr),
+      (Icons.person_rounded, Icons.person_rounded, 'Profile'.tr),
+      (Icons.search_rounded, Icons.search_rounded, 'Search'.tr),
+    ]);
     return [
       for (final it in items)
         NavigationDestination(
@@ -608,7 +607,6 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
           children: [
             const MiniPlayer(),
             // Keep the same bottom navigation on Live Events and Thread.
-            if (true)
             DecoratedBox(
               decoration: BoxDecoration(
                 border: Border(top: BorderSide(color: Ui.line)),
