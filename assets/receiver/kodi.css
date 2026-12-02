@@ -63,8 +63,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 .fmeta span{padding:3px 10px;border-radius:6px;background:#ffffff1c;font-weight:700}
 .fmeta .st{background:#ffc42e;color:#1a1300}
 .home-feature p{margin:0;font-size:16px;line-height:1.6;color:#c9d6e3;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;text-shadow:0 2px 14px #000}
-.tiles{position:absolute;z-index:2;left:48px;right:48px;bottom:56px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;max-width:1120px}
-.tile{position:relative;display:flex;flex-direction:column;justify-content:flex-end;gap:4px;height:auto;min-height:176px;padding:86px 24px 22px;text-align:left;color:#fff;border-radius:18px;overflow:hidden;
+.tiles{position:absolute;z-index:2;left:48px;right:48px;bottom:56px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px;max-width:1680px}
+.tile{position:relative;display:flex;flex-direction:column;justify-content:flex-end;gap:4px;height:clamp(150px,19vh,200px);min-height:0;padding:78px 20px 20px;text-align:left;color:#fff;border-radius:18px;overflow:hidden;
   background:linear-gradient(160deg,rgba(var(--n3),.85),rgba(var(--n1),.85));border:1px solid #ffffff22;backdrop-filter:blur(18px);
   transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease,background .18s ease}
 .tile::after{content:"";position:absolute;right:-40px;top:-40px;width:150px;height:150px;border-radius:50%;background:radial-gradient(circle,rgba(var(--ar),.20),transparent 70%);transition:opacity .2s;opacity:.7}
@@ -879,9 +879,9 @@ html.tv .hw-step small,html.tv .hw-tile span,html.tv .hw-hero>p{font-size:15px}
   html.desktop-layout #landing .home-feature{left:clamp(36px,4vw,72px);max-width:min(760px,58vw)}
   html.desktop-layout #landing .tiles{
     left:clamp(36px,4vw,72px);right:clamp(36px,4vw,72px);
-    max-width:1380px;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;bottom:58px
+    max-width:1680px;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px;bottom:58px
   }
-  html.desktop-layout #landing .tile{min-height:190px;padding:92px 26px 24px;border-radius:20px}
+  html.desktop-layout #landing .tile{height:clamp(150px,19vh,210px);min-height:0;padding:82px 22px 22px;border-radius:20px}
   html.desktop-layout #landing .tile b{font-size:clamp(22px,1.8vw,29px)}
   html.desktop-layout #moviesView .wrap{max-width:1680px;padding:0 clamp(22px,3vw,48px)}
   html.desktop-layout #moviesView .grid{grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:22px 20px}
