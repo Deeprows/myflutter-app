@@ -746,7 +746,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                       border: Border.all(color: Colors.white.withValues(alpha: .18)),
                     ),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      const Text('Stream', style: TextStyle(color: Colors.white.withValues(alpha: .85), fontSize: 10, fontWeight: FontWeight.w800)),
+                      Text('Stream', style: TextStyle(color: Colors.white.withValues(alpha: .85), fontSize: 10, fontWeight: FontWeight.w800)),
                       const SizedBox(width: 6),
                       for (var i = 0; i < _sources.length; i++)
                         Padding(
