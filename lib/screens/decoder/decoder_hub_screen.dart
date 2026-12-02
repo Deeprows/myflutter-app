@@ -229,7 +229,7 @@ class _DecoderHubScreenState extends State<DecoderHubScreen> {
         child: InkWell(
           onTap: onTap,
           child: Ink(
-            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 11),
+            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 13),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: Ui.line),
@@ -240,15 +240,15 @@ class _DecoderHubScreenState extends State<DecoderHubScreen> {
               ),
             ),
             child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-              _iconTile(icon, size: 38),
+              _iconTile(icon, size: 42),
               const SizedBox(width: 8),
               Expanded(
                 child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: Ui.text, fontSize: 14, fontWeight: FontWeight.w900)),
+                      style: TextStyle(color: Ui.text, fontSize: 15, fontWeight: FontWeight.w900)),
                   const SizedBox(height: 2),
                   Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: Ui.muted, fontSize: 10.5, height: 1.25)),
+                      style: TextStyle(color: Ui.muted, fontSize: 11, height: 1.25)),
                 ]),
               ),
             ]),
@@ -260,13 +260,13 @@ class _DecoderHubScreenState extends State<DecoderHubScreen> {
   Widget _toolRow(IconData icon, String title, String subtitle, VoidCallback onTap) => InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6.5),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           child: Row(children: [
-            _iconTile(icon, size: 34),
+            _iconTile(icon, size: 38),
             const SizedBox(width: 9),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, style: TextStyle(color: Ui.text, fontSize: 13, fontWeight: FontWeight.w800)),
+                Text(title, style: TextStyle(color: Ui.text, fontSize: 14, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 2),
                 Text(subtitle, style: TextStyle(color: Ui.muted, fontSize: 10.5, height: 1.25)),
               ]),
@@ -309,7 +309,7 @@ class _DecoderHubScreenState extends State<DecoderHubScreen> {
               MaterialPageRoute(builder: (_) => const DecoderGuidePage()),
             ),
             child: Ink(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: Ui.red.withValues(alpha: .35)),
@@ -318,7 +318,7 @@ class _DecoderHubScreenState extends State<DecoderHubScreen> {
                 ),
               ),
               child: Row(children: [
-                _iconTile(Icons.menu_book_rounded, size: 36, solid: true),
+                _iconTile(Icons.menu_book_rounded, size: 40, solid: true),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
