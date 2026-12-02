@@ -273,7 +273,7 @@
   /* ---------- styles ---------- */
   const css = document.createElement('style');
   css.textContent = `
-  .tiles{grid-template-columns:repeat(4,minmax(0,1fr));max-width:1380px}
+  .tiles{grid-template-columns:repeat(5,minmax(0,1fr))}
   @media(max-width:1100px) and (min-width:821px){.tiles .tile small{font-size:13px}.tile b{font-size:24px}}
   @media(max-width:820px){.tiles{grid-template-columns:1fr;gap:10px}.tile{height:78px}.tile svg{top:16px;width:42px;height:42px}.fx-badge{top:50%;right:14px;transform:translateY(-50%)}}
   .fx-badge{position:absolute;right:18px;top:18px;display:none;align-items:center;gap:7px;padding:5px 11px;border-radius:999px;background:#e5484d;color:#fff;font-size:11px;font-weight:900;letter-spacing:.12em}
