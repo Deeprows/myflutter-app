@@ -229,7 +229,7 @@ class _DecoderHubScreenState extends State<DecoderHubScreen> {
         child: InkWell(
           onTap: onTap,
           child: Ink(
-            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 11),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: Ui.line),
@@ -240,15 +240,15 @@ class _DecoderHubScreenState extends State<DecoderHubScreen> {
               ),
             ),
             child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-              _iconTile(icon, size: 32),
+              _iconTile(icon, size: 38),
               const SizedBox(width: 8),
               Expanded(
                 child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: Ui.text, fontSize: 12.5, fontWeight: FontWeight.w900)),
+                      style: TextStyle(color: Ui.text, fontSize: 14, fontWeight: FontWeight.w900)),
                   const SizedBox(height: 2),
                   Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: Ui.muted, fontSize: 9.5, height: 1.2)),
+                      style: TextStyle(color: Ui.muted, fontSize: 10.5, height: 1.25)),
                 ]),
               ),
             ]),
@@ -260,15 +260,15 @@ class _DecoderHubScreenState extends State<DecoderHubScreen> {
   Widget _toolRow(IconData icon, String title, String subtitle, VoidCallback onTap) => InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3.5),
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6.5),
           child: Row(children: [
-            _iconTile(icon, size: 28),
+            _iconTile(icon, size: 34),
             const SizedBox(width: 9),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, style: TextStyle(color: Ui.text, fontSize: 12, fontWeight: FontWeight.w800)),
+                Text(title, style: TextStyle(color: Ui.text, fontSize: 13, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 2),
-                Text(subtitle, style: TextStyle(color: Ui.muted, fontSize: 9.5, height: 1.2)),
+                Text(subtitle, style: TextStyle(color: Ui.muted, fontSize: 10.5, height: 1.25)),
               ]),
             ),
             const SizedBox(width: 8),
@@ -309,7 +309,7 @@ class _DecoderHubScreenState extends State<DecoderHubScreen> {
               MaterialPageRoute(builder: (_) => const DecoderGuidePage()),
             ),
             child: Ink(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: Ui.red.withValues(alpha: .35)),
@@ -318,14 +318,14 @@ class _DecoderHubScreenState extends State<DecoderHubScreen> {
                 ),
               ),
               child: Row(children: [
-                _iconTile(Icons.menu_book_rounded, size: 30, solid: true),
+                _iconTile(Icons.menu_book_rounded, size: 36, solid: true),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('Decoder Manual', style: TextStyle(color: Ui.text, fontSize: 12.5, fontWeight: FontWeight.w900)),
+                    Text('Decoder Manual', style: TextStyle(color: Ui.text, fontSize: 14, fontWeight: FontWeight.w900)),
                     const SizedBox(height: 1),
                     Text('Setup guide for TVs, Kodi and receiver',
-                        maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Ui.muted, fontSize: 10)),
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Ui.muted, fontSize: 11)),
                   ]),
                 ),
                 Icon(Icons.chevron_right_rounded, size: 20, color: Ui.redSoft),
@@ -453,9 +453,8 @@ class _DecoderHubScreenState extends State<DecoderHubScreen> {
         child: ListenableBuilder(
         listenable: Listenable.merge([svc, mirror]),
         builder: (context, _) => LayoutBuilder(
-          builder: (context, constraints) => FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.topCenter,
+          builder: (context, constraints) => SingleChildScrollView(
+            physics: const ClampingScrollPhysics(),
             child: SizedBox(
               width: constraints.maxWidth,
               child: Column(mainAxisSize: MainAxisSize.min, children: [
