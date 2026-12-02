@@ -880,6 +880,7 @@ class _HighlightsScreenState extends State<HighlightsScreen> {
 
 String _matchTeamKey(String value) {
   var key = value.toLowerCase().replaceAll('&', 'and');
+  key = key.replaceAll(RegExp(r'\\d+'), '');
   key = key.replaceAll(RegExp(r'\\b(fc|cf|afc|sc|club)\\b'), '');
   key = key.replaceAll(RegExp(r'[^a-z0-9]'), '');
   const aliases = <String, String>{
