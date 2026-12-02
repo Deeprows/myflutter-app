@@ -666,14 +666,6 @@ class _FanPostsFeedState extends State<FanPostsFeed>
           index: _scope == 'following' ? 1 : 0,
           onTap: (i) => _setScope(i == 1 ? 'following' : 'all'),
         ),
-        Align(
-          alignment: Alignment.centerRight,
-          child: IconButton(
-            tooltip: 'Match rooms',
-            onPressed: _showRooms,
-            icon: const Icon(Icons.forum_outlined),
-          ),
-        ),
         const XDivider(),
         Expanded(
           child: Stack(
