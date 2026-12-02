@@ -575,20 +575,24 @@ class _PlayerScreenState extends State<PlayerScreen>
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text('ALT:', style: TextStyle(color: Ui.muted, fontSize: 10, fontWeight: FontWeight.w800)),
-        const SizedBox(width: 5),
-        for (var i = 1; i < _sources.length; i++)
+        Text('Stream', style: TextStyle(color: Ui.muted, fontSize: 11, fontWeight: FontWeight.w800)),
+        const SizedBox(width: 7),
+        for (var i = 0; i < _sources.length; i++)
           Padding(
             padding: const EdgeInsets.only(right: 5),
             child: InkWell(
               onTap: () => _pickSource(i),
               borderRadius: BorderRadius.circular(99),
               child: Container(
-                constraints: const BoxConstraints(minWidth: 25, minHeight: 23),
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+                constraints: const BoxConstraints(minWidth: 30, minHeight: 27),
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
                 alignment: Alignment.center,
-                decoration: BoxDecoration(color: i == _srcIdx ? Ui.red : Ui.card, borderRadius: BorderRadius.circular(99), border: Border.all(color: i == _srcIdx ? Ui.red : Ui.line)),
-                child: Text('(' + i.toString() + ')', style: TextStyle(fontSize: 10, height: 1, fontWeight: FontWeight.w800, color: i == _srcIdx ? Colors.white : Ui.muted)),
+                decoration: BoxDecoration(
+                  color: i == _srcIdx ? Ui.red : Ui.card,
+                  borderRadius: BorderRadius.circular(99),
+                  border: Border.all(color: i == _srcIdx ? Ui.red : Ui.line),
+                ),
+                child: Text((i + 1).toString(), style: TextStyle(fontSize: 11, height: 1, fontWeight: FontWeight.w800, color: i == _srcIdx ? Colors.white : Ui.muted)),
               ),
             ),
           ),
@@ -735,23 +739,31 @@ class _PlayerScreenState extends State<PlayerScreen>
                 left: 0, right: 0, bottom: 12,
                 child: Center(
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
-                    decoration: BoxDecoration(color: const Color(0x99000000), borderRadius: BorderRadius.circular(16)),
+                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: const Color(0x66000000),
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: Colors.white.withValues(alpha: .18)),
+                    ),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      const Text('ALT:', style: TextStyle(color: Colors.white70, fontSize: 9, fontWeight: FontWeight.w800)),
-                      const SizedBox(width: 4),
-                      for (var i = 1; i < _sources.length; i++)
+                      const Text('Stream', style: TextStyle(color: Colors.white.withValues(alpha: .85), fontSize: 10, fontWeight: FontWeight.w800)),
+                      const SizedBox(width: 6),
+                      for (var i = 0; i < _sources.length; i++)
                         Padding(
-                          padding: const EdgeInsets.only(left: 3),
+                          padding: const EdgeInsets.only(left: 4),
                           child: InkWell(
                             onTap: () => _pickSource(i),
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(14),
                             child: Container(
-                              constraints: const BoxConstraints(minWidth: 24, minHeight: 20),
-                              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+                              constraints: const BoxConstraints(minWidth: 31, minHeight: 27),
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
                               alignment: Alignment.center,
-                              decoration: BoxDecoration(color: i == _srcIdx ? Ui.red : Colors.white.withValues(alpha: .14), borderRadius: BorderRadius.circular(12)),
-                              child: Text('(' + i.toString() + ')', style: const TextStyle(color: Colors.white, fontSize: 9, height: 1, fontWeight: FontWeight.w800)),
+                              decoration: BoxDecoration(
+                                color: i == _srcIdx ? Ui.red.withValues(alpha: .82) : Colors.white.withValues(alpha: .18),
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(color: Colors.white.withValues(alpha: .2)),
+                              ),
+                              child: Text((i + 1).toString(), style: const TextStyle(color: Colors.white, fontSize: 11, height: 1, fontWeight: FontWeight.w800)),
                             ),
                           ),
                         ),
