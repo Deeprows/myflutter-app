@@ -463,7 +463,12 @@ class _HighlightsScreenState extends State<HighlightsScreen> {
   }
 
   void _openEntry(_Entry e) {
-    SupportGate.guard(context, () async {
+    SupportGate.guard(context, () {
+      if (mounted) _openEntryAfterGate(e);
+    });
+  }
+
+  Future<void> _openEntryAfterGate(_Entry e) async {
       if (!mounted) return;
       final short = e.shortHighlight;
       if (e.replay != null && short != null) {
@@ -515,7 +520,6 @@ class _HighlightsScreenState extends State<HighlightsScreen> {
         return;
       }
       _playEntry(e, url: e.url, subtitle: e.subtitle);
-    });
   }
 
   void _playEntry(_Entry e, {required String url, required String subtitle}) {
