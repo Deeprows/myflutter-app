@@ -573,46 +573,28 @@ class _PlayerScreenState extends State<PlayerScreen>
   /// Numbered stream picker: 1 2 3 4 (shown when a match has 3+ sources).
   Widget _sourcePicker() {
     return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          'Stream',
-          style: TextStyle(
-            color: Ui.muted,
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(width: 10),
-        for (var i = 0; i < _sources.length; i++)
+        Text('ALT:', style: TextStyle(color: Ui.muted, fontSize: 10, fontWeight: FontWeight.w800)),
+        const SizedBox(width: 5),
+        for (var i = 1; i < _sources.length; i++)
           Padding(
-            padding: const EdgeInsets.only(right: 8),
+            padding: const EdgeInsets.only(right: 5),
             child: InkWell(
               onTap: () => _pickSource(i),
               borderRadius: BorderRadius.circular(99),
               child: Container(
-                width: 38,
-                height: 30,
+                constraints: const BoxConstraints(minWidth: 25, minHeight: 23),
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
                 alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: i == _srcIdx ? Ui.red : Ui.card,
-                  borderRadius: BorderRadius.circular(99),
-                  border: Border.all(color: i == _srcIdx ? Ui.red : Ui.line),
-                ),
-                child: Text(
-                  '${i + 1}',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w900,
-                    color: i == _srcIdx ? Colors.white : Ui.muted,
-                  ),
-                ),
+                decoration: BoxDecoration(color: i == _srcIdx ? Ui.red : Ui.card, borderRadius: BorderRadius.circular(99), border: Border.all(color: i == _srcIdx ? Ui.red : Ui.line)),
+                child: Text('(' + i.toString() + ')', style: TextStyle(fontSize: 10, height: 1, fontWeight: FontWeight.w800, color: i == _srcIdx ? Colors.white : Ui.muted)),
               ),
             ),
           ),
       ],
     );
   }
-
   Future<void> _enterPip() async {
     try {
       if (await PipService.isAvailable() && await PipService.enter()) return;
@@ -750,33 +732,30 @@ class _PlayerScreenState extends State<PlayerScreen>
               ),
             if (immersive && _sources.length > 1)
               Positioned(
-                left: 0,
-                right: 0,
-                bottom: 14,
-                child: IgnorePointer(
-                  child: Center(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: const Color(0x99000000),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                            color: Colors.white.withValues(alpha: .22)),
-                      ),
-                      child: Text(
-                        _srcIdx == 0
-                            ? 'STREAM 1/${_sources.length}'
-                            : 'ALT STREAM ${_srcIdx + 1}/${_sources.length}',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 10,
-                          height: 1,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: .7,
+                left: 0, right: 0, bottom: 12,
+                child: Center(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+                    decoration: BoxDecoration(color: const Color(0x99000000), borderRadius: BorderRadius.circular(16)),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      const Text('ALT:', style: TextStyle(color: Colors.white70, fontSize: 9, fontWeight: FontWeight.w800)),
+                      const SizedBox(width: 4),
+                      for (var i = 1; i < _sources.length; i++)
+                        Padding(
+                          padding: const EdgeInsets.only(left: 3),
+                          child: InkWell(
+                            onTap: () => _pickSource(i),
+                            borderRadius: BorderRadius.circular(12),
+                            child: Container(
+                              constraints: const BoxConstraints(minWidth: 24, minHeight: 20),
+                              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(color: i == _srcIdx ? Ui.red : Colors.white.withValues(alpha: .14), borderRadius: BorderRadius.circular(12)),
+                              child: Text('(' + i.toString() + ')', style: const TextStyle(color: Colors.white, fontSize: 9, height: 1, fontWeight: FontWeight.w800)),
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
+                    ]),
                   ),
                 ),
               ),
