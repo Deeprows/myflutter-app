@@ -21,7 +21,6 @@ import '../player/player_hub_screen.dart';
 import 'content_shortcut_screen.dart';
 import 'plans_screen.dart';
 import 'remove_ads_screen.dart';
-import 'movies_screen.dart';
 import 'native_player_screen.dart';
 import 'player_screen.dart';
 import '../utils/l10n.dart';
@@ -402,18 +401,6 @@ class _TvScreenState extends State<TvScreen> {
                             fontSize: 26,
                             height: 1.1,
                             fontWeight: FontWeight.w900)),
-                  ),
-                  _headerAction(
-                    Icons.movie_rounded,
-                    'Movies'.tr,
-                    () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const ContentShortcutScreen(
-                          title: 'Movies',
-                          child: MoviesScreen(),
-                        ),
-                      ),
-                    ),
                   ),
                   _headerAction(
                     Icons.video_library_outlined,
