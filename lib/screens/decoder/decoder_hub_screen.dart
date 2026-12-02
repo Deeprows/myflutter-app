@@ -244,11 +244,11 @@ class _DecoderHubScreenState extends State<DecoderHubScreen> {
               const SizedBox(width: 8),
               Expanded(
                 child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: Ui.text, fontSize: 15, fontWeight: FontWeight.w900)),
-                  const SizedBox(height: 2),
-                  Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: Ui.muted, fontSize: 11, height: 1.25)),
+                  Text(title, maxLines: 2, softWrap: true, overflow: TextOverflow.visible,
+                      style: TextStyle(color: Ui.text, fontSize: 14, fontWeight: FontWeight.w900, height: 1.15)),
+                  const SizedBox(height: 3),
+                  Text(subtitle, maxLines: 3, softWrap: true, overflow: TextOverflow.visible,
+                      style: TextStyle(color: Ui.muted, fontSize: 10.5, height: 1.25)),
                 ]),
               ),
             ]),
