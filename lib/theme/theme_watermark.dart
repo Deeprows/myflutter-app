@@ -229,32 +229,8 @@ class _ChristmasPainter extends CustomPainter {
             Paint()..color = lights[(row + col.abs()) % lights.length].withValues(alpha: .28));
       }
     }
-    final flakes = <Offset>[
-      Offset(size.width * .12, size.height * .18),
-      Offset(size.width * .82, size.height * .14),
-      Offset(size.width * .91, size.height * .38),
-      Offset(size.width * .20, size.height * .57),
-      Offset(size.width * .72, size.height * .73),
-      Offset(size.width * .08, size.height * .86),
-      Offset(size.width * .56, size.height * .93),
-    ];
-    for (var i = 0; i < flakes.length; i++) {
-      final center = flakes[i];
-      final paint = Paint()
-        ..color = (i.isEven ? gold : const Color(0xFFEAF7F0)).withValues(alpha: .20)
-        ..strokeWidth = 1.1
-        ..strokeCap = StrokeCap.round;
-      for (var arm = 0; arm < 3; arm++) {
-        final angle = arm * 1.0472;
-        final dx = 4.5 * (arm == 0 ? 1 : .5);
-        canvas.drawLine(
-          Offset(center.dx - dx, center.dy - 4),
-          Offset(center.dx + dx, center.dy + 4),
-          paint,
-        );
-      }
-      canvas.drawCircle(center, 1.2, paint..style = PaintingStyle.fill);
-    }
+    // No scattered snowflake/asterisk marks: keep the festive lights and tree
+    // clear of the For you / Following tabs and feed content.
   }
 
   @override
