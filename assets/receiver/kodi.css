@@ -905,3 +905,41 @@ html.tv .hw-step small,html.tv .hw-tile span,html.tv .hw-hero>p{font-size:15px}
 
 
 /* Replay cards — consistent grid layout for desktop EXE, hosted receiver and TV. */
+
+
+/* Deeprowss desktop home menu: keep every home destination on one row.
+   Use flex rather than a grid so the five tiles cannot wrap in packaged Electron
+   windows whose effective CSS viewport is narrower than the physical screen. */
+@media (min-width:821px) {
+  html.desktop-layout #landing .tiles,
+  #landing .tiles {
+    display:flex !important;
+    flex-flow:row nowrap !important;
+    align-items:stretch;
+    left:clamp(20px,3.6vw,72px) !important;
+    right:clamp(20px,3.6vw,72px) !important;
+    width:auto !important;
+    max-width:none !important;
+    gap:clamp(10px,1.4vw,20px) !important;
+    bottom:clamp(24px,5.5vh,58px) !important;
+  }
+  html.desktop-layout #landing .tiles > .tile,
+  #landing .tiles > .tile {
+    flex:1 1 0 !important;
+    width:0 !important;
+    min-width:0 !important;
+    max-width:none !important;
+    height:clamp(132px,17vh,190px) !important;
+    min-height:0 !important;
+    padding:72px 18px 18px !important;
+  }
+  html.desktop-layout #landing .tiles > .tile b,
+  #landing .tiles > .tile b {
+    font-size:clamp(17px,1.55vw,27px) !important;
+    line-height:1.12;
+  }
+  html.desktop-layout #landing .tiles > .tile small,
+  #landing .tiles > .tile small {
+    font-size:clamp(10px,.8vw,13px) !important;
+  }
+}
