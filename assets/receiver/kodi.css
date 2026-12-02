@@ -943,3 +943,26 @@ html.tv .hw-step small,html.tv .hw-tile span,html.tv .hw-hero>p{font-size:15px}
     font-size:clamp(10px,.8vw,13px) !important;
   }
 }
+
+/* Home menu: always ONE row on desktop / Windows EXE.
+   Scripts (fixtures.js, downloads.js) inject their own .tiles rules at runtime, and the Windows
+   window can report a smaller CSS viewport than the screen. This block is last and uses !important
+   so a 5th tile can never wrap onto a second row and push the whole menu upward. */
+@media (min-width:821px) {
+  html #landing nav.tiles {
+    display:flex !important;
+    flex-flow:row nowrap !important;
+    grid-template-columns:none !important;
+    top:auto !important;
+    height:auto !important;
+    max-height:none !important;
+    align-items:stretch !important;
+  }
+  html #landing nav.tiles > .tile {
+    flex:1 1 0 !important;
+    width:0 !important;
+    min-width:0 !important;
+    height:clamp(132px,17vh,190px) !important;
+    max-height:190px !important;
+  }
+}
