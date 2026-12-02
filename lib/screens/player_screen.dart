@@ -748,6 +748,38 @@ class _PlayerScreenState extends State<PlayerScreen>
               Positioned.fill(
                 child: ColoredBox(color: Colors.black, child: _fullscreenWidget),
               ),
+            if (immersive && _sources.length > 1)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 14,
+                child: IgnorePointer(
+                  child: Center(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: const Color(0x99000000),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                            color: Colors.white.withValues(alpha: .22)),
+                      ),
+                      child: Text(
+                        _srcIdx == 0
+                            ? 'STREAM 1/${_sources.length}'
+                            : 'ALT STREAM ${_srcIdx + 1}/${_sources.length}',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 10,
+                          height: 1,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: .7,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
           ],
         ),
       ),
