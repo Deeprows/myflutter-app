@@ -954,6 +954,7 @@ html.tv .hw-step small,html.tv .hw-tile span,html.tv .hw-hero>p{font-size:15px}
     flex-flow:row nowrap !important;
     grid-template-columns:none !important;
     top:auto !important;
+    bottom:clamp(54px,6.5vh,72px) !important; /* clears the slim search bar */
     height:auto !important;
     max-height:none !important;
     align-items:stretch !important;
