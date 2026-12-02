@@ -515,7 +515,7 @@ class _HighlightsScreenState extends State<HighlightsScreen> {
         _playEntry(
           e,
           url: choice ? short.url : e.replay!.embedUrl,
-          subtitle: choice ? short.subtitle : e.subtitle,
+          subtitle: choice ? (short.competition ?? 'Short highlights') : e.subtitle,
         );
         return;
       }
