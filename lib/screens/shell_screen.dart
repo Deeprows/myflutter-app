@@ -120,7 +120,14 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
     // This runs after the shell has mounted so the Decoder route is pushed
     // onto the app's root navigator safely.
     final decoderPage = DecoderMemory.lastPage;
-    if (decoderPage != null && decoderPage.isNotEmpty) {
+    // Restore a Decoder page only when the main app shell is launched.
+    // Dedicated Live / Thread entry points are opened from HomeScreen during
+    // normal navigation; restoring the persisted Decoder route there hijacks
+    // the requested destination and makes Live appear to open Smart Decoder.
+    if (!widget.liveOnly &&
+        !widget.threadOnly &&
+        decoderPage != null &&
+        decoderPage.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         Navigator.of(context).push<void>(MaterialPageRoute<void>(
