@@ -17,14 +17,14 @@
   /* The dock spans the bottom row; place() (below) measures the free gap between the
      keyboard hints on the left and the exit / settings / Subscribe cluster on the right
      and centres the field inside it, so it never overlaps either side. */
-  .dw-search{position:absolute;z-index:9;left:0;right:0;top:auto;bottom:14px;height:38px;pointer-events:none;--dws-left:50%;--dws-w:440px}
-  .dws-field{pointer-events:auto;position:absolute;left:var(--dws-left);top:0;transform:translateX(-50%);display:flex;align-items:center;gap:8px;width:var(--dws-w);max-width:440px;height:38px;padding:0 10px 0 12px;border-radius:999px;border:1px solid rgb(var(--n5,70 85 105));background:rgba(8,12,18,.88);backdrop-filter:blur(10px);color:#e8eef5;transition:border-color .15s,box-shadow .15s}
+  .dw-search{position:absolute;z-index:9;left:0;right:0;top:auto;bottom:10px;height:30px;pointer-events:none;--dws-left:50%;--dws-w:440px}
+  .dws-field{pointer-events:auto;position:absolute;left:var(--dws-left);top:0;transform:translateX(-50%);display:flex;align-items:center;gap:8px;width:var(--dws-w);max-width:320px;height:30px;padding:0 8px 0 10px;border-radius:999px;border:1px solid rgb(var(--n5,70 85 105));background:rgba(8,12,18,.88);backdrop-filter:blur(10px);color:#e8eef5;transition:border-color .15s,box-shadow .15s}
   .dws-field:focus-within{border-color:rgb(var(--ar,29 180 234));box-shadow:0 0 0 3px rgba(var(--ar,29,180,234),.25)}
-  .dws-field svg{flex:none;width:18px;height:18px;fill:none;stroke:#9fb0c3;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-  .dws-field input{flex:1;min-width:0;height:100%;padding:0;border:0;outline:0;background:transparent;color:inherit;font:600 14px/1 inherit;font-family:inherit}
+  .dws-field svg{flex:none;width:15px;height:15px;fill:none;stroke:#9fb0c3;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .dws-field input{flex:1;min-width:0;height:100%;padding:0;border:0;outline:0;background:transparent;color:inherit;font:600 12.5px/1 inherit;font-family:inherit}
   .dws-field input::placeholder{color:#8a9bb0;font-weight:500}
-  .dws-x{flex:none;width:24px;height:24px;min-height:24px;padding:0;border:0;border-radius:50%;background:#ffffff1f;color:#fff;font-size:12px;cursor:pointer}
-  .dws-panel{pointer-events:auto;position:absolute;left:50%;bottom:48px;transform:translateX(-50%);width:min(560px,92vw);max-height:min(62vh,440px);overflow:auto;border-radius:16px;border:1px solid #34465b;background:#0b121bf2;backdrop-filter:blur(14px);box-shadow:0 -14px 40px #000a;padding:6px}
+  .dws-x{flex:none;width:20px;height:20px;min-height:20px;padding:0;border:0;border-radius:50%;background:#ffffff1f;color:#fff;font-size:12px;cursor:pointer}
+  .dws-panel{pointer-events:auto;position:absolute;left:50%;bottom:40px;transform:translateX(-50%);width:min(560px,92vw);max-height:min(62vh,440px);overflow:auto;border-radius:16px;border:1px solid #34465b;background:#0b121bf2;backdrop-filter:blur(14px);box-shadow:0 -14px 40px #000a;padding:6px}
   .dws-panel[hidden]{display:none}
   .dws-h{margin:8px 10px 4px;font-size:11px;font-weight:800;letter-spacing:.12em;color:#7f90a5;text-transform:uppercase}
   .dws-item{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:6px 10px;border:1px solid transparent;border-radius:12px;background:transparent;color:#e8eef5;text-align:left;cursor:pointer;font:inherit}
