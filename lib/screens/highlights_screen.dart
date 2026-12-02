@@ -343,10 +343,25 @@ class _HighlightsScreenState extends State<HighlightsScreen> {
   List<_Entry> _baseEntries() {
     final q = _query.trim().toLowerCase();
     final soccer = _soccer;
-    final out = <_Entry>[
-      for (final r in _replayItems) _Entry.fromReplay(r),
-    ];
+    final usedHighlights = <Highlight>{};
+    final out = <_Entry>[];
+    for (final r in _replayItems) {
+      final match = _all.where((h) =>
+          !usedHighlights.contains(h) && _sameReplayMatch(r, h)).toList()
+        ..sort((a, b) {
+          final ad = a.date, bd = b.date;
+          if (ad == null && bd == null) return 0;
+          if (ad == null) return 1;
+          if (bd == null) return -1;
+          return (ad.difference(r.kickoff).inMinutes.abs())
+              .compareTo(bd.difference(r.kickoff).inMinutes.abs());
+        });
+      final short = match.isEmpty ? null : match.first;
+      if (short != null) usedHighlights.add(short);
+      out.add(_Entry.fromReplay(r, short: short));
+    }
     for (final h in _all) {
+      if (usedHighlights.contains(h)) continue;
       if (q.isNotEmpty && !h.name.toLowerCase().contains(q)) continue;
       if (_replayDate != null &&
           (h.date == null || _ymd(h.date!) != _replayDate)) {
@@ -448,17 +463,71 @@ class _HighlightsScreenState extends State<HighlightsScreen> {
   }
 
   void _openEntry(_Entry e) {
-    SupportGate.guard(context, () {
+    SupportGate.guard(context, () async {
       if (!mounted) return;
-      Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => PlayerScreen(
-          title: e.title,
-          subtitle: e.subtitle,
-          url: e.url,
-          related: _relatedFor(e),
-        ),
-      ));
+      final short = e.shortHighlight;
+      if (e.replay != null && short != null) {
+        final choice = await showModalBottomSheet<bool>(
+          context: context,
+          backgroundColor: Ui.card,
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+          ),
+          builder: (sheetContext) => SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(e.title, style: const TextStyle(
+                    fontSize: 18, fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 6),
+                  Text('Choose replay version'.tr,
+                    style: TextStyle(color: Ui.muted, fontSize: 13)),
+                  const SizedBox(height: 16),
+                  _ReplayChoice(
+                    icon: Icons.movie_creation_outlined,
+                    title: 'Full Match'.tr,
+                    subtitle: e.replay!.lengthLabel.isEmpty
+                        ? 'Complete match replay'.tr
+                        : e.replay!.lengthLabel,
+                    onTap: () => Navigator.pop(sheetContext, false),
+                  ),
+                  const SizedBox(height: 10),
+                  _ReplayChoice(
+                    icon: Icons.flash_on_rounded,
+                    title: 'Short Highlights'.tr,
+                    subtitle: 'Goals and key moments'.tr,
+                    onTap: () => Navigator.pop(sheetContext, true),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+        if (!mounted || choice == null) return;
+        _playEntry(
+          e,
+          url: choice ? short.url : e.replay!.embedUrl,
+          subtitle: choice ? short.subtitle : e.subtitle,
+        );
+        return;
+      }
+      _playEntry(e, url: e.url, subtitle: e.subtitle);
     });
+  }
+
+  void _playEntry(_Entry e, {required String url, required String subtitle}) {
+    if (!mounted) return;
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => PlayerScreen(
+        title: e.title,
+        subtitle: subtitle,
+        url: url,
+        related: _relatedFor(e),
+      ),
+    ));
   }
 
   void _open(Highlight h) => _openEntry(_Entry.fromHighlight(h, _soccer));
@@ -809,15 +878,54 @@ class _HighlightsScreenState extends State<HighlightsScreen> {
   }
 }
 
-/// One row of the merged feed: a full-match replay or a highlight clip.
+String _matchTeamKey(String value) {
+  var key = value.toLowerCase().replaceAll('&', 'and');
+  key = key.replaceAll(RegExp(r'\\b(fc|cf|afc|sc|club)\\b'), '');
+  key = key.replaceAll(RegExp(r'[^a-z0-9]'), '');
+  const aliases = <String, String>{
+    'manutd': 'manchesterunited',
+    'manunited': 'manchesterunited',
+    'manchesterutd': 'manchesterunited',
+    'spurs': 'tottenhamhotspur',
+    'tottenham': 'tottenhamhotspur',
+    'wolves': 'wolverhamptonwanderers',
+    'westham': 'westhamunited',
+    'brightonandhovealbion': 'brighton',
+    'newcastle': 'newcastleunited',
+    'athleticbilbao': 'athleticclub',
+    'inter': 'intermilan',
+    'internazionale': 'intermilan',
+    'psg': 'parissaintgermain',
+  };
+  return aliases[key] ?? key;
+}
+
+bool _sameReplayMatch(Replay replay, Highlight highlight) {
+  final rh = _matchTeamKey(replay.home);
+  final ra = _matchTeamKey(replay.away);
+  final hh = _matchTeamKey(highlight.home);
+  final ha = _matchTeamKey(highlight.away);
+  if (rh.isEmpty || ra.isEmpty || hh.isEmpty || ha.isEmpty) return false;
+  final teamsMatch = (rh == hh && ra == ha) || (rh == ha && ra == hh);
+  if (!teamsMatch) return false;
+  final date = highlight.date;
+  if (date == null) return true;
+  return date.difference(replay.kickoff).inHours.abs() <= 36;
+}
+
+/// One row of the merged feed: a full replay, optionally paired with
+/// its short highlight, or a standalone highlight clip.
 class _Entry {
   final Replay? replay;
   final Highlight? highlight;
+  final Highlight? shortHighlight;
   final String sport;
-  const _Entry._(this.replay, this.highlight, this.sport);
+  const _Entry._(this.replay, this.highlight, this.shortHighlight, this.sport);
 
-  _Entry.fromReplay(Replay r) : this._(r, null, r.sport);
-  _Entry.fromHighlight(Highlight h, String sport) : this._(null, h, sport);
+  _Entry.fromReplay(Replay r, {Highlight? short})
+      : this._(r, null, short, r.sport);
+  _Entry.fromHighlight(Highlight h, String sport)
+      : this._(null, h, null, sport);
 
   DateTime? get time => replay?.kickoff ?? highlight?.date;
   String get title => replay?.title ?? highlight!.title;
@@ -847,6 +955,57 @@ class _Entry {
       if (h.date != null) longDate(h.date!),
     ].join(' · ');
   }
+}
+
+class _ReplayChoice extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+  const _ReplayChoice({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Ui.bg,
+    borderRadius: BorderRadius.circular(14),
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: Ui.red.withValues(alpha: .14),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(icon, color: Ui.red),
+            ),
+            const SizedBox(width: 12),
+            Expanded(child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: const TextStyle(
+                  fontWeight: FontWeight.w900, fontSize: 15)),
+                const SizedBox(height: 3),
+                Text(subtitle, style: TextStyle(
+                  color: Ui.muted, fontSize: 12)),
+              ],
+            )),
+            const Icon(Icons.chevron_right_rounded),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 class _Pill extends StatelessWidget {
