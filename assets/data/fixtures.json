@@ -8,7 +8,7 @@
     "duration": 130,
     "url": "https://matchora.st/embed/match/2494124",
     "altUrl": "https://streamtp99a.sbs/jwplayer1.php?stream=espn2",
-    "altUrl2": "",
+    "altUrl2": "https://flyembed.sbs/embed/1.php",
     "altUrl3": "",
     "homeLogo": "49",
     "awayLogo": "52"
@@ -21,7 +21,7 @@
     "kickoff": "2026-12-02T20:30:00+01:00",
     "duration": 130,
     "url": "https://matchora.st/embed/match/2494127",
-    "altUrl": "",
+    "altUrl": "https://flyembed.sbs/embed/2.php",
     "altUrl2": "",
     "altUrl3": "",
     "homeLogo": "64",
@@ -106,7 +106,7 @@
     "duration": 130,
     "url": "https://abisnews.com/skysport6nz.php",
     "altUrl": "https://abisnews.com/matchora-embed.php?id=2494120",
-    "altUrl2": "",
+    "altUrl2": "https://abisnews.com/sky1nz.php",
     "altUrl3": "",
     "homeLogo": "34",
     "awayLogo": "33"
@@ -132,10 +132,10 @@
     "league": "LaLiga - Spain",
     "kickoff": "2026-12-02T21:30:00+01:00",
     "duration": 130,
-    "url": "https://abisnews.com/espn.php",
-    "altUrl": "https://abisnews.com/digisport1.php",
+    "url": "https://streamtp99a.sbs/return/drm-dsports-fullHD-recomendado.html",
+    "altUrl": "https://streamtp99a.sbs/global1.php?stream=dsports",
     "altUrl2": "https://abisnews.com/matchora-embed.php?id=2506389",
-    "altUrl3": "",
+    "altUrl3": "https://streamtp99a.sbs/global1.php?stream=espndeportes",
     "homeLogo": "529",
     "awayLogo": "530"
   }
