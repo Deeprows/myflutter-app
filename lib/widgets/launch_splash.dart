@@ -81,7 +81,7 @@ class _LaunchSplashState extends State<LaunchSplash>
       final p = AudioPlayer();
       _player = p;
       await p.setAsset('assets/sounds/launch_sting.wav');
-      await p.setVolume(1.0);
+      await p.setVolume(0.48);
       if (!mounted || !_visible) {
         await p.dispose();
         return;
