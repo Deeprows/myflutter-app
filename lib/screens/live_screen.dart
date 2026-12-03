@@ -215,7 +215,7 @@ class _LiveScreenState extends State<LiveScreen> {
 
     final results = await Future.wait([
       feed.loadFixtures(remote: remote),
-      feed.loadMatchoraSchedule(remote: remote),
+      feed.loadMatchoraSchedule(remote: true),
     ]);
     final list = results[0] as List<Fixture>;
     final matchoraEvents = results[1] as List<MatchoraEvent>;
