@@ -113,11 +113,72 @@ class _TvScreenState extends State<TvScreen> {
     super.dispose();
   }
 
+  String _channelFamilyKey(Channel channel) {
+    var name = channel.name.toLowerCase().trim();
+    name = name.replaceAll(RegExp(r'\([^)]*\)'), ' ');
+    name = name.replaceAll(
+        RegExp(r'\b(uhd|4k|fhd|hd|sd|1080p|720p|480p)\b'), ' ');
+    name = name.replaceAll(
+        RegExp(r'\b(stream|feed|backup|source)\s*[-_ ]*\d*\b'), ' ');
+    name = name.replaceAll(
+        RegExp(r'\b(usa|us|uk|gb|arabic|english|international|global)\b'), ' ');
+    name = name.replaceAll(RegExp(r'\b\d+\b'), ' ');
+    return name.replaceAll(RegExp(r'[^a-z0-9]'), '');
+  }
+
+  String _channelFamilyName(String raw) {
+    var name = raw.replaceAll(RegExp(r'\([^)]*\)'), ' ');
+    name = name.replaceAll(
+        RegExp(r'\b(uhd|4k|fhd|hd|sd|1080p|720p|480p|stream|feed|backup|source|usa|us|uk|gb|arabic|english|international|global)\b', caseSensitive: false), ' ');
+    name = name.replaceAll(RegExp(r'\b\d+\b'), ' ');
+    return name.replaceAll(RegExp(r'\s+'), ' ').trim();
+  }
+
+  List<Channel> _groupChannelFamilies(List<Channel> channels) {
+    final groups = <String, List<Channel>>{};
+    final order = <String>[];
+    for (final channel in _workingFirst(channels)) {
+      final key = _channelFamilyKey(channel);
+      if (key.isEmpty) {
+        final singleKey = 'single:' + order.length.toString();
+        order.add(singleKey);
+        groups[singleKey] = [channel];
+      } else {
+        if (!groups.containsKey(key)) order.add(key);
+        groups.putIfAbsent(key, () => []).add(channel);
+      }
+    }
+    return order.map((key) {
+      final group = groups[key]!;
+      final first = group.first;
+      final urls = <String>{};
+      final unique = group.where((c) => urls.add(c.url.trim())).toList();
+      final displayName = _channelFamilyName(first.name);
+      if (unique.length == 1 || displayName.isEmpty) return first;
+      return Channel(
+        name: displayName,
+        url: first.url,
+        category: first.category,
+        id: first.id,
+        logo: first.logo,
+        country: first.country,
+        quality: first.quality,
+        score: first.score,
+        working: first.working,
+        referer: first.referer,
+        userAgent: first.userAgent,
+        altUrl: first.altUrl,
+        altReferer: first.altReferer,
+        altUserAgent: first.altUserAgent,
+      );
+    }).toList();
+  }
+
   Future<void> _load({bool remote = false, bool force = false}) async {
     final list = await feed.loadChannels(remote: remote, force: force);
     if (!mounted) return;
     setState(() {
-      _all = list;
+      _all = _groupChannelFamilies(list);
       _loading = false;
     });
   }
