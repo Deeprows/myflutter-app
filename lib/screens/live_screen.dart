@@ -27,7 +27,7 @@ import '../services/login_gate.dart';
 import 'highlights_screen.dart';
 import 'notifications_screen.dart';
 import 'player_screen.dart';
-import 'match_stream_selector.dart';
+
 import 'support_browser_screen.dart';
 import '../utils/l10n.dart';
 import '../services/subscription_service.dart';
@@ -320,7 +320,12 @@ class _LiveScreenState extends State<LiveScreen> {
 
   void _open(Fixture f) {
     final matchora = _matchoraFor(f);
-    if (!f.hasStream && (matchora?.channels.isNotEmpty != true)) {
+    final matchoraChannels = matchora?.channels ?? const <MatchoraChannel>[];
+    final manualStreams = f.manualStreams;
+    final firstUrl = matchoraChannels.isNotEmpty
+        ? matchoraChannels.first.url
+        : (manualStreams.isNotEmpty ? manualStreams.first.url : f.url);
+    if (firstUrl.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('No stream for this match yet'.tr)),
       );
@@ -329,10 +334,15 @@ class _LiveScreenState extends State<LiveScreen> {
     SupportGate.guard(context, () {
       if (!mounted) return;
       Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => MatchStreamSelector(
-          fixture: f,
-          matchoraChannels: matchora?.channels ?? const [],
+        builder: (_) => PlayerScreen(
+          title: f.title,
+          subtitle: f.league,
+          url: firstUrl,
           isLive: f.phaseAt(DateTime.now()) == MatchPhase.live,
+          chatMatch: f.title,
+          referer: matchoraChannels.isNotEmpty ? 'https://matchora.pro/' : null,
+          matchoraChannels: matchoraChannels,
+          manualStreams: manualStreams,
         ),
       ));
     });
