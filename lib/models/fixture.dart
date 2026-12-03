@@ -18,6 +18,9 @@ class Fixture {
   /// have up to 4 sources the player switches between (1/4 ... 4/4).
   final List<String> moreUrls;
 
+  /// Manually supplied streams. These remain separate from Matchora streams.
+  final List<ManualMatchStream> manualStreams;
+
   /// Optional ESPN league code (e.g. `eng.1`) used to find the live score if
   /// the general feed does not list this match.
   final String scoreLeague;
@@ -42,12 +45,53 @@ class Fixture {
     this.url = '',
     this.altUrl = '',
     this.moreUrls = const [],
+    this.manualStreams = const [],
     this.scoreLeague = '',
     this.gender = '',
     this.goalPush = false,
   });
 
   String get title => '$home vs $away';
+
+  static List<ManualMatchStream> _parseManualStreams(Map raw) {
+    final out = <ManualMatchStream>[];
+    void add(String name, dynamic value) {
+      final url = (value ?? '').toString().trim();
+      if (url.isEmpty || out.any((e) => e.url == url)) return;
+      out.add(ManualMatchStream(
+        name: name,
+        url: url,
+      ));
+    }
+
+    final custom = raw['manualStreams'];
+    if (custom is List) {
+      for (var i = 0; i < custom.length; i++) {
+        final item = custom[i];
+        if (item is! Map) continue;
+        final url = (item['url'] ?? '').toString().trim();
+        final supplied = (item['name'] ?? '').toString().trim();
+        if (url.isNotEmpty) {
+          add(supplied.isEmpty ? 'Alt stream ${out.length + 1}' : supplied, url);
+        }
+      }
+    }
+    // Backward compatibility: existing fixture URLs are retained and shown
+    // in Stream 2 when no manualStreams array has been supplied.
+    if (out.isEmpty) {
+      add('Primary URL', raw['url']);
+      add('Alt stream 1', raw['altUrl']);
+      add('Alt stream 2', raw['altUrl2']);
+      add('Alt stream 3', raw['altUrl3']);
+      final urls = raw['urls'];
+      if (urls is List) {
+        for (final value in urls) {
+          add('Alt stream ${out.length + 1}', value);
+        }
+      }
+    }
+    return out;
+  }
 
   static final RegExp _womenRe = RegExp(
     r"\b(?:women|womens|woman|ladies|feminin\w*|femenin\w*|femminile|frauen|dames|nwsl|wsl)\b|\(\s*w\s*\)|\sW$",
@@ -119,6 +163,7 @@ class Fixture {
         s('altUrl2'),
         s('altUrl3'),
       ].where((u) => u.isNotEmpty).toList(),
+      manualStreams: _parseManualStreams(raw),
       scoreLeague: s('scoreLeague'),
       goalPush: const {'true', '1', 'yes', 'on'}
           .contains('${raw['goalPush'] ?? ''}'.trim().toLowerCase()),
@@ -137,4 +182,12 @@ List<Fixture> sortFixtures(List<Fixture> input, DateTime now) {
         : a.kickoff.compareTo(b.kickoff);
   });
   return list;
+}
+
+
+/// A manually entered stream attached to a fixture.
+class ManualMatchStream {
+  final String name;
+  final String url;
+  const ManualMatchStream({required this.name, required this.url});
 }
