@@ -497,7 +497,7 @@ void main() {
       expect(c.working, isTrue);
     });
 
-    test('merge folds a same-name Nexus channel into yours', () {
+    test('merge preserves same-name channels as separate stream options', () {
       const own = [
         Channel(
             name: 'ESPN',
@@ -520,14 +520,16 @@ void main() {
             working: true),
       ];
       final m = mergeChannels(own, nexus);
-      expect(m.length, 2);
-      expect(m.first.url, 'https://mine/espn.m3u8');
-      expect(m.first.altUrl, 'https://nx/espn.m3u8');
-      expect(m.first.qualityLabel, 'FHD');
-      expect(m.first.working, isTrue);
-      expect(m.first.score, 92);
-      expect(m.last.name, 'Other');
-      expect(m.last.working, isTrue);
+      // Different URLs remain selectable, even when the channel names match.
+      expect(m.length, 3);
+      expect(m[0].url, 'https://mine/espn.m3u8');
+      expect(m[1].name, 'espn');
+      expect(m[1].url, 'https://nx/espn.m3u8');
+      expect(m[1].qualityLabel, 'FHD');
+      expect(m[1].working, isTrue);
+      expect(m[1].score, 92);
+      expect(m[2].name, 'Other');
+      expect(m[2].working, isTrue);
     });
 
     test('native player headers and routing', () {
