@@ -36,7 +36,7 @@ class _MatchStreamSelectorState extends State<MatchStreamSelector> {
     final matchora = widget.matchoraChannels;
     final manual = f.manualStreams;
     final tabs = <Widget>[];
-    if (matchora.isNotEmpty) tabs.add(_tabButton('STREAM 1', 'MATCHORA', 0));
+    if (matchora.isNotEmpty) tabs.add(_tabButton('STREAM 1', 'ALL CHANNELS', 0));
     if (manual.isNotEmpty) tabs.add(_tabButton('STREAM 2', 'MY CHANNELS', matchora.isEmpty ? 0 : 1));
     final activeIsMatchora = matchora.isNotEmpty && (_tab == 0 || manual.isEmpty);
     final channels = activeIsMatchora ? matchora : manual;
