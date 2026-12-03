@@ -69,10 +69,12 @@ Future<void> openChannelPlayer(
     }
   }
 
+  // Related suggestions must stay inside the selected channel's
+  // category. Grouping every channel here mixed Sports, News, Movies, etc.
   final groups = <String, List<Channel>>{};
-  for (final item in channels) {
+  for (final item in channels.where((item) => item.category == c.category)) {
     final groupKey = _channelGroupKey(item);
-    if (_channelGroupKey(item).isEmpty) continue;
+    if (groupKey.isEmpty) continue;
     groups.putIfAbsent(groupKey, () => []).add(item);
   }
 
