@@ -12,7 +12,8 @@
     "altUrl3": "",
     "homeLogo": "",
     "awayLogo": "536",
-    "goalPush": true
+    "goalPush": true,
+    "manualStreams": []
   },
   {
     "id": "2",
@@ -27,7 +28,8 @@
     "altUrl3": "",
     "homeLogo": "5274",
     "awayLogo": "532",
-    "goalPush": true
+    "goalPush": true,
+    "manualStreams": []
   },
   {
     "id": "3",
@@ -42,6 +44,7 @@
     "altUrl3": "",
     "homeLogo": "47",
     "awayLogo": "36",
-    "goalPush": true
+    "goalPush": true,
+    "manualStreams": []
   }
 ]
