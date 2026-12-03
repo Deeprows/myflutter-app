@@ -217,43 +217,38 @@ List<Map<String, dynamic>> slimDown(String body) {
   return out;
 }
 
-/// Merges your own channels with Nexus ones. A Nexus channel with the same
-/// name as one of yours is folded into it (your stream stays first; the Nexus
-/// stream becomes the backup and fills in logo / country / quality). All other
-/// Nexus channels are appended in their given order.
-List<Channel> mergeChannels(List<Channel> own, List<Channel> nexus) {
-  if (nexus.isEmpty) return own;
+/// Combines channel sources without collapsing channels by name.
+/// Only exact duplicate stream URLs are removed. Different URLs remain
+/// separate selectable options even when they share the same channel name.
+/// Nexus backup URLs are expanded into their own options as well.
+List<Channel> mergeChannels(List<Channel> existing, List<Channel> incoming) {
+  final merged = <Channel>[];
+  final seenUrls = <String>{};
 
-  final byName = <String, Channel>{};
-  for (final c in nexus) {
-    byName.putIfAbsent(c.name.toLowerCase(), () => c);
+  void add(Channel channel) {
+    final url = channel.url.trim();
+    if (url.isEmpty || !seenUrls.add(url)) return;
+    merged.add(channel);
   }
-  final ownNames = {for (final c in own) c.name.toLowerCase()};
-  final ownUrls = {for (final c in own) c.url};
 
-  final merged = <Channel>[
-    for (final c in own)
-      () {
-        final n = byName[c.name.toLowerCase()];
-        if (n == null) return c;
-        final useAlt = (c.altUrl ?? '').isEmpty && n.url != c.url;
-        return c.copyWith(
-          logo: n.logo,
-          country: n.country,
-          quality: n.quality,
-          score: n.score,
-          working: n.working || c.working,
-          altUrl: useAlt ? n.url : null,
-          altReferer: useAlt ? n.referer : null,
-          altUserAgent: useAlt ? n.userAgent : null,
-        );
-      }(),
-  ];
-
-  for (final c in nexus) {
-    if (ownNames.contains(c.name.toLowerCase())) continue;
-    if (ownUrls.contains(c.url)) continue;
-    merged.add(c);
+  for (final channel in [...existing, ...incoming]) {
+    add(channel);
+    final backupUrl = (channel.altUrl ?? '').trim();
+    if (backupUrl.isNotEmpty && backupUrl != channel.url.trim()) {
+      add(Channel(
+        name: channel.name,
+        url: backupUrl,
+        category: channel.category,
+        id: channel.id == null ? null : '${channel.id}:backup',
+        logo: channel.logo,
+        country: channel.country,
+        quality: channel.quality,
+        score: channel.score,
+        working: channel.working,
+        referer: channel.altReferer,
+        userAgent: channel.altUserAgent,
+      ));
+    }
   }
   return merged;
 }
