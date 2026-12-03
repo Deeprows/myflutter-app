@@ -350,15 +350,14 @@ class _HighlightsScreenState extends State<HighlightsScreen> {
           !usedHighlights.contains(h) && _sameReplayMatch(r, h)).toList()
         ..sort((a, b) {
           final ad = a.date, bd = b.date;
-          if (ad == null && bd == null) return 0;
+          if (ad == null && bd == null) return a.url.compareTo(b.url);
           if (ad == null) return 1;
           if (bd == null) return -1;
-          return (ad.difference(r.kickoff).inMinutes.abs())
+          return ad.difference(r.kickoff).inMinutes.abs()
               .compareTo(bd.difference(r.kickoff).inMinutes.abs());
         });
-      final short = match.isEmpty ? null : match.first;
-      if (short != null) usedHighlights.add(short);
-      out.add(_Entry.fromReplay(r, short: short));
+      usedHighlights.addAll(match);
+      out.add(_Entry.fromReplay(r, highlights: match));
     }
     for (final h in _all) {
       if (usedHighlights.contains(h)) continue;
@@ -470,11 +469,12 @@ class _HighlightsScreenState extends State<HighlightsScreen> {
 
   Future<void> _openEntryAfterGate(_Entry e) async {
       if (!mounted) return;
-      final short = e.shortHighlight;
-      if (e.replay != null && short != null) {
-        final choice = await showModalBottomSheet<bool>(
+      final shorts = e.shortHighlights;
+      if (e.replay != null && shorts.isNotEmpty) {
+        final choice = await showModalBottomSheet<int>(
           context: context,
           backgroundColor: Ui.card,
+          isScrollControlled: true,
           shape: const RoundedRectangleBorder(
             borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
           ),
@@ -488,7 +488,7 @@ class _HighlightsScreenState extends State<HighlightsScreen> {
                   Text(e.title, style: const TextStyle(
                     fontSize: 18, fontWeight: FontWeight.w900)),
                   const SizedBox(height: 6),
-                  Text('Choose replay version'.tr,
+                  Text('Choose video'.tr,
                     style: TextStyle(color: Ui.muted, fontSize: 13)),
                   const SizedBox(height: 16),
                   _ReplayChoice(
@@ -497,26 +497,32 @@ class _HighlightsScreenState extends State<HighlightsScreen> {
                     subtitle: e.replay!.lengthLabel.isEmpty
                         ? 'Complete match replay'.tr
                         : e.replay!.lengthLabel,
-                    onTap: () => Navigator.pop(sheetContext, false),
+                    onTap: () => Navigator.pop(sheetContext, -1),
                   ),
                   const SizedBox(height: 10),
-                  _ReplayChoice(
-                    icon: Icons.flash_on_rounded,
-                    title: 'Short Highlights'.tr,
-                    subtitle: 'Goals and key moments'.tr,
-                    onTap: () => Navigator.pop(sheetContext, true),
-                  ),
+                  for (var i = 0; i < shorts.length; i++) ...[
+                    _ReplayChoice(
+                      icon: Icons.flash_on_rounded,
+                      title: 'Highlights ${i + 1}'.tr,
+                      subtitle: shorts[i].competition ??
+                          (i == 0 ? 'Short highlights' : 'Additional highlights'),
+                      onTap: () => Navigator.pop(sheetContext, i),
+                    ),
+                    if (i != shorts.length - 1) const SizedBox(height: 10),
+                  ],
                 ],
               ),
             ),
           ),
         );
         if (!mounted || choice == null) return;
-        _playEntry(
-          e,
-          url: choice ? short.url : e.replay!.embedUrl,
-          subtitle: choice ? (short.competition ?? 'Short highlights') : e.subtitle,
-        );
+        if (choice < 0) {
+          _playEntry(e, url: e.replay!.embedUrl, subtitle: e.subtitle);
+        } else {
+          final selected = shorts[choice];
+          _playEntry(e, url: selected.url,
+              subtitle: selected.competition ?? 'Short highlights');
+        }
         return;
       }
       _playEntry(e, url: e.url, subtitle: e.subtitle);
