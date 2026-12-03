@@ -1,16 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config.dart';
 import '../models/channel.dart';
 import '../services/favorites_service.dart';
 import '../services/feed_service.dart';
-import '../services/ad_unlock.dart';
-import '../services/remote_config.dart';
 import '../services/support_gate.dart';
-import '../services/subscription_service.dart';
 import '../services/content_sync.dart';
 import '../services/nexus_service.dart';
 import '../theme/app_theme.dart';
@@ -19,12 +15,10 @@ import '../widgets/link_sheet.dart';
 import '../widgets/pitch_painter.dart';
 import '../player/player_hub_screen.dart';
 import 'content_shortcut_screen.dart';
-import 'plans_screen.dart';
-import 'remove_ads_screen.dart';
+import 'movies_screen.dart';
 import 'native_player_screen.dart';
 import 'player_screen.dart';
 import '../utils/l10n.dart';
-import '../utils/open_channel.dart';
 
 /// Display order of the category rows / pills.
 const _categoryOrder = [
@@ -42,14 +36,11 @@ const _categoryOrder = [
 ];
 
 const _rowPreview = 14; // cards per category row before "See all"
-const _cardHeight = 40.0; // compact channel cards for preview rows and category grid
-const _rowCardWidth = 140.0;
+const _cardHeight = 46.0; // wide pill buttons: round logo + channel name
+const _rowCardWidth = 160.0;
 
 class TvScreen extends StatefulWidget {
-  /// Overrides what happens when a channel is tapped (the Decoder uses this
-  /// to offer Watch / Cast). Null = open the in-app player as usual.
-  final Future<void> Function(BuildContext context, Channel channel)? onChannelTap;
-  const TvScreen({super.key, this.onChannelTap});
+  const TvScreen({super.key});
 
   @override
   State<TvScreen> createState() => _TvScreenState();
@@ -122,22 +113,46 @@ class _TvScreenState extends State<TvScreen> {
     });
   }
 
-  /// Keep confirmed online streams at the top without changing the order
-  /// of channels whose health status is unknown or tied.
-  List<Channel> _workingFirst(Iterable<Channel> channels) {
-    final indexed = channels.toList().asMap().entries.toList();
-    indexed.sort((a, b) {
-      final working = (b.value.working ? 1 : 0).compareTo(a.value.working ? 1 : 0);
-      if (working != 0) return working;
-      final score = b.value.score.compareTo(a.value.score);
-      return score != 0 ? score : a.key.compareTo(b.key);
+  void _open(Channel c) {
+    SupportGate.guard(context, () {
+      if (mounted) _openNow(c);
     });
-    return indexed.map((entry) => entry.value).toList();
   }
 
-  Future<void> _open(Channel c) => widget.onChannelTap != null
-      ? widget.onChannelTap!(context, c)
-      : openChannelPlayer(context, c);
+  void _openNow(Channel c) {
+    // HLS / DASH / video links: native player (real Referer + User-Agent).
+    // Embed pages (and anything it can't handle) keep using the web player.
+    if (AppConfig.nativeTvPlayer && nativePlayable(c.url)) {
+      final alt = (c.altUrl ?? '').trim();
+      Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => NativePlayerScreen(
+          title: c.name,
+          subtitle: 'Live TV · ${c.category.label}',
+          streams: [
+            NativeStream(c.url, referer: c.referer, userAgent: c.userAgent),
+            if (alt.isNotEmpty && nativePlayable(alt))
+              NativeStream(alt,
+                  referer: c.altReferer, userAgent: c.altUserAgent),
+          ],
+        ),
+      ));
+      return;
+    }
+
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => PlayerScreen(
+        title: c.name,
+        subtitle: 'Live TV · ${c.category.label}',
+        url: c.url,
+        referer: c.referer,
+        userAgent: c.userAgent,
+        altUrl: c.altUrl,
+        altReferer: c.altReferer,
+        altUserAgent: c.altUserAgent,
+        isLive: true,
+      ),
+    ));
+  }
 
   /// Country code -> channel count, biggest first.
   List<MapEntry<String, int>> get _countries {
@@ -219,15 +234,16 @@ class _TvScreenState extends State<TvScreen> {
     final allFavs = _all
         .where((c) => favKeys.contains(FavoriteChannels.keyOf(c)))
         .toList();
-    final favs = _workingFirst(allFavs
-        .where((c) => q.isEmpty || c.name.toLowerCase().contains(q)));
+    final favs = allFavs
+        .where((c) => q.isEmpty || c.name.toLowerCase().contains(q))
+        .toList();
 
     final filtered = _favOnly
         ? favs
-        : _workingFirst(base.where((c) {
+        : base.where((c) {
             if (_cat != null && c.category != _cat) return false;
             return q.isEmpty || c.name.toLowerCase().contains(q);
-          }));
+          }).toList();
 
     final groups = <ChannelCategory, List<Channel>>{};
     for (final c in filtered) {
@@ -401,6 +417,18 @@ class _TvScreenState extends State<TvScreen> {
                             fontSize: 26,
                             height: 1.1,
                             fontWeight: FontWeight.w900)),
+                  ),
+                  _headerAction(
+                    Icons.movie_rounded,
+                    'Movies'.tr,
+                    () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const ContentShortcutScreen(
+                          title: 'Movies',
+                          child: MoviesScreen(),
+                        ),
+                      ),
+                    ),
                   ),
                   _headerAction(
                     Icons.video_library_outlined,
@@ -606,19 +634,19 @@ class _ChannelCard extends StatelessWidget {
             onTap: onTap,
             borderRadius: BorderRadius.circular(14),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(6, 0, 2, 0),
+              padding: const EdgeInsets.fromLTRB(7, 0, 2, 0),
               child: Row(
                 children: [
                   _Logo(channel: channel),
-                  const SizedBox(width: 5),
+                  const SizedBox(width: 6),
                   Expanded(child: _MarqueeText(channel.name)),
                   // Star: bookmark / un-bookmark this channel.
                   SizedBox(
-                    width: 26,
-                    height: 26,
+                    width: 30,
+                    height: 30,
                     child: IconButton(
                       padding: EdgeInsets.zero,
-                      iconSize: 18,
+                      iconSize: 20,
                       splashRadius: 16,
                       tooltip: fav
                           ? 'Remove from favourites'.tr
@@ -646,12 +674,12 @@ class _Logo extends StatelessWidget {
   final Channel channel;
   const _Logo({required this.channel});
 
-  static const _size = 27.0;
+  static const _size = 32.0;
 
   @override
   Widget build(BuildContext context) {
     final url = channel.logo ?? '';
-    final icon = Icon(channel.category.icon, color: Ui.redSoft, size: 15);
+    final icon = Icon(channel.category.icon, color: Ui.redSoft, size: 17);
     return Container(
       width: _size,
       height: _size,
@@ -690,7 +718,7 @@ class _MarqueeText extends StatefulWidget {
 
 class _MarqueeTextState extends State<_MarqueeText> {
   static const _style =
-      TextStyle(fontSize: 12.5, height: 1.1, fontWeight: FontWeight.w800);
+      TextStyle(fontSize: 13.5, height: 1.1, fontWeight: FontWeight.w800);
 
   final _scroll = ScrollController();
   bool _alive = true;

@@ -7,7 +7,6 @@ import '../models/fixture.dart';
 import '../models/live_score.dart';
 import '../models/push_target.dart';
 import '../models/ticker.dart';
-import '../services/app_memory.dart';
 import '../services/feed_service.dart';
 import '../services/push_service.dart';
 import '../services/remote_config.dart';
@@ -19,18 +18,14 @@ import '../utils/format.dart';
 import '../widgets/fixture_card.dart';
 import '../widgets/fixture_skeleton.dart';
 import '../services/support_gate.dart';
+import '../widgets/link_sheet.dart';
 import '../widgets/news_ticker.dart';
 import '../widgets/pitch_painter.dart';
 import 'content_shortcut_screen.dart';
-import '../services/login_gate.dart';
 import 'highlights_screen.dart';
-import 'notifications_screen.dart';
 import 'player_screen.dart';
 import 'support_browser_screen.dart';
 import '../utils/l10n.dart';
-import '../services/subscription_service.dart';
-import 'plans_screen.dart';
-import 'remove_ads_screen.dart';
 
 enum _Filter { all, live, upcoming, ended }
 
@@ -62,13 +57,9 @@ class _LiveScreenState extends State<LiveScreen> {
   static const String _supportCardUrl =
       'https://www.profitableratecpmnetwork.com/iqv44jk21?key=c2752cc0c9c553ac66e4fb16cdb95f60';
 
-  final ScrollController _scroll = ScrollController();
-  final ScrollMemory _scrollMemory = ScrollMemory('live_scroll');
-
   @override
   void initState() {
     super.initState();
-    _scroll.addListener(() => _scrollMemory.save(_scroll.offset));
 
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       final n = DateTime.now();
@@ -176,8 +167,6 @@ class _LiveScreenState extends State<LiveScreen> {
     _scoreTimer?.cancel();
     _retryTimer?.cancel();
     _now.dispose();
-    _scrollMemory.dispose();
-    _scroll.dispose();
 
     super.dispose();
   }
@@ -418,12 +407,6 @@ class _LiveScreenState extends State<LiveScreen> {
     final ended = _fixtures.length - live - upcoming;
 
     final items = _items(now);
-    // Keep the final fixture/footer clear of Android's gesture and 3-button navigation area.
-    final bottomSafeArea = MediaQuery.of(context).viewPadding.bottom;
-    // Back to where the user was scrolled, once the match list is there.
-    if (_fixtures.isNotEmpty) {
-      _scrollMemory.restoreOnce(() => _scroll, () => mounted);
-    }
 
     return AppRefresh(
       onRefresh: () async {
@@ -432,7 +415,6 @@ class _LiveScreenState extends State<LiveScreen> {
         return !feed.remoteFailedFor('fixtures');
       },
       child: CustomScrollView(
-        controller: _scroll,
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
           SliverToBoxAdapter(
@@ -440,6 +422,7 @@ class _LiveScreenState extends State<LiveScreen> {
               ticker: _ticker,
               live: live,
               upcoming: upcoming,
+              onLink: () => showLinkSheet(context),
               onRefresh: () async {
                 await _load(remote: true);
 
@@ -509,11 +492,11 @@ class _LiveScreenState extends State<LiveScreen> {
             )
           else
             SliverPadding(
-              padding: EdgeInsets.fromLTRB(
+              padding: const EdgeInsets.fromLTRB(
                 14,
                 2,
                 14,
-                bottomSafeArea + 24,
+                18,
               ),
               sliver: SliverList(
                 delegate: SliverChildListDelegate(items),
@@ -581,7 +564,7 @@ class _FixtureSupportCard extends StatelessWidget {
                           Icon(Icons.favorite_rounded, color: Ui.red, size: 28),
                           const SizedBox(width: 10),
                           Flexible(child: Builder(builder: (_) {
-                            final words = 'SUPPORT US'.tr.trim().split(' ');
+                            final words = 'SUPPORT ME'.tr.trim().split(' ');
                             final last = words.removeLast();
                             return Text.rich(
                               TextSpan(
@@ -589,8 +572,8 @@ class _FixtureSupportCard extends StatelessWidget {
                                   if (words.isNotEmpty)
                                     TextSpan(
                                       text: '${words.join(' ')} ',
-                                      style: TextStyle(
-                                        color: Ui.text,
+                                      style: const TextStyle(
+                                        color: Colors.white,
                                         fontSize: 25,
                                       ),
                                     ),
@@ -642,12 +625,14 @@ class _Header extends StatelessWidget {
   final TickerData ticker;
   final int live;
   final int upcoming;
+  final VoidCallback onLink;
   final VoidCallback onRefresh;
 
   const _Header({
     required this.ticker,
     required this.live,
     required this.upcoming,
+    required this.onLink,
     required this.onRefresh,
   });
 
@@ -670,7 +655,7 @@ class _Header extends StatelessWidget {
           width: 38,
           height: 38,
           child: Material(
-            color: Ui.text.withValues(alpha: .06),
+            color: Colors.white.withValues(alpha: .06),
             shape: const CircleBorder(),
             child: IconButton(
               tooltip: tip,
@@ -702,7 +687,7 @@ class _Header extends StatelessWidget {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            Ui.red.withValues(alpha: Ui.isLight ? .05 : .20),
+            Ui.red.withValues(alpha: .20),
             Ui.bg,
           ],
         ),
@@ -736,12 +721,22 @@ class _Header extends StatelessWidget {
 
                   const SizedBox(width: 8),
 
-                  const Expanded(child: _BrandTitle()),
+                  const Expanded(
+                    child: Text(
+                      'DEEPROWSS',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1.4,
+                      ),
+                    ),
+                  ),
 
-                  const _UpgradeButton(),
-                  const SizedBox(width: 6),
-
-                  const NotificationBell(round: true),
+                  round(
+                    Icons.add_link_rounded,
+                    'Play a link'.tr,
+                    onLink,
+                  ),
 
                   round(
                     Icons.refresh_rounded,
@@ -787,22 +782,18 @@ class _Header extends StatelessWidget {
                     ),
                     const Spacer(),
                     Material(
-                      color: Ui.text.withValues(alpha: .08),
+                      color: Colors.white.withValues(alpha: .08),
                       shape: const StadiumBorder(),
                       child: InkWell(
                         customBorder: const StadiumBorder(),
-                        onTap: () async {
-                          if (!await ensureSignedIn(context)) return;
-                          if (!context.mounted) return;
-                          Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => const ContentShortcutScreen(
-                                title: 'Highlights',
-                                child: HighlightsScreen(),
-                              ),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const ContentShortcutScreen(
+                              title: 'Highlights',
+                              child: HighlightsScreen(),
                             ),
-                          );
-                        },
+                          ),
+                        ),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 12,
@@ -817,7 +808,7 @@ class _Header extends StatelessWidget {
                               ),
                               const SizedBox(width: 5),
                               Text(
-                                'Replays'.tr,
+                                'Watch Highlights'.tr,
                                 style: const TextStyle(
                                   fontSize: 13,
                                   height: 1.1,
@@ -1036,7 +1027,7 @@ class _SectionLabel extends StatelessWidget {
           Text(
             text,
             style: TextStyle(
-              color: live ? Ui.text : Ui.muted,
+              color: live ? Colors.white : Ui.muted,
               fontSize: 10.5,
               fontWeight: FontWeight.w900,
               letterSpacing: 1.0,
@@ -1111,7 +1102,8 @@ class _FilterChip extends StatelessWidget {
                     fontSize: 11.5,
                     fontWeight: FontWeight.w700,
                     color: selected
-                        ? Ui.text : Ui.muted,
+                        ? Colors.white
+                        : Ui.muted,
                   ),
                 ),
               ],
@@ -1156,81 +1148,6 @@ class _Empty extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-
-/// "Upgrade" pill in the Live header. Opens the Premium page and disappears
-/// once the viewer is already Premium.
-class _UpgradeButton extends StatelessWidget {
-  const _UpgradeButton();
-
-  @override
-  Widget build(BuildContext context) {
-    final subs = SubscriptionService.instance;
-    return ListenableBuilder(
-      listenable: subs,
-      builder: (context, _) {
-        if (subs.isPremium) return const SizedBox.shrink();
-        return Material(
-          color: const Color(0xFF1D9BF0).withValues(alpha: .16),
-          shape: const StadiumBorder(
-            side: BorderSide(color: Color(0x551D9BF0)),
-          ),
-          child: InkWell(
-            customBorder: const StadiumBorder(),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) =>
-                    subs.visible ? const PlansScreen() : const RemoveAdsScreen(),
-              ),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(
-                    Icons.verified_rounded,
-                    color: Color(0xFF1D9BF0),
-                    size: 17,
-                  ),
-                  const SizedBox(width: 5),
-                  Text(
-                    'Upgrade'.tr,
-                    style: const TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-
-/// The app logo (the same round Deeprowss logo as the splash / launcher
-/// icon) in the header, small and left-aligned.
-class _BrandTitle extends StatelessWidget {
-  const _BrandTitle();
-
-  @override
-  Widget build(BuildContext context) {
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Image.asset(
-        'assets/icon/logo_header.png',
-        height: 46,
-        fit: BoxFit.contain,
-        filterQuality: FilterQuality.high,
-        semanticLabel: 'Deeprowss',
-      ),
     );
   }
 }

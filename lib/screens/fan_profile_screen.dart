@@ -3,17 +3,12 @@ import '../utils/safe_error_message.dart';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import '../services/auth_service.dart';
 import '../services/fan_zone_service.dart';
 import '../services/content_sync.dart';
-import '../services/subscription_service.dart';
 import '../widgets/fan_club_picker.dart';
 import '../theme/app_theme.dart';
 import 'fan_posts_feed.dart';
-import 'guide_screen.dart';
-import 'prediction_results_screen.dart';
-import 'support_us_screen.dart';
 import 'fan_widgets.dart';
 import 'fan_x_widgets.dart';
 
@@ -40,8 +35,7 @@ Future<bool?> showFirstTimeProfileEditor(
   final saved = await Navigator.of(context).push<bool>(
     MaterialPageRoute<bool>(
       fullscreenDialog: true,
-      builder: (_) =>
-          _EditFanProfile(userId: userId, profile: profile, welcome: true),
+      builder: (_) => _EditFanProfile(userId: userId, profile: profile),
     ),
   );
   return saved == true;
@@ -65,14 +59,6 @@ class _FanProfileScreenState extends State<FanProfileScreen> {
   Map<String, dynamic>? _profile;
   String? _error;
   bool _loading = false, _following = false;
-  Key _feedKey = UniqueKey();
-
-  Future<void> _pullRefresh() async {
-    // New key = the posts list reloads from the top with the profile.
-    if (mounted) setState(() => _feedKey = UniqueKey());
-    await _load();
-  }
-
   @override
   void initState() {
     super.initState();
@@ -252,27 +238,6 @@ class _FanProfileScreenState extends State<FanProfileScreen> {
     ],
   );
 
-  /// Premium members get the blue tick. The server says so for everyone; for
-  /// your own profile an active subscription on this install counts too.
-  bool _isPremiumProfile(Map<String, dynamic> p) =>
-      p['is_premium'] == 1 ||
-      p['is_premium'] == true ||
-      (p['is_me'] == true && SubscriptionService.instance.isPremium);
-
-  void _openPredictionHistory(Map<String, dynamic> p) {
-    final mine = p['is_me'] == true;
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => mine
-            ? const PredictionResultsScreen()
-            : PredictionResultsScreen(
-                userId: '${p['id'] ?? widget.userId}',
-                userName: _text(p['name']),
-              ),
-      ),
-    );
-  }
-
   Widget _header() {
     final p = _profile!, stats = Map<String, dynamic>.from(p['stats'] as Map);
     final badges = FanZoneService.rows(p['achievements']);
@@ -346,24 +311,13 @@ class _FanProfileScreenState extends State<FanProfileScreen> {
                     color: Ui.bg,
                     shape: BoxShape.circle,
                   ),
-                  child: GestureDetector(
-                    onTap: () => showFanPhotoPreview(
-                      context,
-                      imageUrl: FanZoneService.avatarUrl(
-                        widget.userId,
-                        p['avatar_at'],
-                      ),
-                      name: '${p['name']}',
-                      seed: widget.userId,
-                    ),
-                    child: FanAvatar(
-                      name: '${p['name']}',
-                      seed: widget.userId,
-                      size: _avatarSize,
-                      imageUrl: FanZoneService.avatarUrl(
-                        widget.userId,
-                        p['avatar_at'],
-                      ),
+                  child: FanAvatar(
+                    name: '${p['name']}',
+                    seed: widget.userId,
+                    size: _avatarSize,
+                    imageUrl: FanZoneService.avatarUrl(
+                      widget.userId,
+                      p['avatar_at'],
                     ),
                   ),
                 ),
@@ -377,24 +331,12 @@ class _FanProfileScreenState extends State<FanProfileScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Flexible(
-                    child: Text(
-                      '${p['name']}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 21,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                  ),
-                  if (_isPremiumProfile(p)) ...[
-                    const SizedBox(width: 6),
-                    const FanVerifiedBadge(size: 22),
-                  ],
-                ],
+              Text(
+                '${p['name']}',
+                style: const TextStyle(
+                  fontSize: 21,
+                  fontWeight: FontWeight.w900,
+                ),
               ),
               Text('@${p['handle']}', style: TextStyle(color: Ui.muted)),
               if ('${p['club_name'] ?? ''}'.isNotEmpty)
@@ -507,25 +449,6 @@ class _FanProfileScreenState extends State<FanProfileScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: 4),
-              // First button under Achievements: the fan's settled prediction
-              // results. Your own profile opens your full "My results" page.
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.tonalIcon(
-                  onPressed: () => _openPredictionHistory(p),
-                  icon: const Icon(Icons.history_rounded, size: 20),
-                  label: Text(
-                    'Prediction history (${stats['settled'] ?? 0})',
-                    style: const TextStyle(fontWeight: FontWeight.w800),
-                  ),
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(0, 44),
-                    shape: const StadiumBorder(),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14),
             ],
           ),
         ),
@@ -562,22 +485,11 @@ class _FanProfileScreenState extends State<FanProfileScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Flexible(
-                child: Text(
-                  _profile == null ? 'Fan profile' : '${_profile!['name']}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
-                ),
-              ),
-              if (_profile != null && _isPremiumProfile(_profile!)) ...[
-                const SizedBox(width: 5),
-                const FanVerifiedBadge(size: 18),
-              ],
-            ],
+          Text(
+            _profile == null ? 'Fan profile' : '${_profile!['name']}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
           ),
           if (_profile != null)
             Text(
@@ -591,11 +503,10 @@ class _FanProfileScreenState extends State<FanProfileScreen> {
         ],
       ),
       actions: [
-        SupportUsScreen.action(context),
         IconButton(
-          tooltip: 'Instructions',
-          onPressed: () => GuideScreen.open(context),
-          icon: const Icon(Icons.menu_book_outlined),
+          tooltip: 'Refresh profile',
+          onPressed: _loading ? null : _load,
+          icon: const Icon(Icons.refresh_rounded),
         ),
         if (widget.userId.isNotEmpty &&
             widget.userId == AuthService.instance.user?.id)
@@ -608,19 +519,16 @@ class _FanProfileScreenState extends State<FanProfileScreen> {
     ),
     body: Column(
       children: [
+        if (_loading) const LinearProgressIndicator(minHeight: 2),
         if (_error != null)
           Padding(padding: const EdgeInsets.all(16), child: Text(_error!)),
         if (_profile != null)
           Expanded(
-            child: RefreshIndicator(
-              onRefresh: _pullRefresh,
-              child: NestedScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
+            child: NestedScrollView(
               headerSliverBuilder: (_, innerScrolled) => [
                 SliverToBoxAdapter(child: _header()),
               ],
               body: FanPostsFeed(
-                key: _feedKey,
                 active: true,
                 authorId: widget.userId,
                 onSocialChanged: _load,
@@ -629,7 +537,6 @@ class _FanProfileScreenState extends State<FanProfileScreen> {
                 fixtures: const [],
                 onOpenMatch: (_) {},
               ),
-            ),
             ),
           ),
       ],
@@ -640,14 +547,7 @@ class _FanProfileScreenState extends State<FanProfileScreen> {
 class _EditFanProfile extends StatefulWidget {
   final String userId;
   final Map<String, dynamic> profile;
-
-  /// True right after registration: shows a short setup guide.
-  final bool welcome;
-  const _EditFanProfile({
-    required this.userId,
-    required this.profile,
-    this.welcome = false,
-  });
+  const _EditFanProfile({required this.userId, required this.profile});
   @override
   State<_EditFanProfile> createState() => _EditFanProfileState();
 }
@@ -655,7 +555,7 @@ class _EditFanProfile extends StatefulWidget {
 class _EditFanProfileState extends State<_EditFanProfile> {
   static const double _coverHeight = 128;
   static const double _avatarSize = 76;
-  late final TextEditingController _name, _bio, _location, _username;
+  late final TextEditingController _name, _bio, _location;
   Uint8List? _avatar, _cover;
   late String _clubName = '${widget.profile['club_name'] ?? ''}',
       _clubLogo = '${widget.profile['club_logo'] ?? ''}';
@@ -668,9 +568,6 @@ class _EditFanProfileState extends State<_EditFanProfile> {
     super.initState();
     _name = TextEditingController(text: '${widget.profile['name']}');
     _bio = TextEditingController(text: '${widget.profile['bio'] ?? ''}');
-    _username = TextEditingController(
-      text: '${widget.profile['handle'] ?? ''}',
-    );
     _location = TextEditingController(
       text: '${widget.profile['location'] ?? ''}',
     );
@@ -679,23 +576,9 @@ class _EditFanProfileState extends State<_EditFanProfile> {
   @override
   void dispose() {
     _name.dispose();
-    _username.dispose();
     _bio.dispose();
     _location.dispose();
     super.dispose();
-  }
-
-  int get _handleNextChange {
-    final v = widget.profile['handle_next_change_at'];
-    return v is num ? v.toInt() : 0;
-  }
-
-  bool get _handleLocked =>
-      _handleNextChange > DateTime.now().millisecondsSinceEpoch;
-
-  String get _handleUnlockDate {
-    final d = DateTime.fromMillisecondsSinceEpoch(_handleNextChange);
-    return '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
   }
 
   Future<void> _pick(String kind) async {
@@ -758,16 +641,6 @@ class _EditFanProfileState extends State<_EditFanProfile> {
       _error = null;
     });
     try {
-      // Username first: if it is taken or still locked, nothing else is saved.
-      final wantedHandle = _username.text.trim().replaceAll('@', '');
-      if (!_handleLocked &&
-          wantedHandle.isNotEmpty &&
-          wantedHandle != '${widget.profile['handle'] ?? ''}') {
-        await FanZoneService.setHandle(wantedHandle);
-        widget.profile['handle'] = wantedHandle;
-        widget.profile['handle_next_change_at'] =
-            DateTime.now().add(const Duration(days: 60)).millisecondsSinceEpoch;
-      }
       await FanZoneService.call(
         'social/profile',
         body: {
@@ -886,64 +759,6 @@ class _EditFanProfileState extends State<_EditFanProfile> {
     );
   }
 
-  Widget _welcomeGuide() {
-    Widget step(String n, String text) => Padding(
-      padding: const EdgeInsets.only(top: 6),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 20,
-            height: 20,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(color: Ui.red, shape: BoxShape.circle),
-            child: Text(
-              n,
-              style: TextStyle(
-                color: Ui.palette.onAccent,
-                fontSize: 11,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              text,
-              style: TextStyle(color: Ui.text, fontSize: 13, height: 1.3),
-            ),
-          ),
-        ],
-      ),
-    );
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Ui.red.withValues(alpha: .10),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Ui.red.withValues(alpha: .35)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Welcome to Deeprowss! Let\'s set up your profile',
-            style: TextStyle(
-              color: Ui.text,
-              fontSize: 15,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
-          step('1', 'Tap the cover and the round photo to add your pictures.'),
-          step('2', 'Enter your name and pick a unique @username.'),
-          step('3', 'Write a short bio and choose the club you support.'),
-          step('4', 'Add your location, then tap Save at the top.'),
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: Ui.bg,
@@ -953,8 +768,8 @@ class _EditFanProfileState extends State<_EditFanProfile> {
         onPressed: _saving ? null : () => Navigator.pop(context, false),
         icon: const Icon(Icons.close_rounded),
       ),
-      title: Text(
-        widget.welcome ? 'Set up your profile' : 'Edit profile',
+      title: const Text(
+        'Edit profile',
         style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
       ),
       actions: [
@@ -982,7 +797,7 @@ class _EditFanProfileState extends State<_EditFanProfile> {
         bottom: 24 + MediaQuery.of(context).viewInsets.bottom,
       ),
       children: [
-        if (widget.welcome) _welcomeGuide(),
+        if (_saving) const LinearProgressIndicator(minHeight: 2),
         SizedBox(
           height: _coverHeight + _avatarSize / 2 + 8,
           child: Stack(
@@ -1014,23 +829,6 @@ class _EditFanProfileState extends State<_EditFanProfile> {
                 enabled: !_saving,
                 onChanged: (_) => setState(() {}),
                 decoration: const InputDecoration(labelText: 'Name'),
-              ),
-              TextField(
-                controller: _username,
-                maxLength: 20,
-                enabled: !_saving && !_handleLocked,
-                autocorrect: false,
-                inputFormatters: [
-                  FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z0-9_@]')),
-                ],
-                decoration: InputDecoration(
-                  labelText: 'Username',
-                  prefixText: '@',
-                  helperText: _handleLocked
-                      ? 'You can change your username again on $_handleUnlockDate.'
-                      : '3–20 letters, numbers or _. Must be unique. Once set, it can be changed every 60 days.',
-                  helperMaxLines: 2,
-                ),
               ),
               TextField(
                 controller: _bio,
@@ -1155,6 +953,7 @@ class _FanPeopleScreenState extends State<FanPeopleScreen> {
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
+          if (_loading) const LinearProgressIndicator(),
           if (_error != null)
             Padding(padding: const EdgeInsets.all(16), child: Text(_error!)),
           if (!_loading && _error == null && _people.isEmpty)
@@ -1174,7 +973,7 @@ class _FanPeopleScreenState extends State<FanPeopleScreen> {
                 ),
               ),
               title: Text('${person['name']}'),
-              subtitle: Text('@${FanZoneService.handleOf(person, '${person['id']}')}'),
+              subtitle: Text('@${FanZoneService.handle('${person['id']}')}'),
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () async {
                 await Navigator.of(context).push(

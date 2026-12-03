@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../models/fixture.dart';
-import '../services/app_memory.dart';
 import '../services/content_sync.dart';
 import '../services/fan_zone_service.dart';
 import '../services/feed_service.dart';
@@ -13,24 +12,20 @@ import '../services/support_gate.dart';
 import '../widgets/status_pill.dart';
 import '../services/remote_config.dart';
 import 'player_screen.dart';
-import 'notifications_screen.dart';
-import 'prediction_results_screen.dart';
 import '../theme/app_theme.dart';
 import 'fan_posts_feed.dart';
 import 'fan_profile_screen.dart';
 import 'fan_widgets.dart';
-import 'match_rooms_screen.dart';
 import 'highlights_screen.dart';
 import 'movies_screen.dart';
 import 'tv_screen.dart';
 import 'content_shortcut_screen.dart';
 import 'sports_news_screen.dart';
 import '../services/auth_service.dart';
-import '../utils/safe_error_message.dart';
 
-String _error(Object e) => safeErrorMessage(e);
+String _error(Object e) => e.toString().replaceFirst('Exception: ', '');
 
-enum FanZonePage { predict, ranks, banter, rooms }
+enum FanZonePage { predict, ranks, banter }
 
 class FanZoneScreen extends StatefulWidget {
   final bool active;
@@ -73,8 +68,6 @@ class _FanZoneScreenState extends State<FanZoneScreen>
   bool _saving = false;
   bool _foreground = true;
   bool _loadedOnce = false;
-  final ScrollController _roomsScroll = ScrollController();
-  final ScrollMemory _roomsMemory = ScrollMemory('rooms_scroll');
   bool _openOnly = false;
   bool _showAllHistory = false;
   String _league = '';
@@ -86,7 +79,6 @@ class _FanZoneScreenState extends State<FanZoneScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     ContentSync.tick.addListener(_sync);
-    _roomsScroll.addListener(() => _roomsMemory.save(_roomsScroll.offset));
     if (widget.active) _refresh();
     _timer = Timer.periodic(const Duration(seconds: 30), (_) => _sync());
   }
@@ -112,8 +104,6 @@ class _FanZoneScreenState extends State<FanZoneScreen>
     WidgetsBinding.instance.removeObserver(this);
     ContentSync.tick.removeListener(_sync);
     _timer?.cancel();
-    _roomsMemory.dispose();
-    _roomsScroll.dispose();
     _roomsTrigger.dispose();
     super.dispose();
   }
@@ -188,29 +178,8 @@ class _FanZoneScreenState extends State<FanZoneScreen>
           _busy = false;
           _loadedOnce = true;
         });
-        _restoreRoom();
       }
     }
-  }
-
-  /// Reopens the match-room chat that was open when the app last closed.
-  void _restoreRoom() {
-    if (!widget.active) return;
-    final pg = PageMemory.consume('room');
-    if (pg == null) return;
-    final room = '${pg['id']}';
-    final title = '${pg['title'] ?? ''}';
-    Fixture? match;
-    if (room != 'lounge') {
-      for (final f in _fixtures) {
-        if (FanZoneService.matchKey(f) == room) match = f;
-      }
-      if (match == null) return;
-    }
-    final m = match;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _discussion(room, title.isEmpty ? (m?.title ?? 'Fan lounge') : title, match: m);
-    });
   }
 
   void _notice(String text, {String? action, VoidCallback? onAction}) {
@@ -328,56 +297,29 @@ class _FanZoneScreenState extends State<FanZoneScreen>
     );
   }
 
-  Future<void> _logout() async {
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Log out of Deeprowss?'),
-        content: const Text('You can log in again with your Gmail account.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Log out'),
-          ),
-        ],
-      ),
-    );
-    if (yes == true) await AuthService.instance.signOut();
-  }
-
   // ---------------------------------------------------------------------------
   // BUILD
   // ---------------------------------------------------------------------------
 
   @override
   Widget build(BuildContext context) {
-    if (widget.page == FanZonePage.rooms) return _roomsPage();
     final title = switch (widget.page) {
       FanZonePage.predict => 'Predict',
       FanZonePage.ranks => 'Ranks',
       FanZonePage.banter => 'Deeprowss',
-      FanZonePage.rooms => 'Match Room',
     };
     final shortcut = switch (widget.page) {
       FanZonePage.predict => 'Highlights',
       FanZonePage.ranks => 'TV',
       FanZonePage.banter => 'Movies',
-      FanZonePage.rooms => 'Match Room',
     };
     final icon = switch (widget.page) {
       FanZonePage.predict => Icons.play_circle_outline_rounded,
       FanZonePage.ranks => Icons.live_tv_outlined,
       FanZonePage.banter => Icons.movie_outlined,
-      FanZonePage.rooms => Icons.groups_rounded,
     };
     return Scaffold(
-      // A pushed page has nothing behind it, so it needs a real background
-      // (otherwise it shows black and the theme text becomes unreadable).
-      backgroundColor: widget.pushed ? Ui.bg : Colors.transparent,
+      backgroundColor: Colors.transparent,
       appBar: widget.embedded
           ? null
           : AppBar(
@@ -482,7 +424,6 @@ class _FanZoneScreenState extends State<FanZoneScreen>
                         'Pick winners, draws or goals. Earn points.',
                       FanZonePage.ranks => 'Points count as matches end',
                       FanZonePage.banter => 'Deeprowss community',
-                      FanZonePage.rooms => 'Live match chats',
                     },
                     style: TextStyle(
                       fontSize: 12,
@@ -505,15 +446,10 @@ class _FanZoneScreenState extends State<FanZoneScreen>
             ),
           if (widget.threadHeader) ...[
             _labeled(Icons.leaderboard_rounded, 'Ranks', _openRanks),
-            const NotificationBell(label: 'Alerts'),
             _labeled(
-              Icons.fact_check_rounded,
-              'My Results',
-              () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const PredictionResultsScreen(),
-                ),
-              ),
+              Icons.forum_outlined,
+              'Match Rooms',
+              () => _roomsTrigger.value++,
             ),
             _labeled(
               Icons.sports_soccer_rounded,
@@ -528,12 +464,6 @@ class _FanZoneScreenState extends State<FanZoneScreen>
                 ),
               ),
             ),
-            if (AuthService.instance.user != null)
-              IconButton(
-                tooltip: 'Log out',
-                onPressed: _logout,
-                icon: const Icon(Icons.logout_rounded),
-              ),
           ],
           if (widget.page == FanZonePage.predict)
             _labeled(
@@ -560,64 +490,38 @@ class _FanZoneScreenState extends State<FanZoneScreen>
                     FanZonePage.predict => const HighlightsScreen(),
                     FanZonePage.ranks => const TvScreen(),
                     FanZonePage.banter => const MoviesScreen(),
-                    FanZonePage.rooms => const SizedBox.shrink(),
                   },
                 ),
               ),
             ),
           ),
+          IconButton(
+            tooltip: 'Refresh',
+            onPressed: _busy
+                ? null
+                : () {
+                    _refresh();
+                    ContentSync.request(force: true);
+                  },
+            icon: const Icon(Icons.refresh_rounded),
+          ),
         ],
       ),
       body: Column(
         children: [
-          // Thread page: thick straight line between the top shortcut bar
-          // (Profile, Ranks, Alerts...) and the For you / Following tabs,
-          // in the current theme's accent colour.
-          if (widget.threadHeader) Container(height: 4, color: Ui.red),
+          if (_busy) const LinearProgressIndicator(minHeight: 2),
           if (_failure != null) _failureBanner(),
           Expanded(
             child: switch (widget.page) {
               FanZonePage.predict => _predictions(),
               FanZonePage.ranks => _rankings(),
               FanZonePage.banter => _banter(),
-              FanZonePage.rooms => const SizedBox.shrink(),
             },
           ),
         ],
       ),
     );
   }
-
-  // Match Room tab: live match rooms as cards (own page, no app bar).
-  Widget _roomsPage() {
-    if (_loadedOnce && _fixtures.isNotEmpty) {
-      _roomsMemory.restoreOnce(() => _roomsScroll, () => mounted);
-    }
-    return _roomsScaffold();
-  }
-
-  Widget _roomsScaffold() => Scaffold(
-    backgroundColor: Colors.transparent,
-    body: SafeArea(
-      bottom: false,
-      child: Column(
-        children: [
-          if (_failure != null) _failureBanner(),
-          Expanded(
-            child: MatchRoomsView(
-              controller: _roomsScroll,
-              fixtures: _fixtures,
-              loading: !_loadedOnce,
-              onRefresh: _refresh,
-              onOpenLounge: () => _discussion('lounge', 'Fan lounge'),
-              onOpenMatch: (f) =>
-                  _discussion(FanZoneService.matchKey(f), f.title, match: f),
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
 
   Widget _failureBanner() => Container(
     margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -782,18 +686,6 @@ class _FanZoneScreenState extends State<FanZoneScreen>
                   setState(() => _showAllHistory = !_showAllHistory),
             ),
             for (final p in history) _historyCard(p),
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton.icon(
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const PredictionResultsScreen(),
-                  ),
-                ),
-                icon: const Icon(Icons.fact_check_rounded, size: 18),
-                label: const Text('Open my results board'),
-              ),
-            ),
           ],
         ],
       ),
@@ -846,8 +738,8 @@ class _FanZoneScreenState extends State<FanZoneScreen>
                       height: 68,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: Ui.text.withValues(alpha: .08),
-                        border: Border.all(color: Ui.line),
+                        color: Colors.white.withValues(alpha: .08),
+                        border: Border.all(color: Colors.white24),
                       ),
                       child: const Icon(Icons.person_rounded, size: 32),
                     )
@@ -1084,7 +976,7 @@ class _FanZoneScreenState extends State<FanZoneScreen>
             shape: BoxShape.circle,
             boxShadow: [
               BoxShadow(
-                color: Ui.text.withValues(alpha: .06),
+                color: Colors.white.withValues(alpha: .06),
                 blurRadius: 12,
                 spreadRadius: 1,
               ),
@@ -1517,7 +1409,7 @@ class _FanZoneScreenState extends State<FanZoneScreen>
   Widget _scoreChip(String label, String value, Color color) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
     decoration: BoxDecoration(
-      color: Ui.text.withValues(alpha: .05),
+      color: Colors.white.withValues(alpha: .05),
       borderRadius: BorderRadius.circular(8),
     ),
     child: Row(
@@ -1677,371 +1569,112 @@ class _FanZoneScreenState extends State<FanZoneScreen>
     ];
   }
 
-  // ---------------------------------------------------------------- ranks
-
-  static const _gold = Color(0xFFFFC857);
-  static const _silver = Color(0xFFC0C7D1);
-  static const _bronze = Color(0xFFCD8B5A);
-  static const _tick = Color(0xFF1D9BF0);
-
-  bool _isPremiumRow(Map<String, dynamic> r) =>
-      r['is_premium'] == 1 || r['is_premium'] == true;
-
-  Widget _rankAvatar(Map<String, dynamic> r, double size) => FanAvatar(
-    name: '${r['name']}',
-    seed: '${r['id']}',
-    size: size,
-    imageUrl: FanZoneService.avatarUrl('${r['id']}', r['avatar_at']),
-  );
-
-  Widget _nameWithTick(Map<String, dynamic> r, {double size = 14, TextAlign? align}) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Flexible(
-          child: Text(
-            '${r['name']}',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: align,
-            style: TextStyle(fontSize: size, fontWeight: FontWeight.w800),
-          ),
-        ),
-        if (_isPremiumRow(r)) ...[
-          const SizedBox(width: 3),
-          FanVerifiedBadge(size: size + 3),
-        ],
-      ],
-    );
-  }
-
-  Widget _prizeBanner() => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-    decoration: BoxDecoration(
-      gradient: LinearGradient(
-        colors: [_gold.withValues(alpha: .22), _gold.withValues(alpha: .06)],
-      ),
-      borderRadius: BorderRadius.circular(16),
-      border: Border.all(color: _gold.withValues(alpha: .35)),
-    ),
-    child: Row(
-      children: [
-        const Icon(Icons.emoji_events_rounded, color: _gold, size: 28),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Top 3 win Premium every week',
-                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14.5),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                '7 days of Premium + blue tick',
-                style: TextStyle(color: Ui.muted, fontSize: 12.5),
-              ),
-            ],
-          ),
-        ),
-      ],
-    ),
-  );
-
-  // ---- Premier League style table -------------------------------------------
-
-  static const double _colStat = 30;
-  static const double _colPts = 40;
-
-  int _n(Map<String, dynamic> r, List<String> keys) {
-    for (final k in keys) {
-      final v = r[k];
-      if (v is num) return v.toInt();
-    }
-    return 0;
-  }
-
-  Widget _tableHead() {
-    TextStyle st({bool strong = false}) => TextStyle(
-      color: strong ? Ui.text : Ui.muted,
-      fontSize: 11.5,
-      fontWeight: FontWeight.w900,
-      letterSpacing: .4,
-    );
-    Widget cell(String t, double w, {bool strong = false}) => SizedBox(
-      width: w,
-      child: Text(t, textAlign: TextAlign.center, style: st(strong: strong)),
-    );
-    return Container(
-      padding: const EdgeInsets.fromLTRB(0, 10, 10, 10),
-      decoration: BoxDecoration(
-        color: Ui.cardDeep,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-        border: Border(bottom: BorderSide(color: Ui.line)),
-      ),
-      child: Row(
-        children: [
-          const SizedBox(width: 6),
-          SizedBox(width: 34, child: Text('#', textAlign: TextAlign.center, style: st())),
-          const SizedBox(width: 6),
-          Expanded(child: Text('FAN', style: st())),
-          cell('P', _colStat),
-          cell('W', _colStat),
-          cell('L', _colStat),
-          cell('PTS', _colPts, strong: true),
-        ],
-      ),
-    );
-  }
-
-  Widget _tableRow(int index, Map<String, dynamic> r, String myId, {required bool last}) {
-    final mine = '${r['id']}' == myId;
-    final pos = index + 1;
-    final w = _n(r, const ['won', 'w']);
-    final l = _n(r, const ['lost', 'l']);
-    final p = w + l;
-    // Prize zone: the top three win Premium every week.
-    final zone = pos == 1 ? _gold : (pos == 2 ? _silver : (pos == 3 ? _bronze : null));
-    Widget stat(int v, {bool dim = false}) => SizedBox(
-      width: _colStat,
-      child: Text(
-        '$v',
-        textAlign: TextAlign.center,
-        style: TextStyle(
-          fontSize: 13.5,
-          fontWeight: FontWeight.w700,
-          color: dim ? Ui.dim : null,
-        ),
-      ),
-    );
-    return Material(
-      color: mine ? Ui.red.withValues(alpha: .12) : Colors.transparent,
-      child: InkWell(
-        onTap: () => _openProfile('${r['id']}'),
-        child: Container(
-          decoration: BoxDecoration(
-            border: last ? null : Border(bottom: BorderSide(color: Ui.line.withValues(alpha: .6))),
-          ),
-          child: IntrinsicHeight(
-            child: Row(
-              children: [
-                Container(width: 4, color: zone ?? Colors.transparent),
-                const SizedBox(width: 2),
-                SizedBox(
-                  width: 34,
-                  child: Text(
-                    '$pos',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w900,
-                      color: zone ?? Ui.muted,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 9),
-                    child: Row(
-                      children: [
-                        _rankAvatar(r, 26),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: _nameWithTick(r, size: 13.5),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                stat(p, dim: true),
-                stat(w),
-                stat(l, dim: true),
-                SizedBox(
-                  width: _colPts,
-                  child: Text(
-                    '${r['points'] ?? 0}',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
-                  ),
-                ),
-                const SizedBox(width: 10),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _tableLegend() {
-    Widget item(String k, String v) => Padding(
-      padding: const EdgeInsets.only(right: 14, bottom: 4),
-      child: Text.rich(
-        TextSpan(
-          children: [
-            TextSpan(
-              text: '$k ',
-              style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 11.5),
-            ),
-            TextSpan(text: v, style: TextStyle(color: Ui.muted, fontSize: 11.5)),
-          ],
-        ),
-      ),
-    );
-    return Wrap(
-      children: [
-        item('P', 'Played'),
-        item('W', 'Won'),
-        item('L', 'Lost'),
-        item('PTS', 'Points'),
-      ],
-    );
-  }
-
-  Widget _leagueTable(List<Map<String, dynamic>> rows, String myId) {
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: Ui.card,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Ui.line),
-      ),
-      child: Column(
-        children: [
-          _tableHead(),
-          for (var i = 0; i < rows.length; i++)
-            _tableRow(i, rows[i], myId, last: i == rows.length - 1),
-        ],
-      ),
-    );
-  }
-
-  Widget _pointsPill(String emoji, String label) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-    decoration: BoxDecoration(
-      color: Ui.card,
-      borderRadius: BorderRadius.circular(20),
-      border: Border.all(color: Ui.line),
-    ),
-    child: Text(
-      '$emoji  $label',
-      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-    ),
-  );
-
-  void _showRankRules() {
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      backgroundColor: Ui.panel,
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(22, 0, 22, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'How the table works',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
-              ),
-              const SizedBox(height: 12),
-              for (final line in const [
-                'Everyone starts on 0. Points land when a match ends and the final score is confirmed.',
-                'Exact score = 3 pts. Right outcome or market = 1 pt. Missed = 0.',
-                'Pushes do not count.',
-                'Ties: points, then wins, then fewer losses, then account ID. P = played, W = won, L = lost.',
-                'Tap any fan to open their profile.',
-              ])
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.only(top: 6, right: 10),
-                        child: Icon(Icons.circle, size: 6, color: Ui.red),
-                      ),
-                      Expanded(
-                        child: Text(
-                          line,
-                          style: TextStyle(color: Ui.muted, height: 1.4),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _rankings() {
     final rows = FanZoneService.rows(_data['leaderboard']);
-    final myId = '${_data['id']}';
     return RefreshIndicator(
       onRefresh: _refresh,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(14, 6, 14, 28),
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 28),
         children: [
-          Row(
-            children: [
-              const Expanded(
-                child: Text(
-                  'Fan League',
-                  style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900),
-                ),
-              ),
-              IconButton(
-                tooltip: 'How the table works',
-                onPressed: _showRankRules,
-                icon: Icon(Icons.info_outline_rounded, color: Ui.muted),
-              ),
-            ],
+          const Text(
+            'Fan League',
+            style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900),
           ),
           const SizedBox(height: 6),
-          _prizeBanner(),
+          Text(
+            'Every registered fan starts on zero. Points are added as soon as a match ends and its final score is confirmed.',
+            style: TextStyle(color: Ui.muted),
+          ),
           const SizedBox(height: 16),
-          if (rows.isEmpty && _loadedOnce)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 36),
-              child: Center(
-                child: Text(
-                  'No fans on the table yet',
-                  style: TextStyle(color: Ui.muted),
+          ..._winnerCards(),
+          if (!_loadedOnce) const LinearProgressIndicator(),
+          Container(
+            decoration: fanBox(radius: 14),
+            clipBehavior: Clip.antiAlias,
+            child: Table(
+              columnWidths: const {
+                0: FixedColumnWidth(32),
+                1: FlexColumnWidth(),
+                2: FixedColumnWidth(32),
+                3: FixedColumnWidth(32),
+                4: FixedColumnWidth(32),
+                5: FixedColumnWidth(40),
+              },
+              defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+              children: [
+                TableRow(
+                  decoration: BoxDecoration(color: Ui.panel),
+                  children: [
+                    for (final title in ['#', 'Fan', 'P', 'W', 'L', 'Pts'])
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 14,
+                          horizontal: 3,
+                        ),
+                        child: Text(
+                          title,
+                          textAlign: title == 'Fan'
+                              ? TextAlign.left
+                              : TextAlign.center,
+                          style: const TextStyle(fontWeight: FontWeight.w900),
+                        ),
+                      ),
+                  ],
                 ),
-              ),
-            )
-          else ...[
-            _leagueTable(rows, myId),
-            const SizedBox(height: 10),
-            _tableLegend(),
-          ],
+                for (var i = 0; i < rows.length; i++)
+                  TableRow(
+                    decoration: BoxDecoration(
+                      color: rows[i]['id'] == _data['id']
+                          ? Ui.red.withValues(alpha: .12)
+                          : null,
+                      border: Border(bottom: BorderSide(color: Ui.line)),
+                    ),
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.all(4),
+                        child: Text('${i + 1}', textAlign: TextAlign.center),
+                      ),
+                      InkWell(
+                        onTap: () => _openProfile('${rows[i]['id']}'),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 16,
+                            horizontal: 4,
+                          ),
+                          child: Text(
+                            '${rows[i]['name']}',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ),
+                      for (final field in ['played', 'won', 'lost', 'points'])
+                        Text(
+                          '${rows[i][field] ?? 0}',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontWeight: field == 'points'
+                                ? FontWeight.w900
+                                : FontWeight.normal,
+                          ),
+                        ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
           if (_data['board_next'] != null)
             TextButton(
               onPressed: _moreRanks ? null : _loadMoreRanks,
               child: Text(_moreRanks ? 'Loading…' : 'Show more fans'),
             ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              _pointsPill('🎯', 'Exact score +3'),
-              _pointsPill('✅', 'Right outcome +1'),
-              _pointsPill('❌', 'Missed 0'),
-            ],
+          const SizedBox(height: 12),
+          Text(
+            'P: settled picks • W: correct • L: missed. Exact score: 3 points; correct outcome or market: 1; missed: 0. Pushes do not count. Ties: points, wins, fewer losses, then account ID. Tap a name to view their profile.',
+            style: TextStyle(color: Ui.muted, fontSize: 12, height: 1.5),
           ),
-          const SizedBox(height: 18),
-          ..._winnerCards(),
         ],
       ),
     );
@@ -2164,48 +1797,6 @@ class _NicknameSheetState extends State<_NicknameSheet> {
 // -----------------------------------------------------------------------------
 // SCORE PICKER SHEET
 // -----------------------------------------------------------------------------
-
-/// Saves the signed-in user's prediction for [f] (asks for a Fan Zone name
-/// first if needed). The server verifies the result against the ESPN final
-/// score and the points appear in the Ranks table. Returns the saved
-/// prediction label, or null if the user closed the sheet.
-Future<String?> saveFanPrediction(BuildContext context, Fixture f) async {
-  final data = await FanZoneService.call('state');
-  if (!context.mounted) return null;
-  if ('${data['name'] ?? ''}'.isEmpty) {
-    final name = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      backgroundColor: Ui.panel,
-      builder: (_) => const _NicknameSheet(initial: ''),
-    );
-    if (name == null) return null;
-    await FanZoneService.call('profile', body: {'name': name});
-    if (!context.mounted) return null;
-  }
-  final key = FanZoneService.matchKey(f);
-  final old = FanZoneService.rows(
-    data['picks'],
-  ).where((p) => p['match_key'] == key).firstOrNull;
-  final result = await showModalBottomSheet<Map<String, dynamic>>(
-    context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    backgroundColor: Ui.panel,
-    builder: (_) => _PickSheet(
-      fixture: f,
-      home: (old?['home'] as num?)?.toInt() ?? 0,
-      away: (old?['away'] as num?)?.toInt() ?? 0,
-      editing: old != null,
-      market: old == null ? 'result' : old['market'] as String? ?? 'score',
-      selection: old == null ? '1' : old['selection'] as String? ?? '',
-    ),
-  );
-  if (result == null) return null;
-  await FanZoneService.call('pick', body: {'key': key, ...result});
-  return fanPredictionLabel(result);
-}
 
 class _PickSheet extends StatefulWidget {
   final Fixture fixture;
@@ -2425,7 +2016,6 @@ class _FanDiscussionState extends State<_FanDiscussion>
     super.initState();
     _joined = widget.name.isNotEmpty;
     _myId = widget.myId;
-    PageMemory.open('room', widget.room, {'title': widget.title});
     WidgetsBinding.instance.addObserver(this);
     _refresh();
     _poll = Timer.periodic(const Duration(seconds: 8), (_) {
@@ -2441,7 +2031,6 @@ class _FanDiscussionState extends State<_FanDiscussion>
 
   @override
   void dispose() {
-    PageMemory.close('room', widget.room);
     _poll?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _input.dispose();
@@ -2798,6 +2387,11 @@ class _FanDiscussionState extends State<_FanDiscussion>
                 if (mounted) setState(() => _blocked = {});
               },
             ),
+          IconButton(
+            tooltip: 'Refresh',
+            onPressed: _refresh,
+            icon: const Icon(Icons.refresh_rounded),
+          ),
         ],
       ),
       body: SafeArea(
@@ -2833,16 +2427,12 @@ class _FanDiscussionState extends State<_FanDiscussion>
                             )
                           : const CircularProgressIndicator(),
                     )
-                  : RefreshIndicator(
-                      onRefresh: _refresh,
-                      child: ListView.builder(
-                        reverse: true,
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        padding: const EdgeInsets.symmetric(vertical: 10),
-                        itemCount: visible.length,
-                        itemBuilder: (context, i) =>
-                            _bubble(visible[visible.length - 1 - i]),
-                      ),
+                  : ListView.builder(
+                      reverse: true,
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      itemCount: visible.length,
+                      itemBuilder: (context, i) =>
+                          _bubble(visible[visible.length - 1 - i]),
                     ),
             ),
             if (!_joined)
