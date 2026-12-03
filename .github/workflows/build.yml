@@ -52,6 +52,9 @@ jobs:
             --project-name=footbolive \
             --org com.deeprows
 
+      - name: Generate soft Deeprowss startup chime
+        run: python3 tool/gen_launch_sound.py
+
       - name: Get Flutter dependencies
         run: flutter pub get
 
