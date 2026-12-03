@@ -26,6 +26,7 @@ class _MatchStreamSelectorState extends State<MatchStreamSelector> {
       url: url,
       isLive: widget.isLive,
       chatMatch: widget.fixture.title,
+      referer: referer,
     )));
   }
 
@@ -81,7 +82,8 @@ class _MatchStreamSelectorState extends State<MatchStreamSelector> {
                   borderRadius: BorderRadius.circular(13),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(13),
-                    onTap: () => _play(name, url),
+                    onTap: () => _play(name, url,
+                      referer: isMatchora ? 'https://matchora.pro/' : null),
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
                       decoration: BoxDecoration(
