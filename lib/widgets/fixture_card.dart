@@ -263,7 +263,7 @@ class FixtureCard extends StatelessWidget {
                         if (matchoraCount > 0)
                           _StreamSourcePill(
                             label: 'STREAM 1',
-                            detail: 'MATCHORA · $matchoraCount',
+                            detail: 'CHANNELS · $matchoraCount',
                             accent: true,
                           ),
                         if (matchoraCount > 0 && manualCount > 0)
