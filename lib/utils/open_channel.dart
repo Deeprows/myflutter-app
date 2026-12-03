@@ -17,8 +17,8 @@ import '../theme/app_theme.dart';
 /// user's TV JSON, IPTV Nexus and Matchora are grouped as numbered streams.
 String _channelGroupKey(Channel channel) {
   var name = channel.name.toLowerCase().trim();
-  name = name.replaceAll(RegExp(r'\b(uhd|4k|fhd|hd|sd|1080p|720p)\\b'), ' ');
-  name = name.replaceAll(RegExp(r'\b(stream|feed|backup)\s*\d*\\b'), ' ');
+  name = name.replaceAll(RegExp(r'\b(uhd|4k|fhd|hd|sd|1080p|720p)\b'), ' ');
+  name = name.replaceAll(RegExp(r'\b(stream|feed|backup)\s*\d*\b'), ' ');
   name = name.replaceAll(RegExp(r'\s*[-_]?(usa|us|uk|gb|arabic)\s*$'), ' ');
   name = name.replaceAll(RegExp(r'\s+\d+\s*$'), ' ');
   name = name.replaceAll(RegExp(r'[^a-z0-9]'), '');
