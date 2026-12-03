@@ -19,6 +19,8 @@ class FixtureCard extends StatelessWidget {
 
   /// Real score from the score feed, when this match was found there.
   final LiveScore? score;
+  final int matchoraCount;
+  final int manualCount;
 
   const FixtureCard({
     super.key,
@@ -26,6 +28,8 @@ class FixtureCard extends StatelessWidget {
     required this.now,
     required this.onTap,
     this.score,
+    this.matchoraCount = 0,
+    this.manualCount = 0,
   });
 
   @override
@@ -250,6 +254,30 @@ class FixtureCard extends StatelessWidget {
                   // -----------------------------------------------------------
                   // STATUS
                   // -----------------------------------------------------------
+                  if (matchoraCount > 0 || manualCount > 0) ...[
+                    const SizedBox(height: 7),
+                    Row(
+                      children: [
+                        if (matchoraCount > 0)
+                          _StreamSourcePill(
+                            label: 'STREAM 1',
+                            detail: 'MATCHORA · $matchoraCount',
+                            accent: true,
+                          ),
+                        if (matchoraCount > 0 && manualCount > 0)
+                          const SizedBox(width: 6),
+                        if (manualCount > 0)
+                          _StreamSourcePill(
+                            label: 'STREAM 2',
+                            detail: 'MY CHANNELS · $manualCount',
+                            accent: false,
+                          ),
+                        const Spacer(),
+                        Icon(Icons.play_circle_outline_rounded,
+                            size: 17, color: Ui.redSoft),
+                      ],
+                    ),
+                  ],
 
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -457,4 +485,35 @@ class _Team extends StatelessWidget {
       ],
     );
   }
+}
+
+class _StreamSourcePill extends StatelessWidget {
+  final String label;
+  final String detail;
+  final bool accent;
+  const _StreamSourcePill({required this.label, required this.detail, required this.accent});
+
+  @override
+  Widget build(BuildContext context) => Expanded(
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+      decoration: BoxDecoration(
+        color: accent ? Ui.red.withValues(alpha: .10) : Ui.cardDeep,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: accent ? Ui.red.withValues(alpha: .55) : Ui.line),
+      ),
+      child: Row(children: [
+        Icon(accent ? Icons.live_tv_rounded : Icons.link_rounded,
+            size: 13, color: accent ? Ui.redSoft : Ui.dim),
+        const SizedBox(width: 5),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(label, style: TextStyle(color: accent ? Ui.redSoft : Ui.text,
+              fontSize: 9, fontWeight: FontWeight.w900)),
+          Text(detail, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: Ui.dim, fontSize: 8, fontWeight: FontWeight.w700)),
+        ])),
+        Icon(Icons.chevron_right_rounded, size: 14, color: Ui.dim),
+      ]),
+    ),
+  );
 }
