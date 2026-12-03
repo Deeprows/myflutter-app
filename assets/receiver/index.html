@@ -282,38 +282,31 @@ html.tv .card:focus{transform:scale(1.06);z-index:2}html.tv .card:focus .poster{
   el.className='on';
   var t0=Date.now(),MIN=2600,MAX=7000,done=false,loaded=document.readyState==='complete',snd=null;
 
-  /* Signature launch sound, synthesised (no audio file): sub boom, rising whoosh while the logo spins, bright chime as it lands. */
+  /* Original soft Deeprowss two-part signature chime. */
   function sting(){
     try{
-      var off=q.get('nosound')==='1';try{if(localStorage.getItem('dr_splash_sound')==='off')off=true;}catch(_){}
-      var AC=window.AudioContext||window.webkitAudioContext;if(off||!AC)return;
-      var c=new AC(),t=c.currentTime+0.06,m=c.createGain(),lim=c.createDynamicsCompressor();
-      m.gain.value=.9;m.connect(lim);lim.connect(c.destination);snd={c:c,m:m};
-      var tone=function(type,f1,f2,st,dur,vol,atk){
-        var o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.setValueAtTime(f1,t+st);
-        if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+st+dur);
-        g.gain.setValueAtTime(.0001,t+st);g.gain.exponentialRampToValueAtTime(vol,t+st+(atk||.02));g.gain.exponentialRampToValueAtTime(.0001,t+st+dur);
-        o.connect(g);g.connect(m);o.start(t+st);o.stop(t+st+dur+.05);
-      };
-      tone('sine',95,38,0,.9,.5,.01);                         /* sub boom as the logo appears */
-      tone('triangle',180,1500,0,1.7,.1,.7);                  /* rising sweep while it spins */
-      tone('sine',360,3000,.05,1.65,.05,.8);
-      var len=Math.floor(c.sampleRate*1.9),buf=c.createBuffer(1,len,c.sampleRate),d=buf.getChannelData(0);
-      for(var i=0;i<len;i++)d[i]=Math.random()*2-1;
-      var n=c.createBufferSource(),bp=c.createBiquadFilter(),ng=c.createGain();
-      n.buffer=buf;bp.type='bandpass';bp.Q.value=1.1;
-      bp.frequency.setValueAtTime(300,t);bp.frequency.exponentialRampToValueAtTime(4200,t+1.7);
-      ng.gain.setValueAtTime(.0001,t);ng.gain.exponentialRampToValueAtTime(.13,t+1.45);ng.gain.exponentialRampToValueAtTime(.0001,t+1.85);
-      n.connect(bp);bp.connect(ng);ng.connect(m);n.start(t);n.stop(t+1.9);
-      [659.25,987.77,1318.5,1661.2].forEach(function(f,i){      /* chime when the spin lands */
-        tone('sine',f,0,1.72+i*.07,1.5,.17/(1+i*.4),.005);
-        tone('sine',f*2.01,0,1.72+i*.07,.7,.035,.005);
-      });
-      if(c.state==='suspended'){                              /* sound blocked until the first key/click */
+      var off=q.get('nosound')==='1';
+      try{if(localStorage.getItem('dr_splash_sound')==='off')off=true;}catch(_){}
+      var AC=window.AudioContext||window.webkitAudioContext;
+      if(off||!AC)return;
+      var ctx=new AC(),startAt=ctx.currentTime+.06,master=ctx.createGain(),lim=ctx.createDynamicsCompressor();
+      master.gain.value=.42;master.connect(lim);lim.connect(ctx.destination);snd={c:ctx,m:master};
+      function note(freq,at,duration,level){
+        var osc=ctx.createOscillator(),gain=ctx.createGain();
+        osc.type='sine';osc.frequency.setValueAtTime(freq,startAt+at);
+        gain.gain.setValueAtTime(.0001,startAt+at);
+        gain.gain.linearRampToValueAtTime(level,startAt+at+.075);
+        gain.gain.setValueAtTime(level,startAt+at+duration-.32);
+        gain.gain.exponentialRampToValueAtTime(.0001,startAt+at+duration);
+        osc.connect(gain);gain.connect(master);osc.start(startAt+at);osc.stop(startAt+at+duration+.03);
+      }
+      note(523.25,.04,.72,.105);note(783.99,.13,.88,.075);
+      note(659.25,.48,.82,.060);note(987.77,.58,.88,.045);
+      if(ctx.state==='suspended'){
         var unlock=function(){['keydown','pointerdown','click','touchstart'].forEach(function(n){window.removeEventListener(n,unlock,true);});
-          if(done){try{c.close();}catch(_){}return;}try{c.resume();}catch(_){}};
+          if(done){try{ctx.close();}catch(_){}return;}try{ctx.resume();}catch(_){}};
         ['keydown','pointerdown','click','touchstart'].forEach(function(n){window.addEventListener(n,unlock,true);});
-        try{c.resume();}catch(_){}
+        try{ctx.resume();}catch(_){}
       }
     }catch(_){}
   }
