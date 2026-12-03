@@ -9,6 +9,7 @@ import '../models/channel.dart';
 import '../models/fixture.dart';
 import '../models/highlight.dart';
 import '../models/movie.dart';
+import '../models/matchora_event.dart';
 import '../models/ticker.dart';
 import '../utils/posted_at.dart';
 import 'install_id.dart';
@@ -132,6 +133,51 @@ class FeedService {
   final _nexus = NexusService();
 
   static const _matchoraUrl = 'https://matchora.st/api/v1/channels';
+  static const _matchoraScheduleUrl = 'https://matchora.st/api/v1/schedule?watchable=1';
+  static const _matchoraScheduleCacheKey = 'cache_matchora_schedule';
+  static const _matchoraScheduleCacheAtKey = 'cache_matchora_schedule_at';
+
+  /// Loads event-specific Matchora channels. Cached briefly because live
+  /// channel availability and playing status change during matches.
+  Future<List<MatchoraEvent>> loadMatchoraSchedule({bool remote = false}) async {
+    final prefs = await SharedPreferences.getInstance();
+    final cachedAt = prefs.getInt(_matchoraScheduleCacheAtKey) ?? 0;
+    final fresh = DateTime.now().millisecondsSinceEpoch - cachedAt <
+        const Duration(minutes: 2).inMilliseconds;
+    if (remote && !fresh) {
+      try {
+        final response = await _getFresh(_matchoraScheduleUrl,
+            timeout: const Duration(seconds: 20));
+        if (response.statusCode == 200) {
+          final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+          final events = _parseMatchoraSchedule(decoded);
+          if (events.isNotEmpty) {
+            await prefs.setString(_matchoraScheduleCacheKey, jsonEncode(decoded));
+            await prefs.setInt(_matchoraScheduleCacheAtKey,
+                DateTime.now().millisecondsSinceEpoch);
+            return events;
+          }
+        }
+      } catch (_) {
+        // Use the last successful schedule below.
+      }
+    }
+    try {
+      final cached = prefs.getString(_matchoraScheduleCacheKey);
+      if (cached != null) return _parseMatchoraSchedule(jsonDecode(cached));
+    } catch (_) {}
+    return const [];
+  }
+
+  List<MatchoraEvent> _parseMatchoraSchedule(dynamic payload) {
+    if (payload is! Map || payload['events'] is! List) return const [];
+    return (payload['events'] as List)
+        .whereType<Map>()
+        .map(MatchoraEvent.fromJson)
+        .where((event) => event.home.isNotEmpty &&
+            event.channels.isNotEmpty)
+        .toList();
+  }
   static const _matchoraCacheKey = 'cache_matchora_channels';
   static const _matchoraCacheAtKey = 'cache_matchora_channels_at';
 
