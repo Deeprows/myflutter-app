@@ -1,0 +1,46 @@
+name: Apply uploaded source files
+
+on:
+  push:
+    paths:
+      - ".github/workflows/apply-uploaded-files.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - name: Apply uploaded files
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="My file upload/updated-files.zip"
+          test -f "$archive"
+          unzip -o "$archive" -d .
+          git add -- \
+            scripts/notify_content.mjs \
+            lib/services/push_service.dart \
+            lib/services/notification_center.dart \
+            lib/l10n/translations.dart \
+            lib/screens/ai_predict_screen.dart \
+            lib/screens/fan_zone_screen.dart \
+            lib/screens/shell_screen.dart \
+            lib/screens/fan_profile_screen.dart \
+            lib/screens/live_screen.dart \
+            lib/screens/tv_screen.dart \
+            lib/screens/notifications_screen.dart \
+            functions/kickoff.js
+          if git diff --cached --quiet; then
+            echo "Uploaded files already match the repository."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Apply uploaded app source updates"
+          git push
