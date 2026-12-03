@@ -21,10 +21,15 @@ Future<void> openChannelPlayer(BuildContext context, Channel c) async {
   if (!await _allowChannel(context, c) || !context.mounted) return;
   final channels = await feed.loadChannels();
   if (!context.mounted) return;
-  final relatedChannels = channels
-      .where((item) => item.url != c.url && item.category == c.category)
-      .take(8)
-      .toList();
+  final relatedChannels = <Channel>[
+    ...channels.where((item) => item.url != c.url && item.category == c.category),
+    ...channels.where((item) => item.url != c.url && item.category != c.category),
+  ].fold<List<Channel>>(<Channel>[], (list, item) {
+    if (list.length < 8 && !list.any((entry) => entry.url == item.url)) {
+      list.add(item);
+    }
+    return list;
+  });
   final related = relatedChannels.map((item) => PlayerRelated(
     title: item.name,
     subtitle: item.qualityLabel.isNotEmpty ? item.qualityLabel : item.category.label,
