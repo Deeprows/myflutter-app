@@ -9,6 +9,7 @@ on:
     paths:
       - 'receiver/android-tv-app/**'
       - 'assets/receiver/**'
+      - 'tv/**'
       - 'lib/**'
       - 'assets/data/payment_accounts.json'
       - '.github/workflows/platform-builds.yml'
