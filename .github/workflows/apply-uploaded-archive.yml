@@ -51,7 +51,7 @@ jobs:
 
       - name: Remove temporary upload files and commit
         run: |
-          rm -f .archive-payload.b64 .github/workflows/apply-uploaded-archive.yml
+          rm -f .archive-payload.b64 .archive-trigger .github/workflows/apply-uploaded-archive.yml
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
