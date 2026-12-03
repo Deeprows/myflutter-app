@@ -3,7 +3,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config.dart';
 import '../models/channel.dart';
-import '../screens/native_player_screen.dart';
 import '../screens/plans_screen.dart';
 import '../screens/player_screen.dart';
 import '../screens/remove_ads_screen.dart';
@@ -18,10 +17,10 @@ import '../theme/app_theme.dart';
 /// user's TV JSON, IPTV Nexus and Matchora are grouped as numbered streams.
 String _channelGroupKey(Channel channel) {
   var name = channel.name.toLowerCase().trim();
-  name = name.replaceAll(RegExp(r'\\b(uhd|4k|fhd|hd|sd|1080p|720p)\\b'), ' ');
-  name = name.replaceAll(RegExp(r'\\b(stream|feed|backup)\\s*\\d*\\b'), ' ');
-  name = name.replaceAll(RegExp(r'\\s*[-_]?(usa|us|uk|gb|arabic)\\s*$'), ' ');
-  name = name.replaceAll(RegExp(r'\\s+\\d+\\s*$'), ' ');
+  name = name.replaceAll(RegExp(r'\b(uhd|4k|fhd|hd|sd|1080p|720p)\\b'), ' ');
+  name = name.replaceAll(RegExp(r'\b(stream|feed|backup)\s*\d*\\b'), ' ');
+  name = name.replaceAll(RegExp(r'\s*[-_]?(usa|us|uk|gb|arabic)\s*$'), ' ');
+  name = name.replaceAll(RegExp(r'\s+\d+\s*$'), ' ');
   name = name.replaceAll(RegExp(r'[^a-z0-9]'), '');
   return name;
 }
@@ -37,7 +36,6 @@ Future<void> openChannelPlayer(
 
   final key = _channelGroupKey(c);
   final variants = channels.where((item) =>
-      item.category == c.category &&
       _channelGroupKey(item) == key &&
       item.url.trim().isNotEmpty).toList();
   if (!variants.any((item) => item.url.trim() == c.url.trim())) {
@@ -54,7 +52,7 @@ Future<void> openChannelPlayer(
 
   final groups = <String, List<Channel>>{};
   for (final item in channels) {
-    final groupKey = '${item.category.name}: ${_channelGroupKey(item)}';
+    final groupKey = _channelGroupKey(item);
     if (_channelGroupKey(item).isEmpty) continue;
     groups.putIfAbsent(groupKey, () => []).add(item);
   }
@@ -66,21 +64,10 @@ Future<void> openChannelPlayer(
     for (final item in entry.value) {
       if (seen.add(item.url.trim())) group.add(item);
     }
-    if (group.isEmpty || entry.key == '${c.category.name}: $key') continue;
+    if (group.isEmpty || entry.key == key) continue;
     final item = group.first;
-    final sourceNames = <String>{};
-    for (final variant in group) {
-      final ref = (variant.referer ?? '').toLowerCase();
-      if (ref.contains('matchora')) {
-        sourceNames.add('Matchora');
-      } else if (ref.isNotEmpty) {
-        sourceNames.add('IPTV Nexus');
-      } else {
-        sourceNames.add('Your TV list');
-      }
-    }
     final detail = group.length > 1
-        ? '${group.length} streams · ${sourceNames.join(' / ')}'
+        ? '${group.length} streams available'
         : (item.qualityLabel.isNotEmpty
             ? item.qualityLabel
             : item.category.label);
