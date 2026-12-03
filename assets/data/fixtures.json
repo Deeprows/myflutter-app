@@ -11,7 +11,8 @@
     "altUrl2": "",
     "altUrl3": "",
     "homeLogo": "",
-    "awayLogo": "536"
+    "awayLogo": "536",
+    "goalPush": true
   },
   {
     "id": "2",
@@ -25,7 +26,8 @@
     "altUrl2": "",
     "altUrl3": "",
     "homeLogo": "5274",
-    "awayLogo": "532"
+    "awayLogo": "532",
+    "goalPush": true
   },
   {
     "id": "3",
@@ -39,6 +41,7 @@
     "altUrl2": "",
     "altUrl3": "",
     "homeLogo": "47",
-    "awayLogo": "36"
+    "awayLogo": "36",
+    "goalPush": true
   }
 ]
