@@ -131,6 +131,7 @@ class _PlayerScreenState extends State<PlayerScreen>
   late final List<String?> _referers = [for (final e in _entries) e.ref];
   late final List<String?> _agents = [for (final e in _entries) e.ua];
   int _srcIdx = 0;
+  bool _showAllRelated = false;
 
   /// Second attempt for a stream the page could not play: the player page is
   /// loaded as if it came from the stream's own site. That needs no CORS
@@ -1134,7 +1135,11 @@ class _PlayerScreenState extends State<PlayerScreen>
   }
 
   /// Opens a suggestion in place of the current player.
-  void _openRelated(PlayerRelated r) {
+  Future<void> _openRelated(PlayerRelated r) async {
+    // Stop this stream before replacing the route with the selected channel.
+    try {
+      await _wc.runJavaScript(_videosJs('v.pause()'));
+    } catch (_) {}
     if (r.onOpen != null) {
       r.onOpen!.call();
       return;
@@ -1158,6 +1163,9 @@ class _PlayerScreenState extends State<PlayerScreen>
     final current = widget.url.trim();
     final related =
         widget.related.where((r) => r.url.trim() != current).toList();
+    final visibleCount = _showAllRelated || related.length <= 8
+        ? related.length
+        : 8;
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
       children: [
@@ -1208,10 +1216,30 @@ class _PlayerScreenState extends State<PlayerScreen>
             ],
           ),
           const SizedBox(height: 12),
-          for (final r in related)
+          for (final r in related.take(visibleCount))
             Padding(
               padding: const EdgeInsets.only(bottom: 9),
               child: SizedBox(height: 76, child: r.card(() => _openRelated(r))),
+            ),
+          if (related.length > 8)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Center(
+                child: TextButton.icon(
+                  onPressed: () => setState(
+                      () => _showAllRelated = !_showAllRelated),
+                  icon: Icon(_showAllRelated
+                      ? Icons.expand_less_rounded
+                      : Icons.expand_more_rounded),
+                  label: Text(_showAllRelated
+                      ? 'Show less'
+                      : 'View more (' + (related.length - 8).toString() + ')'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: Ui.redSoft,
+                    textStyle: const TextStyle(fontWeight: FontWeight.w900),
+                  ),
+                ),
+              ),
             ),
         ],
       ],
