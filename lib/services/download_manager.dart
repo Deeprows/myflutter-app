@@ -16,6 +16,7 @@ import '../config.dart';
 import '../models/download_task.dart';
 import '../screens/decoder/stream_finder_page.dart'
     show FoundStream, HiddenStreamFinder, StreamFinderPage;
+import 'download_options.dart' show DownloadOption;
 import 'stream_resolver.dart';
 
 // ------------------------------------------------------------- name helpers
@@ -500,6 +501,40 @@ class DownloadManager extends ChangeNotifier {
       }
     } finally {
       _resolving.remove(pageUrl);
+    }
+  }
+
+  /// Saves the quality / file the person picked in the download sheet.
+  /// [title] is the file name without extension; the quality is appended so
+  /// two qualities of the same match don't clash. Returns null once started,
+  /// otherwise a message.
+  Future<String?> enqueueOption(
+    DownloadOption option, {
+    required String title,
+    required String pageUrl,
+  }) async {
+    final base = sanitizeFileName(
+      option.kind == StreamKind.hls || option.height > 0
+          ? '$title - ${option.label}'
+          : title,
+    );
+    switch (option.kind) {
+      case StreamKind.video:
+        final ext = RegExp(r'\.(mp4|webm|mkv|m4v)(\?|#|$)',
+                    caseSensitive: false)
+                .firstMatch(option.url)
+                ?.group(1)
+                ?.toLowerCase() ??
+            'mp4';
+        return enqueue(
+          option.url,
+          referer: option.referer.isEmpty ? pageUrl : option.referer,
+          name: '$base.$ext',
+        );
+      case StreamKind.hls:
+        return _enqueueHls(option.toStream(), pageUrl, base);
+      default:
+        return 'This video type can\'t be saved to the phone.';
     }
   }
 
