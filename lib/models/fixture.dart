@@ -76,18 +76,15 @@ class Fixture {
         }
       }
     }
-    // Backward compatibility: existing fixture URLs are retained and shown
-    // in Stream 2 when no manualStreams array has been supplied.
-    if (out.isEmpty) {
-      add('Primary URL', raw['url']);
-      add('Alt stream 1', raw['altUrl']);
-      add('Alt stream 2', raw['altUrl2']);
-      add('Alt stream 3', raw['altUrl3']);
-      final urls = raw['urls'];
-      if (urls is List) {
-        for (final value in urls) {
-          add('Alt stream ${out.length + 1}', value);
-        }
+    // Always retain legacy URL fields alongside any newly named entries.
+    add('Primary URL', raw['url']);
+    add('Alt stream 1', raw['altUrl']);
+    add('Alt stream 2', raw['altUrl2']);
+    add('Alt stream 3', raw['altUrl3']);
+    final urls = raw['urls'];
+    if (urls is List) {
+      for (final value in urls) {
+        add('Alt stream ${out.length + 1}', value);
       }
     }
     return out;
@@ -112,7 +109,7 @@ class Fixture {
   /// name can never be confused. `isWomen` still tells the AI which side it is.
   String get genderTitle => isWomen ? '$title (women)' : title;
   DateTime get endTime => kickoff.add(Duration(minutes: durationMin));
-  bool get hasStream => url.trim().isNotEmpty;
+  bool get hasStream => url.trim().isNotEmpty || manualStreams.any((s) => s.url.trim().isNotEmpty);
   bool get hasAlt =>
       altUrl.trim().isNotEmpty && altUrl.trim() != url.trim();
 
