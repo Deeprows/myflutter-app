@@ -410,7 +410,7 @@ void main() {
 
     test('topic ids match what the server publishes to', () {
       expect(PushTopic.values.map((t) => t.id).toList(),
-          ['kickoff', 'highlights', 'movies']);
+          ['kickoff', 'goals', 'highlights', 'movies']);
     });
   });
 
