@@ -21,6 +21,7 @@ class FixtureCard extends StatelessWidget {
   final LiveScore? score;
   final int matchoraCount;
   final int manualCount;
+  final bool showSourcePills;
 
   const FixtureCard({
     super.key,
@@ -30,6 +31,7 @@ class FixtureCard extends StatelessWidget {
     this.score,
     this.matchoraCount = 0,
     this.manualCount = 0,
+    this.showSourcePills = true,
   });
 
   @override
@@ -254,7 +256,7 @@ class FixtureCard extends StatelessWidget {
                   // -----------------------------------------------------------
                   // STATUS
                   // -----------------------------------------------------------
-                  if (matchoraCount > 0 || manualCount > 0) ...[
+                  if (showSourcePills && (matchoraCount > 0 || manualCount > 0)) ...[
                     const SizedBox(height: 7),
                     Row(
                       children: [
