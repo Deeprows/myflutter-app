@@ -77,10 +77,10 @@ class Fixture {
       }
     }
     // Always retain legacy URL fields alongside any newly named entries.
-    add('Primary URL', raw['url']);
-    add('Alt stream 1', raw['altUrl']);
-    add('Alt stream 2', raw['altUrl2']);
-    add('Alt stream 3', raw['altUrl3']);
+    add('Alt stream ${out.length + 1}', raw['url']);
+    add('Alt stream ${out.length + 1}', raw['altUrl']);
+    add('Alt stream ${out.length + 1}', raw['altUrl2']);
+    add('Alt stream ${out.length + 1}', raw['altUrl3']);
     final urls = raw['urls'];
     if (urls is List) {
       for (final value in urls) {
