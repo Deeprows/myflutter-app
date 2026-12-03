@@ -8,6 +8,7 @@ import '../screens/plans_screen.dart';
 import '../screens/player_screen.dart';
 import '../screens/remove_ads_screen.dart';
 import '../services/ad_unlock.dart';
+import '../services/feed_service.dart';
 import '../services/remote_config.dart';
 import '../services/subscription_service.dart';
 import '../services/support_gate.dart';
@@ -18,8 +19,65 @@ import '../theme/app_theme.dart';
 /// HLS / DASH / video links, web player for embed pages) as the Live TV tab.
 Future<void> openChannelPlayer(BuildContext context, Channel c) async {
   if (!await _allowChannel(context, c) || !context.mounted) return;
+  final channels = await feed.loadChannels();
+  if (!context.mounted) return;
+  final relatedChannels = channels
+      .where((item) => item.url != c.url && item.category == c.category)
+      .take(8)
+      .toList();
+  final related = relatedChannels.map((item) => PlayerRelated(
+    title: item.name,
+    subtitle: item.qualityLabel.isNotEmpty ? item.qualityLabel : item.category.label,
+    url: item.url,
+    onOpen: () => openChannelPlayer(context, item),
+    card: (onTap) => Material(
+      color: Ui.card,
+      borderRadius: BorderRadius.circular(15),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(15),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(15),
+            border: Border.all(color: Ui.line),
+          ),
+          child: Row(children: [
+            Container(
+              width: 48, height: 48,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: Ui.bg,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: item.logo != null && item.logo!.startsWith('http')
+                  ? ClipRRect(
+                      borderRadius: BorderRadius.circular(9),
+                      child: Image.network(item.logo!, width: 38, height: 38, fit: BoxFit.contain,
+                        errorBuilder: (_, __, ___) => Icon(Icons.live_tv_rounded, color: Ui.redSoft)),
+                    )
+                  : Icon(Icons.live_tv_rounded, color: Ui.redSoft, size: 25),
+            ),
+            const SizedBox(width: 12),
+            Expanded(child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(item.name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
+                const SizedBox(height: 3),
+                Text(item.qualityLabel.isNotEmpty ? item.qualityLabel : item.category.label,
+                  style: TextStyle(fontSize: 11, color: Ui.muted, fontWeight: FontWeight.w700)),
+              ],
+            )),
+            Icon(Icons.play_circle_fill_rounded, color: Ui.red, size: 27),
+          ]),
+        ),
+      ),
+    ),
+  )).toList();
   SupportGate.guard(context, () {
-    if (context.mounted) _openNow(context, c);
+    if (context.mounted) _openNow(context, c, related);
   });
 }
 
@@ -139,7 +197,7 @@ Future<bool> _allowChannel(BuildContext context, Channel c) async {
 }
 
 
-void _openNow(BuildContext context, Channel c) {
+void _openNow(BuildContext context, Channel c, List<PlayerRelated> related) {
   // HLS / DASH / video links: native player (real Referer + User-Agent).
   // Embed pages (and anything it can't handle) keep using the web player.
   if (AppConfig.nativeTvPlayer && nativePlayable(c.url)) {
@@ -170,6 +228,7 @@ void _openNow(BuildContext context, Channel c) {
       altReferer: c.altReferer,
       altUserAgent: c.altUserAgent,
       isLive: true,
+      related: related,
     ),
   ));
 }
