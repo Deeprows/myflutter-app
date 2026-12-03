@@ -17,24 +17,33 @@ import '../theme/app_theme.dart';
 /// Opens a TV channel in the app's own channel player: the same free daily
 /// allowance / Premium check, support overlay and player choice (native for
 /// HLS / DASH / video links, web player for embed pages) as the Live TV tab.
-Future<void> openChannelPlayer(BuildContext context, Channel c) async {
+Future<void> openChannelPlayer(
+  BuildContext context,
+  Channel c, {
+  bool replaceCurrent = false,
+}) async {
   if (!await _allowChannel(context, c) || !context.mounted) return;
   final channels = await feed.loadChannels();
   if (!context.mounted) return;
-  final relatedChannels = <Channel>[
-    ...channels.where((item) => item.url != c.url && item.category == c.category),
-    ...channels.where((item) => item.url != c.url && item.category != c.category),
-  ].fold<List<Channel>>(<Channel>[], (list, item) {
-    if (list.length < 8 && !list.any((entry) => entry.url == item.url)) {
-      list.add(item);
+  // Related TV channels must stay within the current channel's category.
+  // Keep every matching channel; the player handles the initial preview.
+  final relatedChannels = <Channel>[];
+  for (final item in channels) {
+    if (item.url != c.url &&
+        item.category == c.category &&
+        !relatedChannels.any((entry) => entry.url == item.url)) {
+      relatedChannels.add(item);
     }
-    return list;
-  });
+  }
   final related = relatedChannels.map((item) => PlayerRelated(
     title: item.name,
     subtitle: item.qualityLabel.isNotEmpty ? item.qualityLabel : item.category.label,
     url: item.url,
-    onOpen: () => openChannelPlayer(context, item),
+    onOpen: () => openChannelPlayer(
+      context,
+      item,
+      replaceCurrent: true,
+    ),
     card: (onTap) => Material(
       color: Ui.card,
       borderRadius: BorderRadius.circular(15),
@@ -82,7 +91,9 @@ Future<void> openChannelPlayer(BuildContext context, Channel c) async {
     ),
   )).toList();
   SupportGate.guard(context, () {
-    if (context.mounted) _openNow(context, c, related);
+    if (context.mounted) {
+      _openNow(context, c, related, replaceCurrent: replaceCurrent);
+    }
   });
 }
 
@@ -202,12 +213,17 @@ Future<bool> _allowChannel(BuildContext context, Channel c) async {
 }
 
 
-void _openNow(BuildContext context, Channel c, List<PlayerRelated> related) {
+void _openNow(
+  BuildContext context,
+  Channel c,
+  List<PlayerRelated> related, {
+  bool replaceCurrent = false,
+}) {
   // HLS / DASH / video links: native player (real Referer + User-Agent).
   // Embed pages (and anything it can't handle) keep using the web player.
   if (AppConfig.nativeTvPlayer && nativePlayable(c.url)) {
     final alt = (c.altUrl ?? '').trim();
-    Navigator.of(context).push(MaterialPageRoute<void>(
+    final route = MaterialPageRoute<void>(
       builder: (_) => NativePlayerScreen(
         title: c.name,
         subtitle: 'Live TV · ${c.category.label}',
@@ -218,11 +234,16 @@ void _openNow(BuildContext context, Channel c, List<PlayerRelated> related) {
                 referer: c.altReferer, userAgent: c.altUserAgent),
         ],
       ),
-    ));
+    );
+    if (replaceCurrent) {
+      Navigator.of(context).pushReplacement(route);
+    } else {
+      Navigator.of(context).push(route);
+    }
     return;
   }
 
-  Navigator.of(context).push(MaterialPageRoute<void>(
+  final route = MaterialPageRoute<void>(
     builder: (_) => PlayerScreen(
       title: c.name,
       subtitle: 'Live TV · ${c.category.label}',
@@ -235,5 +256,10 @@ void _openNow(BuildContext context, Channel c, List<PlayerRelated> related) {
       isLive: true,
       related: related,
     ),
-  ));
+  );
+  if (replaceCurrent) {
+    Navigator.of(context).pushReplacement(route);
+  } else {
+    Navigator.of(context).push(route);
+  }
 }
