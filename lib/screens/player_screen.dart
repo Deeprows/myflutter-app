@@ -54,6 +54,14 @@ class PlayerRelated {
   });
 }
 
+/// One selectable URL variant belonging to a channel.
+class PlayerStreamSource {
+  final String url;
+  final String? referer;
+  final String? userAgent;
+  const PlayerStreamSource(this.url, {this.referer, this.userAgent});
+}
+
 /// WebView based player. Plays:
 ///  * m3u8 (hls.js), mpd (dash.js) and direct video files through a built-in
 ///    HTML5 player page,
@@ -67,6 +75,8 @@ class PlayerScreen extends StatefulWidget {
   /// 3rd and 4th stream sources (the player then shows Switch 1/4 and
   /// a numbered picker).
   final List<String> moreUrls;
+  /// Additional channel feeds (Matchora, IPTV Nexus and the user's own list).
+  final List<PlayerStreamSource> extraStreams;
   final bool isLive;
 
   /// Optional per-stream headers (IPTV Nexus). The referer becomes the
@@ -98,6 +108,7 @@ class PlayerScreen extends StatefulWidget {
     this.subtitle,
     this.altUrl,
     this.moreUrls = const [],
+    this.extraStreams = const [],
     this.referer,
     this.userAgent,
     this.altReferer,
@@ -132,6 +143,9 @@ class _PlayerScreenState extends State<PlayerScreen>
     add(widget.altUrl, ref: widget.altReferer, ua: widget.altUserAgent);
     for (final u in widget.moreUrls) {
       add(u);
+    }
+    for (final source in widget.extraStreams) {
+      add(source.url, ref: source.referer, ua: source.userAgent);
     }
     for (final channel in widget.matchoraChannels) {
       add(channel.url, ref: 'https://matchora.pro/');
