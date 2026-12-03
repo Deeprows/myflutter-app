@@ -1118,6 +1118,18 @@ class _PlayerScreenState extends State<PlayerScreen>
                   ),
                 ),
                 if (widget.movie != null) _watchLaterButton(widget.movie!),
+                if (match)
+                  IconButton(
+                    tooltip: 'Reload player',
+                    onPressed: _reload,
+                    icon: const Icon(Icons.refresh_rounded),
+                  ),
+                if (match)
+                  IconButton(
+                    tooltip: 'Full screen',
+                    onPressed: _toggleLandscape,
+                    icon: const Icon(Icons.fullscreen_rounded),
+                  ),
                 CastButton(
                   target: _castTarget,
                   onCastStarted: _onCastStarted,
@@ -1165,41 +1177,49 @@ class _PlayerScreenState extends State<PlayerScreen>
   Widget _matchBody() {
     final matchora = widget.matchoraChannels;
     final manual = widget.manualStreams;
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 22),
+    return Stack(
       children: [
-        if (matchora.isNotEmpty || manual.isNotEmpty) ...[
-          Row(
-            children: [
-              _matchTabButton('All', matchora.length, 0),
-              const SizedBox(width: 8),
-              _matchTabButton('Stream 2', manual.length, 1),
+        ListView(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 104),
+          children: [
+            if (matchora.isNotEmpty || manual.isNotEmpty) ...[
+              Row(
+                children: [
+                  _matchTabButton('All', matchora.length, 0),
+                  const SizedBox(width: 8),
+                  _matchTabButton('Stream 2', manual.length, 1),
+                ],
+              ),
+              const SizedBox(height: 12),
+              if (_matchTab == 0 && matchora.isEmpty)
+                _matchEmpty('No channels are available for this match')
+              else if (_matchTab == 1 && manual.isEmpty)
+                _matchEmpty('No manually added streams for this match')
+              else if (_matchTab == 0)
+                ...matchora.map((channel) => _matchChannelTile(
+                  name: channel.name,
+                  url: channel.url,
+                  quality: channel.quality,
+                  detail: [channel.country, channel.language]
+                      .where((v) => v.trim().isNotEmpty).join(' · '),
+                  playing: channel.playing,
+                ))
+              else
+                ...manual.map((stream) => _matchChannelTile(
+                  name: stream.name,
+                  url: stream.url,
+                  quality: '',
+                  detail: 'Manually added stream',
+                )),
             ],
-          ),
-          const SizedBox(height: 12),
-          if (_matchTab == 0 && matchora.isEmpty)
-            _matchEmpty('No Matchora channels are available for this match')
-          else if (_matchTab == 1 && manual.isEmpty)
-            _matchEmpty('No manually added streams for this match')
-          else if (_matchTab == 0)
-            ...matchora.map((channel) => _matchChannelTile(
-              name: channel.name,
-              url: channel.url,
-              quality: channel.quality,
-              detail: [channel.country, channel.language]
-                  .where((v) => v.trim().isNotEmpty).join(' · '),
-              playing: channel.playing,
-            ))
-          else
-            ...manual.map((stream) => _matchChannelTile(
-              name: stream.name,
-              url: stream.url,
-              quality: '',
-              detail: 'Manually added stream',
-            )),
-        ],
-        const SizedBox(height: 10),
-        MatchChat(matchName: widget.chatMatch!),
+          ],
+        ),
+        Positioned(
+          left: 14,
+          right: 14,
+          bottom: 8,
+          child: MatchChat(matchName: widget.chatMatch!),
+        ),
       ],
     );
   }
