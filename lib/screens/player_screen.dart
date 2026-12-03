@@ -42,11 +42,13 @@ class PlayerRelated {
   final String? subtitle;
   final String url;
   final Widget Function(VoidCallback onTap) card;
+  final VoidCallback? onOpen;
   const PlayerRelated({
     required this.title,
     required this.url,
     required this.card,
     this.subtitle,
+    this.onOpen,
   });
 }
 
@@ -1135,6 +1137,10 @@ class _PlayerScreenState extends State<PlayerScreen>
   void _openRelated(PlayerRelated r) {
     SupportGate.guard(context, () {
       if (!mounted) return;
+      if (r.onOpen != null) {
+        r.onOpen!.call();
+        return;
+      }
       Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
         builder: (_) => PlayerScreen(
           title: r.title,
@@ -1153,77 +1159,59 @@ class _PlayerScreenState extends State<PlayerScreen>
     final related =
         widget.related.where((r) => r.url.trim() != current).toList();
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
       children: [
         _compactControls(side: 0, top: 8),
-        if (related.isEmpty) ...[
-          const SizedBox(height: 8),
-          Text(widget.title,
-              style: const TextStyle(
-                  fontSize: 20, height: 1.2, fontWeight: FontWeight.w900)),
-          if (widget.subtitle != null) ...[
-            const SizedBox(height: 4),
-            Text(widget.subtitle!,
-                style: TextStyle(
-                    color: Ui.muted,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600)),
-          ],
-          const SizedBox(height: 14),
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: Ui.card,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: Ui.line),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(Icons.info_outline_rounded, size: 18, color: Ui.muted),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'Stream not loading? Tap reload, or pick another stream '
-                    'number. Pop-ups, redirects and on-screen ads are blocked '
-                    'automatically.',
-                    style: TextStyle(
-                        color: Ui.muted, fontSize: 12.5, height: 1.45),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ] else ...[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(0, 6, 0, 10),
-            child: Row(
-              children: [
-                Container(
-                  width: 4,
-                  height: 14,
-                  decoration: BoxDecoration(
-                    color: Ui.red,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  'MORE TO WATCH',
+        const SizedBox(height: 12),
+        Text(widget.title,
+            style: const TextStyle(
+                fontSize: 22, height: 1.15, fontWeight: FontWeight.w900)),
+        if (widget.subtitle != null) ...[
+          const SizedBox(height: 5),
+          Row(
+            children: [
+              Icon(Icons.live_tv_rounded, size: 15, color: Ui.redSoft),
+              const SizedBox(width: 6),
+              Text(widget.subtitle!,
                   style: TextStyle(
-                    color: Ui.muted,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 1.2,
-                  ),
+                      color: Ui.muted,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600)),
+              const Spacer(),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Ui.red.withValues(alpha: .13),
+                  borderRadius: BorderRadius.circular(99),
                 ),
-              ],
-            ),
+                child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                  LiveDot(size: 6),
+                  SizedBox(width: 5),
+                  Text('LIVE', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Ui.redSoft)),
+                ]),
+              ),
+            ],
           ),
+        ],
+        if (related.isNotEmpty) ...[
+          const SizedBox(height: 24),
+          Row(
+            children: [
+              Container(
+                width: 4, height: 19,
+                decoration: BoxDecoration(color: Ui.red, borderRadius: BorderRadius.circular(4)),
+              ),
+              const SizedBox(width: 9),
+              const Expanded(child: Text('RELATED TV CHANNELS',
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, letterSpacing: .7))),
+              Text('${related.length}', style: TextStyle(color: Ui.dim, fontSize: 12, fontWeight: FontWeight.w800)),
+            ],
+          ),
+          const SizedBox(height: 12),
           for (final r in related)
             Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: SizedBox(height: 96, child: r.card(() => _openRelated(r))),
+              padding: const EdgeInsets.only(bottom: 9),
+              child: SizedBox(height: 76, child: r.card(() => _openRelated(r))),
             ),
         ],
       ],
