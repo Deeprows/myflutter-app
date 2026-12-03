@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../config.dart';
 import '../models/channel.dart';
 import '../screens/plans_screen.dart';
 import '../screens/player_screen.dart';
@@ -19,7 +18,7 @@ String _channelGroupKey(Channel channel) {
   var name = channel.name.toLowerCase().trim();
   name = name.replaceAll(RegExp(r'\b(uhd|4k|fhd|hd|sd|1080p|720p)\b'), ' ');
   name = name.replaceAll(RegExp(r'\b(stream|feed|backup)\s*\d*\b'), ' ');
-  name = name.replaceAll(RegExp(r'\s*[-_]?(usa|us|uk|gb|arabic)\s*$'), ' ');
+  name = name.replaceAll(RegExp(r'(?:\s+|[-_])(usa|us|uk|gb|arabic)$'), ' ');
   name = name.replaceAll(RegExp(r'\s+\d+\s*$'), ' ');
   name = name.replaceAll(RegExp(r'[^a-z0-9]'), '');
   return name;
