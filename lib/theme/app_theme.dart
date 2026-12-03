@@ -239,24 +239,31 @@ class ThemeController {
   static Future<void> load() async {
     final now = DateTime.now();
     final scheduled = await Settings.christmasScheduleActive();
+    final manuallySelected = await Settings.themeManuallySelected();
     final inChristmasWindow =
         !now.isBefore(_christmasStart) && now.isBefore(_christmasEnd);
 
-    if (inChristmasWindow) {
-      _apply(_indexOf(Palettes.christmas));
-      await Settings.setThemeIndex(_indexOf(Palettes.christmas));
+    // Seasonal Christmas is only the default. A user's explicit theme choice
+    // always takes priority and must survive app restarts.
+    if (inChristmasWindow && !manuallySelected) {
+      final christmasIndex = _indexOf(Palettes.christmas);
+      _apply(christmasIndex);
+      await Settings.setThemeIndex(christmasIndex);
       await Settings.setChristmasScheduleActive(true);
       _scheduleChristmasEnd();
       return;
     }
 
-    if (scheduled && !now.isBefore(_christmasEnd)) {
-      _apply(_indexOf(Palettes.cr7));
-      await Settings.setThemeIndex(_indexOf(Palettes.cr7));
+    if (scheduled && !now.isBefore(_christmasEnd) && !manuallySelected) {
+      final cr7Index = _indexOf(Palettes.cr7);
+      _apply(cr7Index);
+      await Settings.setThemeIndex(cr7Index);
       await Settings.setChristmasScheduleActive(false);
       return;
     }
 
+    _seasonEndTimer?.cancel();
+    _seasonEndTimer = null;
     final i = await Settings.themeIndex(Palettes.defaultIndex);
     _apply(i.clamp(0, Palettes.all.length - 1));
   }
@@ -276,6 +283,12 @@ class ThemeController {
   }
 
   static Future<void> _switchToCr7() async {
+    // Do not override a theme the user selected while the seasonal timer ran.
+    if (await Settings.themeManuallySelected()) {
+      _seasonEndTimer?.cancel();
+      _seasonEndTimer = null;
+      return;
+    }
     final i = _indexOf(Palettes.cr7);
     _apply(i);
     await Settings.setThemeIndex(i);
@@ -300,6 +313,7 @@ class ThemeController {
   static Future<void> set(int i) async {
     _apply(i);
     await Settings.setThemeIndex(i);
+    await Settings.setThemeManuallySelected(true);
     // Many widgets read Ui.* directly, so mark every element for rebuild.
     final root = WidgetsBinding.instance.rootElement;
     if (root == null) return;
