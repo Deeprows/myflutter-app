@@ -131,9 +131,73 @@ class FeedService {
 
   final _nexus = NexusService();
 
-  /// Your own channels (`tv.json`) first, then IPTV Nexus channels (working
-  /// streams, healthiest first). [force] makes Nexus download again even if
-  /// its saved copy is recent (pull-to-refresh).
+  static const _matchoraUrl = 'https://matchora.st/api/v1/channels';
+  static const _matchoraCacheKey = 'cache_matchora_channels';
+  static const _matchoraCacheAtKey = 'cache_matchora_channels_at';
+
+  /// Matchora groups may contain several playable feeds. Flatten every feed.
+  Future<List<Channel>> _loadMatchoraChannels({bool remote = false, bool force = false}) async {
+    final prefs = await SharedPreferences.getInstance();
+    final cachedAt = prefs.getInt(_matchoraCacheAtKey) ?? 0;
+    final cacheFresh = DateTime.now().millisecondsSinceEpoch - cachedAt <
+        const Duration(hours: 6).inMilliseconds;
+    if (remote && (force || !cacheFresh)) {
+      try {
+        final response = await _getFresh(_matchoraUrl,
+            timeout: const Duration(seconds: 20));
+        if (response.statusCode == 200) {
+          final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+          final channels = _parseMatchoraChannels(decoded);
+          if (channels.isNotEmpty) {
+            await prefs.setString(_matchoraCacheKey, jsonEncode(decoded));
+            await prefs.setInt(_matchoraCacheAtKey,
+                DateTime.now().millisecondsSinceEpoch);
+            return channels;
+          }
+        }
+      } catch (_) {
+        // Fall back to the last successful Matchora response.
+      }
+    }
+    try {
+      final cached = prefs.getString(_matchoraCacheKey);
+      if (cached != null) return _parseMatchoraChannels(jsonDecode(cached));
+    } catch (_) {}
+    return const [];
+  }
+
+  List<Channel> _parseMatchoraChannels(dynamic payload) {
+    if (payload is! Map || payload['channels'] is! List) return const [];
+    final result = <Channel>[];
+    for (final group in payload['channels'] as List) {
+      if (group is! Map || group['feeds'] is! List) continue;
+      final groupName = (group['name'] ?? '').toString().trim();
+      final countries = group['countries'] is List
+          ? (group['countries'] as List).map((e) => e.toString()).toList()
+          : const <String>[];
+      for (final item in group['feeds'] as List) {
+        if (item is! Map) continue;
+        final url = (item['embed_url'] ?? '').toString().trim();
+        final label = (item['label'] ?? groupName).toString().trim();
+        if (url.isEmpty || label.isEmpty) continue;
+        final country = (item['country'] ??
+            (countries.isNotEmpty ? countries.first : '')).toString();
+        final quality = (item['quality'] ?? group['quality'] ?? '').toString().trim();
+        final segments = Uri.tryParse(url)?.pathSegments ?? const <String>[];
+        final id = segments.isEmpty ? url : segments.last;
+        result.add(Channel(
+          id: 'matchora:$id', name: label, url: url,
+          category: ChannelCategory.sports,
+          country: country.isEmpty ? null : country,
+          quality: quality.isEmpty ? null : quality,
+          referer: 'https://matchora.st/',
+        ));
+      }
+    }
+    return result;
+  }
+
+  /// Your own channels first, followed by IPTV Nexus and Matchora feeds.
   Future<List<Channel>> loadChannels(
       {bool remote = false, bool force = false}) async {
     final raw = await _list(
@@ -145,11 +209,13 @@ class FeedService {
     );
 
     final own = raw.map(Channel.tryParse).whereType<Channel>().toList();
-    if (!NexusService.enabled) return own;
-
-    final nexus = await _nexus.load(remote: remote, force: force);
+    final nexus = NexusService.enabled
+        ? await _nexus.load(remote: remote, force: force)
+        : const <Channel>[];
     if (remote && _nexus.lastFailed) lastRemoteFailed = true;
-    return mergeChannels(own, nexus);
+    final existing = mergeChannels(own, nexus);
+    final matchora = await _loadMatchoraChannels(remote: remote, force: force);
+    return mergeChannels(existing, matchora);
   }
 
   Future<List<Movie>> loadMovies({bool remote = false}) async {
