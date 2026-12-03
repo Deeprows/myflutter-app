@@ -15,11 +15,17 @@ import '../theme/app_theme.dart';
 /// Opens a channel in the inline TV player. Same-name feeds from the
 /// user's TV JSON, IPTV Nexus and Matchora are grouped as numbered streams.
 String _channelGroupKey(Channel channel) {
+  // Normalize provider naming so ESPN, ESPN USA, ESPN 1, ESPN HD
+  // and ESPN (Arabic) belong to one channel family.
   var name = channel.name.toLowerCase().trim();
-  name = name.replaceAll(RegExp(r'\b(uhd|4k|fhd|hd|sd|1080p|720p)\b'), ' ');
-  name = name.replaceAll(RegExp(r'\b(stream|feed|backup)\s*\d*\b'), ' ');
-  name = name.replaceAll(RegExp(r'(?:\s+|[-_])(usa|us|uk|gb|arabic)$'), ' ');
-  name = name.replaceAll(RegExp(r'\s+\d+\s*$'), ' ');
+  name = name.replaceAll(RegExp(r'\([^)]*\)'), ' ');
+  name = name.replaceAll(
+      RegExp(r'\b(uhd|4k|fhd|hd|sd|1080p|720p|480p)\b'), ' ');
+  name = name.replaceAll(
+      RegExp(r'\b(stream|feed|backup|source)\s*[-_ ]*\d*\b'), ' ');
+  name = name.replaceAll(
+      RegExp(r'\b(usa|us|uk|gb|arabic|english|international|global)\b'), ' ');
+  name = name.replaceAll(RegExp(r'\b\d+\b'), ' ');
   name = name.replaceAll(RegExp(r'[^a-z0-9]'), '');
   return name;
 }
@@ -35,8 +41,14 @@ Future<void> openChannelPlayer(
 
   final key = _channelGroupKey(c);
   final variants = channels.where((item) =>
+      key.isNotEmpty &&
       _channelGroupKey(item) == key &&
-      item.url.trim().isNotEmpty).toList();
+      item.url.trim().isNotEmpty).toList()
+    ..sort((a, b) {
+      final working = (b.working ? 1 : 0).compareTo(a.working ? 1 : 0);
+      if (working != 0) return working;
+      return b.score.compareTo(a.score);
+    });
   if (!variants.any((item) => item.url.trim() == c.url.trim())) {
     variants.insert(0, c);
   }
