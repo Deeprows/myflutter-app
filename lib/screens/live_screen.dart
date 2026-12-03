@@ -294,7 +294,7 @@ class _LiveScreenState extends State<LiveScreen> {
 
   MatchoraEvent? _matchoraFor(Fixture fixture) {
     String norm(String value) => value.toLowerCase()
-        .replaceAll(RegExp(r'\\b(fc|cf|sc|afc|club)\\b'), '')
+        .replaceAll(RegExp(r'\b(fc|cf|sc|afc|club)\b'), '')
         .replaceAll(RegExp(r'[^a-z0-9]'), '');
     final home = norm(fixture.home);
     final away = norm(fixture.away);
@@ -302,7 +302,10 @@ class _LiveScreenState extends State<LiveScreen> {
     final candidates = _matchoraEvents.where((event) {
       final eh = norm(event.home);
       final ea = norm(event.away);
-      return eh.isNotEmpty && ea.isNotEmpty &&
+      final kickoffDelta = (event.kickoff * 1000 -
+          fixture.kickoff.millisecondsSinceEpoch).abs();
+      return kickoffDelta <= const Duration(hours: 24).inMilliseconds &&
+          eh.isNotEmpty && ea.isNotEmpty &&
           ((eh == home && ea == away) || (eh == away && ea == home));
     }).toList();
     if (candidates.isEmpty) return null;
