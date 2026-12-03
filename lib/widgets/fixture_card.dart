@@ -318,7 +318,7 @@ class FixtureCard extends StatelessWidget {
                         ),
                       ],
 
-                      if (!f.hasStream && !ended) ...[
+                      if (!f.hasStream && matchoraCount == 0 && !ended) ...[
                         const SizedBox(width: 6),
                         Text(
                           '· Stream soon'.tr,
