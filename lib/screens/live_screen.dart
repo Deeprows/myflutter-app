@@ -408,6 +408,7 @@ class _LiveScreenState extends State<LiveScreen> {
                 score: scores[f.id],
                 matchoraCount: _matchoraFor(f)?.channels.length ?? 0,
                 manualCount: f.manualStreams.length,
+                showSourcePills: false,
                 onTap: () => _open(f),
               ),
             ),
