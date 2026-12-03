@@ -1,7 +1,12 @@
 name: Build Android APK
 
 on:
-  push:            # every push builds; pushing a tag like v1.0.0 also publishes a release
+  push:
+    # Fixture data updates do not require rebuilding the Android app.
+    # The workflow still runs if a push includes any other changed file.
+    paths-ignore:
+      - 'assets/data/fixtures.json'
+      - 'assets/data/decoder_fixtures.json'
   workflow_dispatch:
 
 permissions:
