@@ -52,7 +52,7 @@
   const CAT_IDS = new Set(CATS.map(c => c.id));
   const catLabel = id => (CATS.find(c => c.id === id) || { label: 'Other' }).label;
 
-  let own = [], nexus = [], all = [], filtered = [], shown = 0;
+  let own = [], nexus = [], matchora = [], all = [], filtered = [], shown = 0;
   const st = { cat: localStorage.getItem(LAST_CAT_KEY) || 'all', country: '', q: '', loading: false, nexusInfo: '', failed: false };
   let cur = null, built = false, io = null, searchTimer;
   const CHUNK = 90;
@@ -338,26 +338,39 @@
       country: opt(raw.country).toUpperCase() || undefined, quality: opt(raw.quality) || undefined, score: Number(raw.score) || 0, working: raw.working === true,
       referer: opt(raw.referer) || undefined, userAgent: opt(raw.userAgent) || undefined,
       altUrl: opt(raw.altUrl) || undefined, altReferer: opt(raw.altReferer) || undefined, altUserAgent: opt(raw.altUserAgent) || undefined,
-      streams: Array.isArray(raw.streams) ? raw.streams.map(x => ({ url: opt(x && x.url), referer: opt(x && (x.referer || x.referrer)), ua: opt(x && (x.ua || x.userAgent || x.user_agent)) })).filter(x => x.url) : undefined,
+      streams: Array.isArray(raw.streams) ? raw.streams.map(x => ({ url: opt(x && x.url), label: opt(x && (x.label || x.name)), country: opt(x && x.country).toUpperCase(), quality: opt(x && x.quality), referer: opt(x && (x.referer || x.referrer)), ua: opt(x && (x.ua || x.userAgent || x.user_agent)) })).filter(x => x.url) : undefined,
       own: !!isOwn
     };
   }
-  /* Same rules as the Android mergeChannels(): your channel stays first, the Nexus one becomes its backup. */
-  function merge(a, b) {
-    if (!b.length) return a.slice();
-    const byName = new Map();
-    for (const c of b) { const k = c.name.toLowerCase(); if (!byName.has(k)) byName.set(k, c); }
-    const ownNames = new Set(a.map(c => c.name.toLowerCase())), ownUrls = new Set(a.map(c => c.url));
-    const out = a.map(c => {
-      const n = byName.get(c.name.toLowerCase());
-      if (!n) return c;
-      const ownStreams = streamList(c), providerStreams = streamList(n);
-      const mergedStreams = [...ownStreams, ...providerStreams.filter(x => !ownStreams.some(y => y.url === x.url))];
-      const useAlt = !c.altUrl && n.url !== c.url;
-      return { ...c, logo: n.logo || c.logo, country: n.country || c.country, quality: n.quality || c.quality, score: n.score || c.score,
-        streams: mergedStreams, working: c.working === true || n.working === true, altUrl: useAlt ? n.url : c.altUrl, altReferer: useAlt ? n.referer : c.altReferer, altUserAgent: useAlt ? n.userAgent : c.altUserAgent };
-    });
-    for (const c of b) { if (ownNames.has(c.name.toLowerCase()) || ownUrls.has(c.url)) continue; out.push(c); }
+  /* Merge every source into one channel card, retaining each distinct playable feed. */
+  function merge(...sources) {
+    const out = [], byName = new Map();
+    for (const source of sources) for (const c of (source || [])) {
+      const key = String(c.name || '').normalize('NFKC').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+      if (!key || !c.url) continue;
+      let target = byName.get(key);
+      if (!target) {
+        target = { ...c, streams: [] };
+        byName.set(key, target); out.push(target);
+      }
+      const before = target.streams.length;
+      for (const s of streamList(c)) {
+        if (!target.streams.some(x => x.url === s.url)) {
+          const meta = (Array.isArray(c.streams) ? c.streams : []).find(x => x && x.url === s.url) || {};
+          target.streams.push({ ...s, label: opt(meta.label), country: opt(meta.country), quality: opt(meta.quality) });
+        }
+      }
+      if (!target.logo && c.logo) target.logo = c.logo;
+      if (!target.country && c.country) target.country = c.country;
+      if (!target.quality && c.quality) target.quality = c.quality;
+      if ((!target.category || target.category === 'other') && c.category && c.category !== 'other') target.category = c.category;
+      target.working = target.working === true || c.working === true;
+      target.score = Math.max(Number(target.score) || 0, Number(c.score) || 0);
+      target.own = target.own === true || c.own === true;
+      if (target.streams.length > before && target.streams.length > 1) {
+        target.altUrl = target.streams[1].url;
+      }
+    }
     return out;
   }
   const favs = () => readList(FAV_KEY);
@@ -426,7 +439,7 @@
     const el = $('tvStatus');
     if (isPl()) { const p = curPl(), x = (p && plState.get(p.url)) || {}; el.textContent = !p ? '' : x.loading ? 'Loading playlist…' : x.error ? x.error + (plData.has(p.url) ? ' · showing saved copy' : '') : 'Your playlist · ' + (plData.has(p.url) ? plData.get(p.url).length.toLocaleString() + ' channels' : 'not loaded yet'); return; }
     if (st.loading) { el.innerHTML = '<span class="spin"></span>Updating online channels…'; return; }
-    const parts = [own.length + ' own', nexus.length ? nexus.length.toLocaleString() + ' online channels' : 'online list not loaded'];
+    const parts = [all.length.toLocaleString() + ' channels'];
     el.textContent = parts.join(' · ') + (st.nexusInfo ? ' · ' + st.nexusInfo : '') + (st.failed ? ' · update failed, showing saved copy' : '');
   }
   function render() {
@@ -599,6 +612,46 @@
     try { const d = await getJson(OWN_URL, 'data/tv.json'); own = (Array.isArray(d) ? d : d.channels || []).map(x => parseChannel(x, true)).filter(Boolean); }
     catch (_) { if (!own.length) own = []; }
   }
+  const MATCHORA_URL = 'https://matchora.st/api/v1/channels';
+  function matchoraCategory(name) {
+    const n = String(name || '').toLowerCase();
+    if (/\b(news|newsroom|headline|aljazeera|cnn|bbc world|sky news|euronews|france 24)\b/.test(n)) return 'news';
+    if (/\b(movie|movies|cinema|film|hbo|cinemax|movieplex|paramount movies|star movies|film\s*4)\b/.test(n)) return 'movies';
+    if (/\b(music|mtv|vh1|vevo|radio|hits|music choice|mezzo|trace)\b/.test(n)) return 'music';
+    if (/\b(kids|children|cartoon|nick(elodeon)?|disney junior|disney channel|baby tv|boomerang|cb(e|b)ebies)\b/.test(n)) return 'kids';
+    if (/\b(documentary|discovery|national geographic|nat geo|history channel|animal planet|smithsonian|wild)\b/.test(n)) return 'documentary';
+    if (/\b(religion|religious|church|gospel|islam|quran|god tv|angel tv|tbn)\b/.test(n)) return 'religious';
+    if (/\b(lifestyle|travel|food|cooking|home|garden|fashion|health|outdoor|nature|weather)\b/.test(n)) return 'lifestyle';
+    if (/\b(sports?|sport|espn|fox sports|sky sports|tnt sports|dazn|bein|eurosport|supersport|sport tv|arena sport|match|nba|nfl|nhl|mlb|ufc|f1|formula 1|motorsport|tennis|golf|cricket|rugby|football|soccer|basketball|volleyball|wrestling)\b/.test(n)) return 'sports';
+    if (/\b(entertainment|comedy|drama|series|reality|showtime|fx|amc|bravo|e!|usa network|tbs|tru(tv)?|lifetime)\b/.test(n)) return 'entertainment';
+    return 'general';
+  }
+  function parseMatchora(data) {
+    const rows = Array.isArray(data) ? data : (data && Array.isArray(data.channels) ? data.channels : []);
+    return rows.map((raw, index) => {
+      if (!raw || typeof raw !== 'object') return null;
+      const feeds = (Array.isArray(raw.feeds) ? raw.feeds : []).filter(x => x && /^https?:\/\//i.test(opt(x.embed_url)));
+      if (!feeds.length) return null;
+      const streams = feeds.map(x => ({ url: opt(x.embed_url), label: opt(x.label), country: opt(x.country).toUpperCase(), quality: opt(x.quality) }));
+      const name = opt(raw.name) || opt(feeds[0].label);
+      return { id: 'matchora:' + index + ':' + name, name, url: streams[0].url, category: matchoraCategory(name),
+        country: opt((raw.countries || [])[0] || feeds[0].country).toUpperCase(), quality: opt(raw.quality) || streams[0].quality,
+        featured: raw.featured === true, streams, working: true, own: false };
+    }).filter(Boolean);
+  }
+  async function loadMatchora(force) {
+    const cached = await idb.get('matchora');
+    if (cached && Array.isArray(cached.list)) matchora = cached.list.map(x => parseChannel(x, false)).filter(Boolean);
+    if (!force && cached && Date.now() - cached.t <= cfg.refreshMin * 60000) return;
+    try {
+      const data = await getJson(MATCHORA_URL);
+      const list = parseMatchora(data);
+      if (list.length) {
+        matchora = list;
+        await idb.set('matchora', { t: Date.now(), list });
+      }
+    } catch (_) { /* Keep the last successful cached channel list available offline. */ }
+  }
   async function loadConfig() {
     try {
       const c = await getJson(CONFIG_URL, 'data/app_config.json'), t = c.tv || c.nexus || {};
@@ -609,10 +662,10 @@
       const fp = String(t.framePage || pl.tvFramePage || '').trim(); if (/^https:\/\//i.test(fp)) cfg.framePage = fp;
     } catch (_) {}
   }
-  function rebuild() { all = merge(own, nexus); renderCountries(); render(); }
+  function rebuild() { all = merge(own, nexus, matchora); renderCountries(); render(); }
   async function load(force) {
     if (st.loading) return;
-    await loadConfig(); await loadOwn();
+    await loadConfig(); await loadOwn(); await loadMatchora(force);
     const cached = await idb.get('nexus');
     if (cached && Array.isArray(cached.list)) {
       nexus = cached.list.map(x => parseChannel(x, false)).filter(Boolean); nexusStamp = cached.t;
