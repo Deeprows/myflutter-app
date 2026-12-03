@@ -1,0 +1,52 @@
+name: Goal alerts (live goal push)
+
+# Sends "GOAL!" pushes for the matches that have  "goalPush": true  in
+# assets/data/fixtures.json (matches without it are ignored).
+#
+#  * Starts whenever fixtures.json changes and 4 times an hour. If a flagged
+#    match is on (or about to start) the job STAYS ALIVE and checks ESPN's
+#    scoreboard every 30 seconds; otherwise it exits at once.
+#  * One real run at a time. The last score of every match is kept in
+#    Firestore ("goal_state"), so a goal is never sent twice.
+#  * TEST: Actions > Goal alerts > Run workflow > test_goal = true sends one
+#    sample "GOAL! Test FC" notification straight away.
+on:
+  schedule:
+    - cron: '3,18,33,48 * * * *'
+  push:
+    branches: [main]
+    paths:
+      - 'assets/data/fixtures.json'
+  workflow_dispatch:
+    inputs:
+      test_goal:
+        description: 'Test: send one sample goal notification now'
+        type: boolean
+        default: false
+
+concurrency:
+  group: goal-alerts-${{ github.event_name == 'workflow_dispatch' && inputs.test_goal && 'test' || 'main' }}
+  cancel-in-progress: false
+
+jobs:
+  goals:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - run: npm install --no-save firebase-admin@12
+
+      - name: Unit tests
+        run: node scripts/goal_alerts.test.mjs
+
+      - name: Send goal notifications
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          TEST_GOAL: ${{ inputs.test_goal && '1' || '' }}
+          LOOP_MINUTES: ${{ inputs.test_goal && '1' || '330' }}
+        run: node scripts/goal_alerts.mjs
