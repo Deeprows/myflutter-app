@@ -14,9 +14,18 @@ import '../services/subscription_service.dart';
 import '../services/support_gate.dart';
 import '../theme/app_theme.dart';
 
-/// Opens a TV channel in the app's own channel player: the same free daily
-/// allowance / Premium check, support overlay and player choice (native for
-/// HLS / DASH / video links, web player for embed pages) as the Live TV tab.
+/// Opens a channel in the inline TV player. Same-name feeds from the
+/// user's TV JSON, IPTV Nexus and Matchora are grouped as numbered streams.
+String _channelGroupKey(Channel channel) {
+  var name = channel.name.toLowerCase().trim();
+  name = name.replaceAll(RegExp(r'\\b(uhd|4k|fhd|hd|sd|1080p|720p)\\b'), ' ');
+  name = name.replaceAll(RegExp(r'\\b(stream|feed|backup)\\s*\\d*\\b'), ' ');
+  name = name.replaceAll(RegExp(r'\\s*[-_]?(usa|us|uk|gb|arabic)\\s*$'), ' ');
+  name = name.replaceAll(RegExp(r'\\s+\\d+\\s*$'), ' ');
+  name = name.replaceAll(RegExp(r'[^a-z0-9]'), '');
+  return name;
+}
+
 Future<void> openChannelPlayer(
   BuildContext context,
   Channel c, {
@@ -25,74 +34,114 @@ Future<void> openChannelPlayer(
   if (!await _allowChannel(context, c) || !context.mounted) return;
   final channels = await feed.loadChannels();
   if (!context.mounted) return;
-  // Related TV channels must stay within the current channel's category.
-  // Keep every matching channel; the player handles the initial preview.
-  final relatedChannels = <Channel>[];
-  for (final item in channels) {
-    if (item.url != c.url &&
-        item.category == c.category &&
-        !relatedChannels.any((entry) => entry.url == item.url)) {
-      relatedChannels.add(item);
+
+  final key = _channelGroupKey(c);
+  final variants = channels.where((item) =>
+      item.category == c.category &&
+      _channelGroupKey(item) == key &&
+      item.url.trim().isNotEmpty).toList();
+  if (!variants.any((item) => item.url.trim() == c.url.trim())) {
+    variants.insert(0, c);
+  }
+  // Prefer the tapped feed as Stream 1, then keep each other source once.
+  final ordered = <Channel>[c];
+  for (final item in variants) {
+    if (item.url.trim() != c.url.trim() &&
+        !ordered.any((entry) => entry.url.trim() == item.url.trim())) {
+      ordered.add(item);
     }
   }
-  final related = relatedChannels.map((item) => PlayerRelated(
-    title: item.name,
-    subtitle: item.qualityLabel.isNotEmpty ? item.qualityLabel : item.category.label,
-    url: item.url,
-    onOpen: () => openChannelPlayer(
-      context,
-      item,
-      replaceCurrent: true,
-    ),
-    card: (onTap) => Material(
-      color: Ui.card,
-      borderRadius: BorderRadius.circular(15),
-      child: InkWell(
-        onTap: onTap,
+
+  final groups = <String, List<Channel>>{};
+  for (final item in channels) {
+    final groupKey = '${item.category.name}: ${_channelGroupKey(item)}';
+    if (_channelGroupKey(item).isEmpty) continue;
+    groups.putIfAbsent(groupKey, () => []).add(item);
+  }
+
+  final related = <PlayerRelated>[];
+  for (final entry in groups.entries) {
+    final group = <Channel>[];
+    final seen = <String>{};
+    for (final item in entry.value) {
+      if (seen.add(item.url.trim())) group.add(item);
+    }
+    if (group.isEmpty || entry.key == '${c.category.name}: $key') continue;
+    final item = group.first;
+    final sourceNames = <String>{};
+    for (final variant in group) {
+      final ref = (variant.referer ?? '').toLowerCase();
+      if (ref.contains('matchora')) {
+        sourceNames.add('Matchora');
+      } else if (ref.isNotEmpty) {
+        sourceNames.add('IPTV Nexus');
+      } else {
+        sourceNames.add('Your TV list');
+      }
+    }
+    final detail = group.length > 1
+        ? '${group.length} streams · ${sourceNames.join(' / ')}'
+        : (item.qualityLabel.isNotEmpty
+            ? item.qualityLabel
+            : item.category.label);
+    related.add(PlayerRelated(
+      title: item.name,
+      subtitle: detail,
+      url: item.url,
+      onOpen: () => openChannelPlayer(context, item, replaceCurrent: true),
+      card: (onTap) => Material(
+        color: Ui.card,
         borderRadius: BorderRadius.circular(15),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(15),
-            border: Border.all(color: Ui.line),
-          ),
-          child: Row(children: [
-            Container(
-              width: 48, height: 48,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: Ui.bg,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: item.logo != null && item.logo!.startsWith('http')
-                  ? ClipRRect(
-                      borderRadius: BorderRadius.circular(9),
-                      child: Image.network(item.logo!, width: 38, height: 38, fit: BoxFit.contain,
-                        errorBuilder: (_, __, ___) => Icon(Icons.live_tv_rounded, color: Ui.redSoft)),
-                    )
-                  : Icon(Icons.live_tv_rounded, color: Ui.redSoft, size: 25),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(15),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(15),
+              border: Border.all(color: Ui.line),
             ),
-            const SizedBox(width: 12),
-            Expanded(child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(item.name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
-                const SizedBox(height: 3),
-                Text(item.qualityLabel.isNotEmpty ? item.qualityLabel : item.category.label,
-                  style: TextStyle(fontSize: 11, color: Ui.muted, fontWeight: FontWeight.w700)),
-              ],
-            )),
-            Icon(Icons.play_circle_fill_rounded, color: Ui.red, size: 27),
-          ]),
+            child: Row(children: [
+              Container(
+                width: 48, height: 48,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: Ui.bg,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: item.logo != null && item.logo!.startsWith('http')
+                    ? ClipRRect(
+                        borderRadius: BorderRadius.circular(9),
+                        child: Image.network(item.logo!, width: 38, height: 38,
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, __, ___) =>
+                              Icon(Icons.live_tv_rounded, color: Ui.redSoft)),
+                      )
+                    : Icon(Icons.live_tv_rounded, color: Ui.redSoft, size: 25),
+              ),
+              const SizedBox(width: 12),
+              Expanded(child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(item.name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 3),
+                  Text(detail, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 11, color: Ui.muted, fontWeight: FontWeight.w700)),
+                ],
+              )),
+              Icon(Icons.play_circle_fill_rounded, color: Ui.red, size: 27),
+            ]),
+          ),
         ),
       ),
-    ),
-  )).toList();
+    ));
+  }
+
   SupportGate.guard(context, () {
     if (context.mounted) {
-      _openNow(context, c, related, replaceCurrent: replaceCurrent);
+      _openNow(context, c, ordered, related, replaceCurrent: replaceCurrent);
     }
   });
 }
@@ -216,33 +265,10 @@ Future<bool> _allowChannel(BuildContext context, Channel c) async {
 void _openNow(
   BuildContext context,
   Channel c,
+  List<Channel> variants,
   List<PlayerRelated> related, {
   bool replaceCurrent = false,
 }) {
-  // HLS / DASH / video links: native player (real Referer + User-Agent).
-  // Embed pages (and anything it can't handle) keep using the web player.
-  if (AppConfig.nativeTvPlayer && nativePlayable(c.url)) {
-    final alt = (c.altUrl ?? '').trim();
-    final route = MaterialPageRoute<void>(
-      builder: (_) => NativePlayerScreen(
-        title: c.name,
-        subtitle: 'Live TV · ${c.category.label}',
-        streams: [
-          NativeStream(c.url, referer: c.referer, userAgent: c.userAgent),
-          if (alt.isNotEmpty && nativePlayable(alt))
-            NativeStream(alt,
-                referer: c.altReferer, userAgent: c.altUserAgent),
-        ],
-      ),
-    );
-    if (replaceCurrent) {
-      Navigator.of(context).pushReplacement(route);
-    } else {
-      Navigator.of(context).push(route);
-    }
-    return;
-  }
-
   final route = MaterialPageRoute<void>(
     builder: (_) => PlayerScreen(
       title: c.name,
@@ -253,6 +279,9 @@ void _openNow(
       altUrl: c.altUrl,
       altReferer: c.altReferer,
       altUserAgent: c.altUserAgent,
+      extraStreams: variants.skip(1).map((item) =>
+        PlayerStreamSource(item.url,
+          referer: item.referer, userAgent: item.userAgent)).toList(),
       isLive: true,
       related: related,
     ),
