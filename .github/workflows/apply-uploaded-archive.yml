@@ -3,7 +3,7 @@ on:
   push:
     branches: [main]
     paths:
-      - '.archive-payload.b64'
+      - '.archive-trigger'
 permissions:
   contents: write
 jobs:
@@ -31,17 +31,20 @@ jobs:
                   raise SystemExit(f"Unsafe archive path: {info.filename}")
               if info.is_dir():
                   continue
+              if str(name) == ".github/workflows/goal-alerts.yml":
+                  print("SKIPPED workflow: GitHub App lacks workflows permission")
+                  continue
               target = root.joinpath(*name.parts)
               target.parent.mkdir(parents=True, exist_ok=True)
               target.write_bytes(z.read(info))
               entries.append(str(name))
-          print("Archive files:")
+          print("Applying archive files:")
           print("\\n".join(entries))
           if not entries:
-              raise SystemExit("Archive contains no files")
+              raise SystemExit("Archive contains no applicable files")
           PY
           cp -a .archive-extract/. .
-          rm -rf .archive-extract .archive-payload.b64 .github/workflows/apply-uploaded-archive.yml
+          rm -rf .archive-extract .archive-payload.b64 .archive-trigger .github/workflows/apply-uploaded-archive.yml
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
