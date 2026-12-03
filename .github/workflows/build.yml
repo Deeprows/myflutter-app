@@ -404,23 +404,16 @@ jobs:
 
 
   # -------------------------------------------------------------------
-  # Publish the browser-based TV receivers to GitHub Pages.
-  # The mirror receiver is hosted at the Pages root; the Google Cast
-  # receiver is hosted separately under /cast/.
+  # Prepare the browser-based TV receivers for GitHub Pages.
+  # Upload in this job, then deploy in a dependent job so the Pages
+  # artifact is fully registered before deploy-pages queries its metadata.
   # -------------------------------------------------------------------
-  deploy-tv-receivers:
-    name: Deploy Deeprowss TV Receivers
+  prepare-tv-receivers:
+    name: Prepare Deeprowss TV Receivers
     runs-on: ubuntu-latest
-    # Pages must be enabled once (Settings > Pages > Source: GitHub Actions).
-    # Until then, don't let this optional job mark the whole build as failed.
     continue-on-error: true
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    concurrency:
-      group: github-pages
-      cancel-in-progress: true
-
+    outputs:
+      artifact_ready: ${{ steps.upload_pages.outcome == 'success' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -448,10 +441,29 @@ jobs:
           cp downloads/index.html site/downloads/index.html
 
       - name: Upload receiver website
+        id: upload_pages
         uses: actions/upload-pages-artifact@v4
         with:
           path: site
 
+  # Deploy from a separate job. GitHub's artifact metadata API can briefly
+  # return zero artifacts immediately after an upload in the same job.
+  deploy-tv-receivers:
+    name: Deploy Deeprowss TV Receivers
+    needs: prepare-tv-receivers
+    if: ${{ needs.prepare-tv-receivers.outputs.artifact_ready == 'true' }}
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: github-pages
+      cancel-in-progress: true
+    steps:
       - name: Deploy receiver website to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
