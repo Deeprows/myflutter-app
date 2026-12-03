@@ -1,0 +1,57 @@
+name: Apply uploaded source archive
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Extract archive safely
+        run: |
+          python3 - <<'PY'
+          import base64, pathlib, zipfile
+          payload = pathlib.Path(".archive-payload.b64")
+          data = base64.b64decode(payload.read_text().strip(), validate=True)
+          archive = pathlib.Path("/tmp/uploaded-source.zip")
+          archive.write_bytes(data)
+          root = pathlib.Path(".").resolve()
+          with zipfile.ZipFile(archive) as z:
+              for item in z.infolist():
+                  name = pathlib.PurePosixPath(item.filename)
+                  if name.is_absolute() or ".." in name.parts:
+                      raise SystemExit(f"Unsafe archive path: {item.filename}")
+                  target = (root / pathlib.Path(*name.parts)).resolve()
+                  if root not in target.parents and target != root:
+                      raise SystemExit(f"Unsafe archive destination: {item.filename}")
+                  if item.is_dir():
+                      target.mkdir(parents=True, exist_ok=True)
+                  else:
+                      target.parent.mkdir(parents=True, exist_ok=True)
+                      target.write_bytes(z.read(item))
+          PY
+
+      - name: Validate goal alert scripts
+        run: |
+          node --check scripts/goal_alerts_logic.mjs
+          node --check scripts/goal_alerts.mjs
+          node --check scripts/goal_alerts.test.mjs
+          node scripts/goal_alerts.test.mjs
+
+      - name: Remove temporary upload files and commit
+        run: |
+          rm -f .archive-payload.b64 .github/workflows/apply-uploaded-archive.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet && exit 0
+          git commit -m "Apply uploaded source archive"
+          git push origin HEAD:main
