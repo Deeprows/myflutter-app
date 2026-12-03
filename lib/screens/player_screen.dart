@@ -11,6 +11,8 @@ import 'package:webview_flutter_android/webview_flutter_android.dart';
 
 import '../config.dart';
 import '../models/movie.dart';
+import '../models/fixture.dart';
+import '../models/matchora_event.dart';
 import '../models/movie_info.dart';
 import '../services/ad_shield.dart';
 import '../services/dailymotion_check.dart';
@@ -78,6 +80,10 @@ class PlayerScreen extends StatefulWidget {
   /// the compact controls and the live chat instead of the info panel.
   final String? chatMatch;
 
+  /// Event-specific Matchora feeds and manually configured fixture streams.
+  final List<MatchoraChannel> matchoraChannels;
+  final List<ManualMatchStream> manualStreams;
+
   /// Set for movies and series: the page then shows slim controls and the
   /// TMDB details (overview, cast, ...) instead of the stream help box.
   final Movie? movie;
@@ -98,6 +104,8 @@ class PlayerScreen extends StatefulWidget {
     this.altUserAgent,
     this.isLive = false,
     this.chatMatch,
+    this.matchoraChannels = const [],
+    this.manualStreams = const [],
     this.movie,
     this.related = const [],
   });
@@ -125,6 +133,12 @@ class _PlayerScreenState extends State<PlayerScreen>
     for (final u in widget.moreUrls) {
       add(u);
     }
+    for (final channel in widget.matchoraChannels) {
+      add(channel.url, ref: 'https://matchora.pro/');
+    }
+    for (final stream in widget.manualStreams) {
+      add(stream.url);
+    }
     return out;
   }();
   late final List<String> _sources = [for (final e in _entries) e.url];
@@ -132,6 +146,7 @@ class _PlayerScreenState extends State<PlayerScreen>
   late final List<String?> _agents = [for (final e in _entries) e.ua];
   int _srcIdx = 0;
   bool _showAllRelated = false;
+  int _matchTab = 0;
 
   /// Second attempt for a stream the page could not play: the player page is
   /// loaded as if it came from the stream's own site. That needs no CORS
@@ -1122,10 +1137,9 @@ class _PlayerScreenState extends State<PlayerScreen>
             ),
           ),
           AspectRatio(aspectRatio: 16 / 9, child: video),
-          if (match) ...[
-            _compactControls(tip: true),
-            Expanded(child: MatchChat(matchName: widget.chatMatch!)),
-          ] else if (widget.movie != null)
+          if (match)
+            Expanded(child: _matchBody())
+          else if (widget.movie != null)
             Expanded(child: _movieBody())
           else
             Expanded(child: _defaultBody()),
@@ -1133,6 +1147,154 @@ class _PlayerScreenState extends State<PlayerScreen>
       ),
     );
   }
+
+  Widget _matchBody() {
+    final matchora = widget.matchoraChannels;
+    final manual = widget.manualStreams;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 22),
+      children: [
+        if (matchora.isNotEmpty || manual.isNotEmpty) ...[
+          Row(
+            children: [
+              _matchTabButton('All', matchora.length, 0),
+              const SizedBox(width: 8),
+              _matchTabButton('Stream 2', manual.length, 1),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (_matchTab == 0 && matchora.isEmpty)
+            _matchEmpty('No Matchora channels are available for this match')
+          else if (_matchTab == 1 && manual.isEmpty)
+            _matchEmpty('No manually added streams for this match')
+          else if (_matchTab == 0)
+            ...matchora.map((channel) => _matchChannelTile(
+              name: channel.name,
+              url: channel.url,
+              quality: channel.quality,
+              detail: [channel.country, channel.language]
+                  .where((v) => v.trim().isNotEmpty).join(' · '),
+              playing: channel.playing,
+            ))
+          else
+            ...manual.map((stream) => _matchChannelTile(
+              name: stream.name,
+              url: stream.url,
+              quality: '',
+              detail: 'Manually added stream',
+            )),
+        ],
+        const SizedBox(height: 10),
+        MatchChat(matchName: widget.chatMatch!),
+      ],
+    );
+  }
+
+  Widget _matchTabButton(String label, int count, int index) {
+    final selected = _matchTab == index;
+    return Expanded(
+      child: InkWell(
+        onTap: () => setState(() => _matchTab = index),
+        borderRadius: BorderRadius.circular(30),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+          decoration: BoxDecoration(
+            color: selected ? const Color(0xFFF2F4F7) : Colors.transparent,
+            borderRadius: BorderRadius.circular(30),
+            border: Border.all(color: selected ? const Color(0xFFF2F4F7) : Ui.line),
+          ),
+          child: Text('$label $count',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: selected ? const Color(0xFF111318) : Ui.muted,
+              fontSize: 14, fontWeight: FontWeight.w900,
+            )),
+        ),
+      ),
+    );
+  }
+
+  Widget _matchEmpty(String message) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 22),
+    child: Center(child: Text(message,
+      textAlign: TextAlign.center,
+      style: TextStyle(color: Ui.muted, fontSize: 12))),
+  );
+
+  Widget _matchChannelTile({
+    required String name,
+    required String url,
+    required String quality,
+    required String detail,
+    bool playing = false,
+  }) {
+    final index = _sources.indexWhere((source) => source.trim() == url.trim());
+    final active = index >= 0 && index == _srcIdx;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 9),
+      child: Material(
+        color: const Color(0xFF14171C),
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: index < 0 ? null : () {
+            setState(() {
+              _srcIdx = index;
+              _attempt = 0;
+              _error = false;
+            });
+            _start();
+          },
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: active ? Ui.red : Ui.line,
+                width: active ? 1.4 : 1,
+              ),
+            ),
+            child: Row(children: [
+              const Text('🇸🇦', style: TextStyle(fontSize: 18)),
+              const SizedBox(width: 11),
+              Expanded(child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
+                  if (detail.isNotEmpty) ...[
+                    const SizedBox(height: 3),
+                    Text(detail, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: Ui.muted, fontSize: 10.5)),
+                  ],
+                ],
+              )),
+              if (quality.isNotEmpty) ...[
+                _matchQuality(quality),
+                const SizedBox(width: 6),
+              ],
+              _matchQuality('FHD'),
+              if (active || playing) ...[
+                const SizedBox(width: 7),
+                Icon(Icons.sensors_rounded, color: Ui.red, size: 17),
+              ],
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _matchQuality(String value) => Container(
+    margin: const EdgeInsets.only(left: 3),
+    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+    decoration: BoxDecoration(
+      border: Border.all(color: Ui.line),
+      borderRadius: BorderRadius.circular(5),
+    ),
+    child: Text(value.toUpperCase(),
+      style: TextStyle(color: Ui.muted, fontSize: 10, fontWeight: FontWeight.w900)),
+  );
 
   /// Opens a suggestion in place of the current player.
   Future<void> _openRelated(PlayerRelated r) async {
