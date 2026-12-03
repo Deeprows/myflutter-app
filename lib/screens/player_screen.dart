@@ -1135,12 +1135,12 @@ class _PlayerScreenState extends State<PlayerScreen>
 
   /// Opens a suggestion in place of the current player.
   void _openRelated(PlayerRelated r) {
+    if (r.onOpen != null) {
+      r.onOpen!.call();
+      return;
+    }
     SupportGate.guard(context, () {
       if (!mounted) return;
-      if (r.onOpen != null) {
-        r.onOpen!.call();
-        return;
-      }
       Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
         builder: (_) => PlayerScreen(
           title: r.title,
