@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../config.dart';
 import '../models/fixture.dart';
 import '../models/live_score.dart';
+import '../models/matchora_event.dart';
 import '../models/push_target.dart';
 import '../models/ticker.dart';
 import '../services/app_memory.dart';
@@ -26,6 +27,7 @@ import '../services/login_gate.dart';
 import 'highlights_screen.dart';
 import 'notifications_screen.dart';
 import 'player_screen.dart';
+import 'match_stream_selector.dart';
 import 'support_browser_screen.dart';
 import '../utils/l10n.dart';
 import '../services/subscription_service.dart';
@@ -43,6 +45,7 @@ class LiveScreen extends StatefulWidget {
 
 class _LiveScreenState extends State<LiveScreen> {
   List<Fixture> _fixtures = const [];
+  List<MatchoraEvent> _matchoraEvents = const [];
   bool _loading = true;
   _Filter _filter = _Filter.all;
   TickerData _ticker = TickerData.empty;
@@ -210,7 +213,12 @@ class _LiveScreenState extends State<LiveScreen> {
     // overwrite a newer one that already arrived.
     final id = remote ? ++_reqId : 0;
 
-    final list = await feed.loadFixtures(remote: remote);
+    final results = await Future.wait([
+      feed.loadFixtures(remote: remote),
+      feed.loadMatchoraSchedule(remote: remote),
+    ]);
+    final list = results[0] as List<Fixture>;
+    final matchoraEvents = results[1] as List<MatchoraEvent>;
 
     if (!mounted) return;
     if (!remote && _fresh) return;
@@ -237,6 +245,7 @@ class _LiveScreenState extends State<LiveScreen> {
 
     setState(() {
       _fixtures = list;
+      _matchoraEvents = matchoraEvents;
       _loading = false;
       _sig = _signature(DateTime.now());
     });
@@ -283,39 +292,46 @@ class _LiveScreenState extends State<LiveScreen> {
     );
   }
 
+  MatchoraEvent? _matchoraFor(Fixture fixture) {
+    String norm(String value) => value.toLowerCase()
+        .replaceAll(RegExp(r'\\b(fc|cf|sc|afc|club)\\b'), '')
+        .replaceAll(RegExp(r'[^a-z0-9]'), '');
+    final home = norm(fixture.home);
+    final away = norm(fixture.away);
+    if (home.isEmpty || away.isEmpty) return null;
+    final candidates = _matchoraEvents.where((event) {
+      final eh = norm(event.home);
+      final ea = norm(event.away);
+      return eh.isNotEmpty && ea.isNotEmpty &&
+          ((eh == home && ea == away) || (eh == away && ea == home));
+    }).toList();
+    if (candidates.isEmpty) return null;
+    candidates.sort((a, b) {
+      final aLive = a.status.toUpperCase() == 'LIVE' || a.status == '1H' || a.status == '2H';
+      final bLive = b.status.toUpperCase() == 'LIVE' || b.status == '1H' || b.status == '2H';
+      if (aLive != bLive) return aLive ? -1 : 1;
+      return b.channels.length.compareTo(a.channels.length);
+    });
+    return candidates.first;
+  }
+
   void _open(Fixture f) {
-    if (!f.hasStream) {
+    final matchora = _matchoraFor(f);
+    if (!f.hasStream && (matchora?.channels.isNotEmpty != true)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('No stream for this match yet'.tr),
-        ),
+        SnackBar(content: Text('No stream for this match yet'.tr)),
       );
       return;
     }
-
     SupportGate.guard(context, () {
       if (!mounted) return;
-
-      final now = DateTime.now();
-      final phase = f.phaseAt(now);
-
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => PlayerScreen(
-            title: f.title,
-            subtitle:
-                '${longDate(f.kickoff.toLocal())} · '
-                '${fmtTime(f.kickoff.toLocal())} '
-                '${tzShort(f.kickoff.toLocal())}'
-                '${f.league.isEmpty ? '' : ' · ${f.league}'}',
-            url: f.url,
-            altUrl: f.hasAlt ? f.altUrl : null,
-              moreUrls: f.moreUrls,
-            isLive: phase == MatchPhase.live,
-            chatMatch: f.title,
-          ),
+      Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => MatchStreamSelector(
+          fixture: f,
+          matchoraChannels: matchora?.channels ?? const [],
+          isLive: f.phaseAt(DateTime.now()) == MatchPhase.live,
         ),
-      );
+      ));
     });
   }
 
@@ -377,6 +393,8 @@ class _LiveScreenState extends State<LiveScreen> {
                 fixture: f,
                 now: n,
                 score: scores[f.id],
+                matchoraCount: _matchoraFor(f)?.channels.length ?? 0,
+                manualCount: f.manualStreams.length,
                 onTap: () => _open(f),
               ),
             ),
