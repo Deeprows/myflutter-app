@@ -82,6 +82,12 @@ enum PushTopic {
     'New matches, 5 minutes before kick-off and when it starts',
     Icons.sports_soccer_rounded,
   ),
+  goals(
+    'goals',
+    'Goal alerts',
+    'When a club scores in a match with goal alerts turned on',
+    Icons.notifications_active_rounded,
+  ),
   highlights(
     'highlights',
     'New highlights',

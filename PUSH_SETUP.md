@@ -102,3 +102,29 @@ run log: it states why.
 Newest first by `date` (and time). Items posted on the same day keep the order
 of the file, so put the newest entry at the top. To control the order inside a
 day add a time: `"date": "2026-10-06 14:30"` or `"date": "2026-10-06", "time": "14:30"`.
+
+## Goal alerts (per match)
+
+A push like "⚽ GOAL! Tottenham Hotspur - Tottenham Hotspur 2 - 1 Fulham • Son 67'"
+is sent every time a club scores, even when the app is closed. Only matches
+you switch on get it: in `assets/data/fixtures.json` add `"goalPush": true`
+to the match (leave it out or use `false` for no goal alerts).
+
+```json
+{ "id": "3", "home": "Tottenham Hotspur", "away": "Fulham", "kickoff": "2026-12-03T21:00:00+01:00", "goalPush": true }
+```
+
+* `.github/workflows/goal-alerts.yml` runs `scripts/goal_alerts.mjs`. When a
+  flagged match is on it checks ESPN's scoreboard (the same feed and name
+  matching as the score on the card) every 30 seconds and sends to the FCM
+  topic `goals`. Needs only the `FIREBASE_SERVICE_ACCOUNT` secret.
+* Users can switch goal alerts off in the app's Notifications sheet ("Goal
+  alerts"). It is on by default for everyone.
+* Matches ESPN does not list under the all-soccer feed: add `"scoreLeague":
+  "eng.1"` (ESPN league code) to the fixture, as for the card score.
+* Test: Actions > **Goal alerts** > Run workflow > `test_goal` = on sends one
+  sample goal notification at once.
+* The last score of each match is kept in Firestore (`goal_state`), so a goal
+  is sent once; a goal switched on mid-match does not replay old goals; a
+  disallowed goal sends nothing.
+

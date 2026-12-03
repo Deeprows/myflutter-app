@@ -26,6 +26,10 @@ class Fixture {
   /// (treated as men's unless the names/league say otherwise).
   final String gender;
 
+  /// `"goalPush": true` in fixtures.json: this match sends a push notification
+  /// every time a club scores (see scripts/goal_alerts.mjs).
+  final bool goalPush;
+
   const Fixture({
     required this.id,
     required this.home,
@@ -40,6 +44,7 @@ class Fixture {
     this.moreUrls = const [],
     this.scoreLeague = '',
     this.gender = '',
+    this.goalPush = false,
   });
 
   String get title => '$home vs $away';
@@ -115,6 +120,8 @@ class Fixture {
         s('altUrl3'),
       ].where((u) => u.isNotEmpty).toList(),
       scoreLeague: s('scoreLeague'),
+      goalPush: const {'true', '1', 'yes', 'on'}
+          .contains('${raw['goalPush'] ?? ''}'.trim().toLowerCase()),
     );
   }
 }

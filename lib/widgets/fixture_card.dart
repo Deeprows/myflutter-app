@@ -281,6 +281,15 @@ class FixtureCard extends StatelessWidget {
                         ),
                       ),
 
+                      if (f.goalPush && !ended) ...[
+                        const SizedBox(width: 5),
+                        Icon(
+                          Icons.notifications_active_rounded,
+                          size: 11,
+                          color: Ui.redSoft,
+                        ),
+                      ],
+
                       if (!f.hasStream && !ended) ...[
                         const SizedBox(width: 6),
                         Text(
