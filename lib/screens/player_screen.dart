@@ -1184,9 +1184,9 @@ class _PlayerScreenState extends State<PlayerScreen>
                   color: Ui.red.withValues(alpha: .13),
                   borderRadius: BorderRadius.circular(99),
                 ),
-                child: const Row(mainAxisSize: MainAxisSize.min, children: [
-                  LiveDot(size: 6),
-                  SizedBox(width: 5),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  const LiveDot(size: 6),
+                  const SizedBox(width: 5),
                   Text('LIVE', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Ui.redSoft)),
                 ]),
               ),
