@@ -923,14 +923,14 @@ bool _sameReplayMatch(Replay replay, Highlight highlight) {
 class _Entry {
   final Replay? replay;
   final Highlight? highlight;
-  final Highlight? shortHighlight;
+  final List<Highlight> shortHighlights;
   final String sport;
-  const _Entry._(this.replay, this.highlight, this.shortHighlight, this.sport);
+  const _Entry._(this.replay, this.highlight, this.shortHighlights, this.sport);
 
-  _Entry.fromReplay(Replay r, {Highlight? short})
-      : this._(r, null, short, r.sport);
+  _Entry.fromReplay(Replay r, {List<Highlight> highlights = const []})
+      : this._(r, null, highlights, r.sport);
   _Entry.fromHighlight(Highlight h, String sport)
-      : this._(null, h, null, sport);
+      : this._(null, h, const [], sport);
 
   DateTime? get time => replay?.kickoff ?? highlight?.date;
   String get title => replay?.title ?? highlight!.title;
