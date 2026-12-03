@@ -14,6 +14,14 @@ import '../theme/app_theme.dart';
 
 /// Opens a channel in the inline TV player. Same-name feeds from the
 /// user's TV JSON, IPTV Nexus and Matchora are grouped as numbered streams.
+String _channelDisplayName(String raw) {
+  var name = raw.replaceAll(RegExp(r'\([^)]*\)'), ' ');
+  name = name.replaceAll(
+      RegExp(r'\b(uhd|4k|fhd|hd|sd|1080p|720p|480p|stream|feed|backup|source|usa|us|uk|gb|arabic|english|international|global)\b', caseSensitive: false), ' ');
+  name = name.replaceAll(RegExp(r'\b\d+\b'), ' ');
+  return name.replaceAll(RegExp(r'\s+'), ' ').trim();
+}
+
 String _channelGroupKey(Channel channel) {
   // Normalize provider naming so ESPN, ESPN USA, ESPN 1, ESPN HD
   // and ESPN (Arabic) belong to one channel family.
@@ -83,7 +91,7 @@ Future<void> openChannelPlayer(
             ? item.qualityLabel
             : item.category.label);
     related.add(PlayerRelated(
-      title: item.name,
+      title: _channelDisplayName(item.name).isEmpty ? item.name : _channelDisplayName(item.name),
       subtitle: detail,
       url: item.url,
       onOpen: () => openChannelPlayer(context, item, replaceCurrent: true),
@@ -122,7 +130,7 @@ Future<void> openChannelPlayer(
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(item.name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                  Text(_channelDisplayName(item.name).isEmpty ? item.name : _channelDisplayName(item.name), maxLines: 1, overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
                   const SizedBox(height: 3),
                   Text(detail, maxLines: 1, overflow: TextOverflow.ellipsis,
