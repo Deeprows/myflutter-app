@@ -1,0 +1,71 @@
+import 'package:flutter/foundation.dart';
+
+class MatchoraChannel {
+  final String name;
+  final String url;
+  final String country;
+  final String language;
+  final String quality;
+  final bool playing;
+  final bool dead;
+
+  const MatchoraChannel({
+    required this.name,
+    required this.url,
+    this.country = '',
+    this.language = '',
+    this.quality = '',
+    this.playing = false,
+    this.dead = false,
+  });
+
+  factory MatchoraChannel.fromJson(Map raw) => MatchoraChannel(
+    name: (raw['name'] ?? 'Unnamed channel').toString().trim(),
+    url: (raw['embed_url'] ?? '').toString().trim(),
+    country: (raw['country'] ?? '').toString().trim(),
+    language: (raw['lang'] ?? '').toString().trim(),
+    quality: (raw['quality'] ?? '').toString().trim(),
+    playing: raw['playing'] == true,
+    dead: raw['dead'] == true,
+  );
+}
+
+class MatchoraEvent {
+  final String id;
+  final String home;
+  final String away;
+  final String league;
+  final String status;
+  final String minute;
+  final String score;
+  final int kickoff;
+  final List<MatchoraChannel> channels;
+
+  const MatchoraEvent({
+    required this.id,
+    required this.home,
+    required this.away,
+    required this.league,
+    required this.status,
+    required this.minute,
+    required this.score,
+    required this.kickoff,
+    required this.channels,
+  });
+
+  factory MatchoraEvent.fromJson(Map raw) => MatchoraEvent(
+    id: (raw['id'] ?? '').toString(),
+    home: (raw['home'] ?? '').toString(),
+    away: (raw['away'] ?? '').toString(),
+    league: (raw['league'] ?? '').toString(),
+    status: (raw['status'] ?? '').toString(),
+    minute: (raw['minute'] ?? '').toString(),
+    score: (raw['score'] ?? '').toString(),
+    kickoff: raw['kickoff'] is num ? (raw['kickoff'] as num).toInt() : 0,
+    channels: (raw['channels'] is List ? raw['channels'] as List : const [])
+      .whereType<Map>()
+      .map(MatchoraChannel.fromJson)
+      .where((c) => c.url.isNotEmpty && !c.dead)
+      .toList(),
+  );
+}
