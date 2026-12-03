@@ -33,6 +33,7 @@ class _MatchChatState extends State<MatchChat> {
   bool _failed = false;
   bool _sending = false;
   bool _joining = false;
+  bool _expanded = false;
   Timer? _poll;
 
   @override
@@ -248,14 +249,21 @@ class _MatchChatState extends State<MatchChat> {
     return Container(
       decoration: BoxDecoration(
         color: Ui.cardDeep,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-        border: Border(top: BorderSide(color: Ui.line)),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Ui.line),
       ),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          _header(),
-          Expanded(child: _body()),
-          if (_ready) _bottom(),
+          InkWell(
+            onTap: () => setState(() => _expanded = !_expanded),
+            borderRadius: BorderRadius.circular(14),
+            child: _header(),
+          ),
+          if (_expanded) ...[
+            SizedBox(height: 270, child: _body()),
+            if (_ready) _bottom(),
+          ],
         ],
       ),
     );
@@ -316,6 +324,11 @@ class _MatchChatState extends State<MatchChat> {
                 ],
               ),
             ),
+          Icon(
+            _expanded ? Icons.keyboard_arrow_down_rounded : Icons.keyboard_arrow_up_rounded,
+            color: Ui.muted,
+            size: 22,
+          ),
         ],
       ),
     );
