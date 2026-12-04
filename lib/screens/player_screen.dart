@@ -1118,18 +1118,6 @@ class _PlayerScreenState extends State<PlayerScreen>
                   ),
                 ),
                 if (widget.movie != null) _watchLaterButton(widget.movie!),
-                if (match)
-                  IconButton(
-                    tooltip: 'Reload player',
-                    onPressed: _reload,
-                    icon: const Icon(Icons.refresh_rounded),
-                  ),
-                if (match)
-                  IconButton(
-                    tooltip: 'Full screen',
-                    onPressed: _toggleLandscape,
-                    icon: const Icon(Icons.fullscreen_rounded),
-                  ),
                 CastButton(
                   target: _castTarget,
                   onCastStarted: _onCastStarted,
@@ -1163,12 +1151,49 @@ class _PlayerScreenState extends State<PlayerScreen>
             ),
           ),
           AspectRatio(aspectRatio: 16 / 9, child: video),
+          if (match) _matchPlayerTools(),
           if (match)
             Expanded(child: _matchBody())
           else if (widget.movie != null)
             Expanded(child: _movieBody())
           else
             Expanded(child: _defaultBody()),
+        ],
+      ),
+    );
+  }
+
+  /// Compact playback actions and guidance directly under the match video.
+  Widget _matchPlayerTools() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 2, 14, 7),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              'Not working? Try another channel. Double-tap the player; tap ⛶ to bypass ads.',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: Ui.muted,
+                fontSize: 10.5,
+                height: 1.2,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+          _IconAction(
+            icon: Icons.refresh_rounded,
+            tooltip: 'Reload player',
+            onTap: _reload,
+          ),
+          const SizedBox(width: 6),
+          _IconAction(
+            icon: Icons.fullscreen_rounded,
+            tooltip: 'Full screen',
+            onTap: _toggleLandscape,
+          ),
         ],
       ),
     );
@@ -1193,8 +1218,6 @@ class _PlayerScreenState extends State<PlayerScreen>
               const SizedBox(height: 12),
               if (_matchTab == 0 && matchora.isEmpty)
                 _matchEmpty('No channels are available for this match')
-              else if (_matchTab == 1 && manual.isEmpty)
-                _matchEmpty('No manually added streams for this match')
               else if (_matchTab == 0)
                 ...matchora.map((channel) => _matchChannelTile(
                   name: channel.name,
