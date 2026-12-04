@@ -44,6 +44,9 @@ class FanPostVideo extends StatefulWidget {
   /// Play when scrolled into view and pause when scrolled away (muted, like
   /// X / Facebook). Only one video plays at a time.
   final bool autoPlayInView;
+
+  /// Thread-page inline videos autoplay with sound; ordinary feed previews stay muted.
+  final bool soundOnAutoplay;
   const FanPostVideo({
     super.key,
     required this.url,
@@ -53,6 +56,7 @@ class FanPostVideo extends StatefulWidget {
     this.onOpenViewer,
     this.viewer = false,
     this.autoPlayInView = true,
+    this.soundOnAutoplay = false,
   });
   @override
   State<FanPostVideo> createState() => _FanPostVideoState();
@@ -263,7 +267,7 @@ window.addEventListener('message', function (e) {
         return;
       }
       await c.setLooping(true);
-      await c.setVolume(widget.viewer || widget.autoPlay || _soundOn ? 1 : 0);
+      await c.setVolume(widget.viewer || widget.autoPlay || _soundOn || (widget.autoPlayInView && widget.soundOnAutoplay) ? 1 : 0);
       c.addListener(_onVpTick);
       final ar = c.value.aspectRatio;
       if (_manualRatio == null && ar.isFinite && ar > 0) {
@@ -291,7 +295,7 @@ window.addEventListener('message', function (e) {
     if (!mounted) return;
     setState(() {});
     // Hand over to the web player (handles referer-locked hosts, odd files).
-    if (wasPlaying || widget.autoPlay) _play(muted: !(widget.viewer || widget.autoPlay));
+    if (wasPlaying || widget.autoPlay) _play(muted: !(widget.viewer || widget.autoPlay || (widget.autoPlayInView && widget.soundOnAutoplay)));
   }
 
   void _applyNativePlay() {
@@ -520,7 +524,7 @@ window.addEventListener('message', function (e) {
       return;
     }
     if (mine && _controller == null && !_userStopped && !_failed) {
-      _play(muted: true);
+      _play(muted: !widget.soundOnAutoplay);
     } else if (!mine && _controller != null) {
       _stop();
     }
