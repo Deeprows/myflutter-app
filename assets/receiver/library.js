@@ -237,8 +237,21 @@
   }
   async function loadCatalogue() {
     try {
-      const d = await getJsonFb(MOVIES_URL, 'data/movies.json');
-      catalogue = (Array.isArray(d) ? d : d.movies || []).filter(m => m && safeUrl(m.url || m.embedUrl || m.streamUrl));
+      let directory = {};
+      try {
+        const r = await fetch(ROOT + 'api_endpoints.json?_r=' + Date.now(), { cache: 'no-store' });
+        if (r.ok) directory = await r.json();
+      } catch (_) {}
+      const providers = (Array.isArray(directory.providers) ? directory.providers : [])
+        .filter(p => p && p.enabled === true && p.adapter === 'deeprowssMovies' && /^https?:\\/\\//i.test(p.url || ''))
+        .sort((a,b) => (Number(a.priority)||100) - (Number(b.priority)||100));
+      const payloads = providers.length
+        ? await Promise.all(providers.map(async p => { try { const r=await fetch(p.url+(p.url.includes('?')?'&':'?')+'_r='+Date.now(),{cache:'no-store'}); return r.ok?await r.json():null; } catch (_) { return null; } }))
+        : [await getJsonFb(MOVIES_URL, 'data/movies.json')];
+      const rows = payloads.filter(Boolean).flatMap(d => Array.isArray(d) ? d : (Array.isArray(d.movies) ? d.movies : []));
+      const unique = new Map();
+      rows.filter(m => m && safeUrl(m.url || m.embedUrl || m.streamUrl)).forEach(m => unique.set(String(m.tmdbId || m.id || m.url || m.title || m.name),m));
+      catalogue = [...unique.values()];
       if (state.view === 'home') renderCatalogueRail();
     } catch (_) { /* catalogue is optional */ }
   }
