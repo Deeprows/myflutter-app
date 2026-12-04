@@ -2,11 +2,9 @@ name: Build Android APK
 
 on:
   push:
-    # Fixture data updates do not require rebuilding the Android app.
-    # The workflow still runs if a push includes any other changed file.
+    # Content JSON is delivered remotely; data submissions never rebuild the Android APK.
     paths-ignore:
-      - 'assets/data/fixtures.json'
-      - 'assets/data/decoder_fixtures.json'
+      - 'assets/data/**'
       - '.github/workflows/build.yml'
   workflow_dispatch:
 
