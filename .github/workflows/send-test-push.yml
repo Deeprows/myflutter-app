@@ -8,7 +8,7 @@ on:
       topic:
         description: 'Topic'
         type: choice
-        options: [kickoff, highlights, movies]
+        options: [kickoff, goals, highlights, movies]
         default: kickoff
       title:
         description: 'Title'
