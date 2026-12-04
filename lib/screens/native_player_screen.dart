@@ -436,6 +436,7 @@ class _NativePlayerScreenState extends State<NativePlayerScreen>
                 CastButton(
                   target: _castTarget,
                   onCastStarted: _onCastStarted,
+                  onCastOptionsOpened: _onCastStarted,
                   color: Colors.white,
                 ),
                 if (multi)
