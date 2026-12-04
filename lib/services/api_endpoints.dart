@@ -148,9 +148,30 @@ class ApiEndpoints {
   }
 
   /// Providers that can be consumed by a parser already included in this APK.
-  List<ApiProviderConfig> providersFor(String adapter) => providers
-      .where((p) => p.enabled && p.adapter == adapter && p.url.isNotEmpty)
-      .toList();
+  ///
+  /// [ApiProviderConfig.fromJson] lower-cases the adapter name, so the match
+  /// must be case-insensitive. A case-sensitive match silently returned
+  /// nothing for camelCase adapters (iptvNexusChannels, matchoraChannels),
+  /// which switched the Nexus and Matchora channels off in the APK.
+  List<ApiProviderConfig> providersFor(String adapter) {
+    final wanted = adapter.toLowerCase();
+    return providers
+        .where((p) => p.enabled && p.adapter == wanted && p.url.isNotEmpty)
+        .toList();
+  }
+
+  /// True unless the directory lists this provider id and marks it disabled.
+  /// A missing or unparsable entry never switches a built-in source off.
+  bool _providerAllowed(String id) {
+    final raw = _data['providers'];
+    if (raw is! List) return true;
+    for (final item in raw) {
+      if (item is Map && (item['id'] ?? '').toString().trim() == id) {
+        return item['enabled'] is bool ? item['enabled'] as bool : true;
+      }
+    }
+    return true;
+  }
 
   String providerUrl(String id, String fallback) {
     final item = provider(id);
@@ -189,8 +210,7 @@ class ApiEndpoints {
 
   bool get matchoraChannelsEnabled =>
       _enabled('matchora', 'channelsEnabled', true) &&
-      (providersFor('matchoraChannels').isNotEmpty ||
-          provider('matchora_channels') == null);
+      _providerAllowed('matchora_channels');
   String get matchoraChannelsUrl => providerUrl('matchora_channels',
       _url('matchora', 'channelsUrl', 'https://matchora.st/api/v1/channels'));
   bool get matchoraScheduleEnabled =>
@@ -207,8 +227,7 @@ class ApiEndpoints {
 
   bool get iptvNexusEnabled =>
       _enabled('iptvNexus', 'enabled', true) &&
-      (providersFor('iptvNexusChannels').isNotEmpty ||
-          provider('iptv_nexus_channels') == null);
+      _providerAllowed('iptv_nexus_channels');
   String get iptvNexusBase =>
       _url('iptvNexus', 'baseUrl', AppConfig.nexusBase)
           .replaceAll(RegExp(r'/+$'), '');
@@ -234,9 +253,7 @@ class ApiEndpoints {
   String get embedMeReferer => _url('embedMe', 'referer', 'https://embedme.st/');
 
   bool get scoresEnabled =>
-      _enabled('scores', 'enabled', true) &&
-      (providersFor('espnScoreboard').isNotEmpty ||
-          provider('espn_scores') == null);
+      _enabled('scores', 'enabled', true) && _providerAllowed('espn_scores');
   String get scoresUrl => providerUrl('espn_scores',
       _url('scores', 'url',
           'https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard'));
