@@ -382,32 +382,66 @@ class FeedService {
   Future<List<Channel>> _loadMatchoraChannels({bool remote = false, bool force = false}) async {
     if (!ApiEndpoints.instance.matchoraChannelsEnabled) return const [];
     final prefs = await SharedPreferences.getInstance();
-    final cachedAt = prefs.getInt(_matchoraCacheAtKey) ?? 0;
-    final cacheFresh = DateTime.now().millisecondsSinceEpoch - cachedAt <
-        const Duration(hours: 6).inMilliseconds;
-    if (remote && (force || !cacheFresh)) {
-      try {
-        final response = await _getFresh(_matchoraUrl,
-            timeout: const Duration(seconds: 20));
-        if (response.statusCode == 200) {
-          final decoded = jsonDecode(utf8.decode(response.bodyBytes));
-          final channels = _parseMatchoraChannels(decoded);
-          if (channels.isNotEmpty) {
-            await prefs.setString(_matchoraCacheKey, jsonEncode(decoded));
-            await prefs.setInt(_matchoraCacheAtKey,
-                DateTime.now().millisecondsSinceEpoch);
-            return channels;
+    final configured = ApiEndpoints.instance.providersFor('matchoraChannels');
+    final sources = configured.isNotEmpty
+        ? configured
+        : <ApiProviderConfig>[
+            ApiProviderConfig(
+              id: 'matchora_channels',
+              name: 'Matchora',
+              category: 'tv',
+              adapter: 'matchoraChannels',
+              responseFormat: 'matchora-channels-v1',
+              url: _matchoraUrl,
+              enabled: true,
+              priority: 10,
+              refreshMinutes: 360,
+            ),
+          ];
+    final result = <Channel>[];
+    for (final source in sources) {
+      final cacheKey = '$_matchoraCacheKey:${source.id}';
+      final cacheAtKey = '$_matchoraCacheAtKey:${source.id}';
+      final cachedAt = prefs.getInt(cacheAtKey) ?? 0;
+      final refreshMinutes = source.refreshMinutes.clamp(2, 1440);
+      final fresh = DateTime.now().millisecondsSinceEpoch - cachedAt <
+          Duration(minutes: refreshMinutes).inMilliseconds;
+      var loaded = false;
+      if (remote && (force || !fresh)) {
+        try {
+          final response = await _getFresh(source.url,
+              timeout: const Duration(seconds: 20));
+          if (response.statusCode == 200) {
+            final body = utf8.decode(response.bodyBytes);
+            final decoded = jsonDecode(body);
+            final channels = _parseMatchoraChannels(decoded);
+            if (channels.isNotEmpty) {
+              await prefs.setString(cacheKey, body);
+              await prefs.setInt(cacheAtKey,
+                  DateTime.now().millisecondsSinceEpoch);
+              result.addAll(channels);
+              loaded = true;
+            }
           }
+        } catch (_) {
+          // Continue with this provider's last successful cached response.
         }
-      } catch (_) {
-        // Fall back to the last successful Matchora response.
+      }
+      if (!loaded) {
+        try {
+          final cached = prefs.getString(cacheKey) ??
+              (source.id == 'matchora_channels'
+                  ? prefs.getString(_matchoraCacheKey)
+                  : null);
+          if (cached != null) result.addAll(_parseMatchoraChannels(jsonDecode(cached)));
+        } catch (_) {}
       }
     }
-    try {
-      final cached = prefs.getString(_matchoraCacheKey);
-      if (cached != null) return _parseMatchoraChannels(jsonDecode(cached));
-    } catch (_) {}
-    return const [];
+    final unique = <String, Channel>{};
+    for (final channel in result) {
+      unique.putIfAbsent(channel.url.trim(), () => channel);
+    }
+    return unique.values.toList();
   }
 
   List<Channel> _parseMatchoraChannels(dynamic payload) {
