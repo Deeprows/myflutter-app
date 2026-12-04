@@ -1126,6 +1126,7 @@ class _FanPostCardState extends State<FanPostCard> {
             key: ValueKey(link),
             url: link,
             inline: true,
+            soundOnAutoplay: widget.openThread,
             // Feed: tap opens the post. Post page: tap opens the full-screen
             // X-style video viewer.
             onTapPreview: widget.openThread ? _thread : null,
