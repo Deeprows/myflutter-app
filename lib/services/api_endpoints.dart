@@ -206,7 +206,8 @@ class ApiEndpoints {
 
   bool get iptvNexusEnabled =>
       _enabled('iptvNexus', 'enabled', true) &&
-      (provider('iptv_nexus_channels')?.enabled ?? true);
+      (providersFor('iptvNexusChannels').isNotEmpty ||
+          provider('iptv_nexus_channels') == null);
   String get iptvNexusBase =>
       _url('iptvNexus', 'baseUrl', AppConfig.nexusBase)
           .replaceAll(RegExp(r'/+$'), '');
