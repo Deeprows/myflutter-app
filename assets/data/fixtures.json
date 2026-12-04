@@ -38,8 +38,8 @@
     "league": "Serie A - Italy",
     "kickoff": "2026-12-04T20:45:00+01:00",
     "duration": 130,
-    "url": "",
-    "altUrl": "",
+    "url": "https://abisnews.com/elevensports1.php",
+    "altUrl": "https://abisnews.com/matchora-embed.php?id=2482273",
     "altUrl2": "",
     "altUrl3": "",
     "homeLogo": "500",
@@ -55,12 +55,12 @@
     "kickoff": "2026-12-04T20:45:00+01:00",
     "duration": 130,
     "url": "https://abisnews.com/abc51.php?p=1",
-    "altUrl": "",
+    "altUrl": "https://streamtp99a.sbs/global1.php?stream=espn2",
     "altUrl2": "",
     "altUrl3": "",
     "homeLogo": "96",
     "awayLogo": "85",
-    "goalPush": false,
+    "goalPush": true,
     "manualStreams": []
   },
   {
@@ -70,8 +70,8 @@
     "league": "Eredivisie - Netherlands",
     "kickoff": "2026-12-04T20:00:00+01:00",
     "duration": 130,
-    "url": "",
-    "altUrl": "",
+    "url": "https://abisnews.com/espn2nl.php",
+    "altUrl": "https://abisnews.com/ondemand-embed.php?url=https%3A%2F%2Fondemand.st%2Fembed%2F%3Fid%3Deredivisie%252F2026-12-04%252Ftel-gro_540p&title=Telstar%20vs%20FC%20Groningen",
     "altUrl2": "",
     "altUrl3": "",
     "homeLogo": "",
@@ -92,7 +92,7 @@
     "altUrl3": "",
     "homeLogo": "62",
     "awayLogo": "48",
-    "goalPush": false,
+    "goalPush": true,
     "manualStreams": []
   },
   {
@@ -108,7 +108,7 @@
     "altUrl3": "",
     "homeLogo": "24884",
     "awayLogo": "27715",
-    "goalPush": false,
+    "goalPush": true,
     "manualStreams": []
   }
 ]
