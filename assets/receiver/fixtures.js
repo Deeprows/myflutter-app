@@ -457,11 +457,23 @@
     rendered = sig;
 
     const chips = $('fxChips');
+    const tools = document.querySelector('#fixturesView .fx-tools');
+    const fixturesView = $('fixturesView');
+    const restoreReplayPosition = () => {
+      if (tools && chips && chips.parentNode) chips.parentNode.insertBefore(tools, chips);
+      if (fixturesView) fixturesView.classList.remove('fx-empty-mode');
+    };
     chips.innerHTML = names.length > 2 ? names.map(n => '<button type="button" class="chip' + (n === league ? ' on' : '') + '" data-l="' + esc(n) + '">' + esc(n) + '</button>').join('') : '';
     $('fxCount').textContent = all.length ? all.length + (all.length === 1 ? ' match' : ' matches') + (live ? ' · ' + live + ' live now' : '') : '';
 
-    if (!loaded) { root.innerHTML = failed ? '<div class="fx-empty">Could not load fixtures.<br>Check your connection and press refresh.</div>' : '<div class="fx-grid"><div class="fx-skel"></div><div class="fx-skel"></div><div class="fx-skel"></div></div>'; return; }
-    if (!list.length) { root.innerHTML = '<div class="fx-empty">No live or upcoming matches right now.<br>New fixtures appear here as soon as they are added.</div>'; return; }
+    if (!loaded) { restoreReplayPosition(); root.innerHTML = failed ? '<div class="fx-empty">Could not load fixtures.<br>Check your connection and press refresh.</div>' : '<div class="fx-grid"><div class="fx-skel"></div><div class="fx-skel"></div><div class="fx-skel"></div></div>'; return; }
+    if (!list.length) {
+      root.innerHTML = '<div class="fx-empty">No live or upcoming matches right now.<br>New fixtures appear here as soon as they are added.</div>';
+      if (tools) root.appendChild(tools);
+      if (fixturesView) fixturesView.classList.add('fx-empty-mode');
+      return;
+    }
+    restoreReplayPosition();
 
     const groups = [], liveList = list.filter(f => cardPhase(f, now) === 'live');
     if (liveList.length) groups.push({ cls: 'live', title: 'Live now', sub: liveList.length + (liveList.length === 1 ? ' match' : ' matches'), items: liveList });
