@@ -5,7 +5,7 @@ on:
     # Content JSON is delivered remotely; data submissions never rebuild the Android APK.
     paths-ignore:
       - 'assets/data/**'
-      - '.github/workflows/build.yml'
+      - '.github/workflows/**'
   workflow_dispatch:
 
 permissions:
