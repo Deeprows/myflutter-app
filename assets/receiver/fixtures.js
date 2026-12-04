@@ -15,14 +15,41 @@
   let fixtures = [], cfg = {}, league = 'All', loaded = false, failed = false, modalOpen = false, rendered = '';
 
   /* ---------- data ---------- */
+  let apiDirectory = {};
+  async function loadApiDirectory() {
+    try {
+      const r = await fetch(ROOT + 'api_endpoints.json?_f=' + Date.now(), { cache: 'no-store' });
+      if (r.ok) apiDirectory = await r.json();
+    } catch (_) {}
+  }
+  function providersFor(adapter) {
+    return (Array.isArray(apiDirectory.providers) ? apiDirectory.providers : [])
+      .filter(p => p && p.enabled === true && p.adapter === adapter &&
+        typeof p.url === 'string' && /^https?:\\/\\//i.test(p.url))
+      .sort((a,b) => (Number(a.priority)||100) - (Number(b.priority)||100));
+  }
+  async function getJsonUrl(url) {
+    try {
+      const r = await fetch(url + (url.includes('?') ? '&' : '?') + '_f=' + Date.now(), { cache: 'no-store' });
+      if (r.ok) return await r.json();
+    } catch (_) {}
+    return null;
+  }
   async function getJson(name) {
     for (const u of [ROOT + name, 'data/' + name, '../data/' + name]) {
-      try {
-        const r = await fetch(u + '?_f=' + Date.now(), { cache: 'no-store' });
-        if (r.ok) return await r.json();
-      } catch (_) {}
+      const data = await getJsonUrl(u);
+      if (data != null) return data;
     }
     return null;
+  }
+  async function providerPayloads(adapter, fallbackName) {
+    const sources = providersFor(adapter);
+    if (sources.length) {
+      const rows = await Promise.all(sources.map(p => getJsonUrl(p.url)));
+      return rows.filter(x => x != null);
+    }
+    const legacy = await getJson(fallbackName);
+    return legacy == null ? [] : [legacy];
   }
   function parse(raw) {
     if (!raw || typeof raw !== 'object') return null;
@@ -48,10 +75,15 @@
     };
   }
   async function load() {
-    const [list, conf] = await Promise.all([getJson('fixtures.json'), getJson('app_config.json')]);
+    await loadApiDirectory();
+    const [lists, conf] = await Promise.all([providerPayloads('deeprowssFixtures', 'fixtures.json'), getJson('app_config.json')]);
     if (conf) cfg = conf;
-    if (Array.isArray(list)) { fixtures = list.map(parse).filter(Boolean); loaded = true; failed = false; }
-    else if (!loaded) failed = true;
+    const list = lists.flatMap(x => Array.isArray(x) ? x : (Array.isArray(x.fixtures) ? x.fixtures : []));
+    if (list.length) {
+      const unique = new Map();
+      list.map(parse).filter(Boolean).forEach(f => unique.set(f.id, f));
+      fixtures = [...unique.values()]; loaded = true; failed = false;
+    } else if (!loaded) failed = true;
     render(false);
     espnLoad(false);
   }
@@ -194,9 +226,10 @@
     if (!force && now - espnAt < scorePollMs()) return;
     espnBusy = true;
     try {
-      const base = scoreFeedUrl();
+      const configured = providersFor('espnScoreboard');
+      const bases = configured.length ? configured.map(p => p.url) : [scoreFeedUrl()];
       const dates = scoreDates(list);
-      const boards = await Promise.all(dates.map(d => fetchScoreboard(base,d)));
+      const boards = await Promise.all(bases.flatMap(base => dates.map(d => fetchScoreboard(base,d))));
       const seen = new Set(), events = [];
       boards.forEach(board => board.forEach(raw => {
         if (!raw || (raw.id && seen.has(raw.id))) return;
@@ -205,7 +238,7 @@
         if (parsed) events.push(parsed);
       }));
       const found = matchScoreEvents(list, events);
-      if (base.includes('/all/')) {
+      for (const base of bases.filter(url => url.includes('/all/'))) {
         for (const f of list) {
           const leagueCode = String(f.scoreLeague || '').trim();
           if (found.has(f.id) || !leagueCode) continue;
