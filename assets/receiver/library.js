@@ -243,7 +243,7 @@
         if (r.ok) directory = await r.json();
       } catch (_) {}
       const providers = (Array.isArray(directory.providers) ? directory.providers : [])
-        .filter(p => p && p.enabled === true && p.adapter === 'deeprowssMovies' && /^https?:\\/\\//i.test(p.url || ''))
+        .filter(p => p && p.enabled === true && p.adapter === 'deeprowssMovies' && /^https?:\/\//i.test(p.url || ''))
         .sort((a,b) => (Number(a.priority)||100) - (Number(b.priority)||100));
       const payloads = providers.length
         ? await Promise.all(providers.map(async p => { try { const r=await fetch(p.url+(p.url.includes('?')?'&':'?')+'_r='+Date.now(),{cache:'no-store'}); return r.ok?await r.json():null; } catch (_) { return null; } }))
