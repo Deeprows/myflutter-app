@@ -293,7 +293,7 @@ Future<void> sendToReceiver(BuildContext context, CastTarget target) async {
     decoderToast(context, 'This item has no valid web address to send.');
     return;
   }
-  if (!await PremiumGate.consumeReceiverAccess(context) || !context.mounted) return;
+  if (!await PremiumGate.allowCast(context) || !context.mounted) return;
   final mirror = DeeprowssMirrorService.instance;
   if (mirror.running && mirror.usingQrPairing) {
     final kind = target.kind == StreamKind.invalid ? StreamKind.embed : target.kind;
@@ -302,6 +302,7 @@ Future<void> sendToReceiver(BuildContext context, CastTarget target) async {
       backupUrl: target.backup?.url, backupKind: target.backup?.kind);
     if (!context.mounted) return;
     if (!ok) { decoderToast(context, mirror.error ?? 'Could not send this video.'); return; }
+    if (!await PremiumGate.consumeCast(context) || !context.mounted) return;
     await Navigator.of(context).push<void>(MaterialPageRoute(
       builder: (_) => const DecoderReceiverPage(),
     ));
