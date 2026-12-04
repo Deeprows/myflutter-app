@@ -624,7 +624,7 @@
   function providersFor(adapter) {
     return (Array.isArray(apiDirectory.providers) ? apiDirectory.providers : [])
       .filter(p => p && p.enabled === true && p.adapter === adapter &&
-        typeof p.url === 'string' && /^https?:\\/\\//i.test(p.url))
+        typeof p.url === 'string' && /^https?:\/\//i.test(p.url))
       .sort((x,y) => (Number(x.priority)||100) - (Number(y.priority)||100));
   }
   async function loadApiDirectory() {
