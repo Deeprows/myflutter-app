@@ -23,10 +23,7 @@ class NexusService {
 
   static const _file = 'nexus_channels.json';
 
-  Uri get _uri {
-    final base = ApiEndpoints.instance.iptvNexusBase;
-    return Uri.parse('$base${ApiEndpoints.instance.iptvNexusPath}');
-  }
+  Uri get _uri => Uri.parse(ApiEndpoints.instance.iptvNexusUrl);
 
   Future<File> _cacheFile() async {
     final dir = await getApplicationSupportDirectory();
