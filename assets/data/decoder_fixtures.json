@@ -52,8 +52,8 @@
     "altUrl": "",
     "altUrl2": "",
     "altUrl3": "",
-    "homeLogo": "",
-    "awayLogo": ""
+    "homeLogo": "542",
+    "awayLogo": "540"
   },
   {
     "id": "5",
@@ -66,8 +66,8 @@
     "altUrl": "",
     "altUrl2": "",
     "altUrl3": "",
-    "homeLogo": "",
-    "awayLogo": ""
+    "homeLogo": "157",
+    "awayLogo": "185"
   },
   {
     "id": "6",
@@ -80,8 +80,8 @@
     "altUrl": "",
     "altUrl2": "",
     "altUrl3": "",
-    "homeLogo": "",
-    "awayLogo": ""
+    "homeLogo": "500",
+    "awayLogo": "497"
   },
   {
     "id": "7",
@@ -94,8 +94,8 @@
     "altUrl": "",
     "altUrl2": "",
     "altUrl3": "",
-    "homeLogo": "",
-    "awayLogo": ""
+    "homeLogo": "96",
+    "awayLogo": "85"
   },
   {
     "id": "8",
@@ -109,7 +109,7 @@
     "altUrl2": "",
     "altUrl3": "",
     "homeLogo": "",
-    "awayLogo": ""
+    "awayLogo": "202"
   },
   {
     "id": "9",
@@ -122,8 +122,8 @@
     "altUrl": "",
     "altUrl2": "",
     "altUrl3": "",
-    "homeLogo": "",
-    "awayLogo": ""
+    "homeLogo": "62",
+    "awayLogo": "48"
   },
   {
     "id": "10",
@@ -136,7 +136,7 @@
     "altUrl": "",
     "altUrl2": "",
     "altUrl3": "",
-    "homeLogo": "",
+    "homeLogo": "293",
     "awayLogo": ""
   }
 ]
