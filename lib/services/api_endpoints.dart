@@ -105,12 +105,13 @@ class ApiEndpoints {
   bool get iptvNexusEnabled => _enabled('iptvNexus', 'enabled', true);
   String get iptvNexusBase => _url('iptvNexus', 'baseUrl', AppConfig.nexusBase)
       .replaceAll(RegExp(r'/+$'), '');
-  String get iptvNexusPath => _url('iptvNexus', 'channelsPath',
-      AppConfig.nexusOnlinePath);
+  String get iptvNexusPath {
+    final value = _section('iptvNexus')['channelsPath'];
+    final path = value is String ? value.trim() : '';
+    return path.startsWith('/') ? path : AppConfig.nexusOnlinePath;
+  }
   int get iptvNexusRefreshMinutes =>
       _minutes('iptvNexus', 'refreshMinutes', AppConfig.nexusRefreshMinutes);
-  bool get iptvNexusHideNsfw =>
-      _enabled('iptvNexus', 'hideNsfw', AppConfig.nexusHideNsfw);
 
   bool get embedMeEnabled => _enabled('embedMe', 'enabled', true);
   String get embedMeGamesUrl => _url('embedMe', 'gamesUrl',
