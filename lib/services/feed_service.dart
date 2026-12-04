@@ -445,34 +445,101 @@ class FeedService {
   }
 
   List<Channel> _parseMatchoraChannels(dynamic payload) {
-    if (payload is! Map || payload['channels'] is! List) return const [];
+    // Matchora's response has appeared in grouped and flat forms. Accept both
+    // so an API response-format variation cannot make the entire catalogue
+    // disappear from the Android app.
+    dynamic root = payload;
+    if (root is Map && root['data'] is Map) root = root['data'];
+    final rawGroups = root is List
+        ? root
+        : root is Map && root['channels'] is List
+            ? root['channels'] as List
+            : root is Map && root['data'] is List
+                ? root['data'] as List
+                : const [];
+
     final result = <Channel>[];
-    for (final group in payload['channels'] as List) {
-      if (group is! Map || group['feeds'] is! List) continue;
-      final groupName = (group['name'] ?? '').toString().trim();
-      final countries = group['countries'] is List
-          ? (group['countries'] as List).map((e) => e.toString()).toList()
+
+    void addFeed(Map item, {String groupName = '', List<String> countries = const [], String groupQuality = ''}) {
+      final url = (item['embed_url'] ??
+              item['url'] ??
+              item['stream_url'] ??
+              item['player_url'] ??
+              item['iframe_url'] ??
+              '')
+          .toString()
+          .trim();
+      final label = (item['label'] ?? item['name'] ?? groupName).toString().trim();
+      if (url.isEmpty || label.isEmpty) return;
+
+      final country = (item['country'] ??
+              (countries.isNotEmpty ? countries.first : ''))
+          .toString()
+          .trim();
+      final quality = (item['quality'] ?? groupQuality).toString().trim();
+      final segments = Uri.tryParse(url)?.pathSegments ?? const <String>[];
+      final id = segments.isEmpty ? url : segments.last;
+      result.add(Channel(
+        id: 'matchora:$id',
+        name: label,
+        url: url,
+        category: ChannelCategory.sports,
+        country: country.isEmpty ? null : country,
+        quality: quality.isEmpty ? null : quality,
+        referer: ApiEndpoints.instance.matchoraReferer,
+      ));
+    }
+
+    for (final rawGroup in rawGroups) {
+      if (rawGroup is! Map) continue;
+      final groupName = (rawGroup['name'] ??
+              rawGroup['title'] ??
+              rawGroup['channel'] ??
+              '')
+          .toString()
+          .trim();
+      final countries = rawGroup['countries'] is List
+          ? (rawGroup['countries'] as List).map((e) => e.toString()).toList()
           : const <String>[];
-      for (final item in group['feeds'] as List) {
-        if (item is! Map) continue;
-        final url = (item['embed_url'] ?? '').toString().trim();
-        final label = (item['label'] ?? groupName).toString().trim();
-        if (url.isEmpty || label.isEmpty) continue;
-        final country = (item['country'] ??
-            (countries.isNotEmpty ? countries.first : '')).toString();
-        final quality = (item['quality'] ?? group['quality'] ?? '').toString().trim();
-        final segments = Uri.tryParse(url)?.pathSegments ?? const <String>[];
-        final id = segments.isEmpty ? url : segments.last;
-        result.add(Channel(
-          id: 'matchora:$id', name: label, url: url,
-          category: ChannelCategory.sports,
-          country: country.isEmpty ? null : country,
-          quality: quality.isEmpty ? null : quality,
-          referer: ApiEndpoints.instance.matchoraReferer,
-        ));
+      final groupQuality = (rawGroup['quality'] ?? '').toString().trim();
+
+      final feeds = rawGroup['feeds'] is List
+          ? rawGroup['feeds'] as List
+          : rawGroup['streams'] is List
+              ? rawGroup['streams'] as List
+              : rawGroup['sources'] is List
+                  ? rawGroup['sources'] as List
+                  : rawGroup['channels'] is List
+                      ? rawGroup['channels'] as List
+                      : null;
+
+      if (feeds != null) {
+        for (final item in feeds) {
+          if (item is Map) {
+            addFeed(
+              item,
+              groupName: groupName,
+              countries: countries,
+              groupQuality: groupQuality,
+            );
+          }
+        }
+      } else {
+        // Flat channel records use their own name and stream URL.
+        addFeed(
+          rawGroup,
+          groupName: groupName,
+          countries: countries,
+          groupQuality: groupQuality,
+        );
       }
     }
-    return result;
+
+    final unique = <String, Channel>{};
+    for (final channel in result) {
+      unique.putIfAbsent(channel.url.trim(), () => channel);
+    }
+    return unique.values.toList();
   }
 
   /// Your own channels first, followed by IPTV Nexus and Matchora feeds.
