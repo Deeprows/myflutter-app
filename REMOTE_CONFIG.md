@@ -130,6 +130,7 @@ Every entry in `providers` has these fields:
 - `embedMeGames` — EmbedMe games/match-stream response format
 - `espnScoreboard` — ESPN-compatible scoreboard response; multiple feeds are queried and their results combined
 - `matchoraReplays` — Matchora-compatible replay response with a `replays` array and optional `next` cursor
+- `matchoraSchedule` — Matchora multi-sport schedule response with an `events` array; the receiver Basketball page filters `sport: Basketball` and opens the returned match embed
 
 ### Adding another provider
 
@@ -186,6 +187,7 @@ directory as the Flutter app for supported receiver adapters:
 - ESPN-compatible scoreboards (`espnScoreboard`), queried across all enabled feeds and combined before matching.
 - Deeprowss movie catalogue arrays (`deeprowssMovies`), combined by movie ID or URL.
 - Matchora-compatible replay pages (`matchoraReplays`), using the provider's pagination cursor.
+- Matchora multi-sport schedule (`matchoraSchedule`): the receiver now has a dedicated Basketball home tile and schedule page, filters basketball events by their `sport` field, shows live/upcoming status, scores, league and channel counts, and opens the Matchora match embed.
 
 The Android TV receiver opens the hosted receiver website, so it receives receiver
 updates through the GitHub Pages deployment; changing the JSON directory does not
