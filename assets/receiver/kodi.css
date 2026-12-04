@@ -899,7 +899,15 @@ html.tv .hw-step small,html.tv .hw-tile span,html.tv .hw-hero>p{font-size:15px}
 
 /* Football replays page */
 #fixturesView .fx-tools{display:flex;justify-content:flex-end;margin:0 0 12px}
-#fixturesView .fx-replays{display:inline-flex;align-items:center;gap:8px;border:1px solid #27beeb70;border-radius:999px;padding:10px 18px;background:linear-gradient(135deg,#19b8e8,#087eaf);color:#04131b;font-weight:800;font-size:14px;cursor:pointer;box-shadow:0 8px 24px #00aadc29}
+#fixturesView .fx-replays{position:relative;isolation:isolate;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;gap:11px;border:2px solid #70d8ff;border-radius:999px;padding:17px 34px;background:linear-gradient(135deg,#22c8f4 0%,#0796ca 55%,#087eaf 100%);color:#03131d;font-weight:900;font-size:19px;letter-spacing:.02em;cursor:pointer;box-shadow:0 0 0 4px #159edb35,0 10px 30px #00aadc55;transition:transform .2s ease,box-shadow .2s ease;animation:fxReplayPulse 2.1s ease-in-out infinite}
+#fixturesView .fx-replays::after{content:"";position:absolute;z-index:-1;inset:-30% auto -30% -45%;width:34%;transform:skewX(-22deg);background:linear-gradient(90deg,transparent,#ffffff9c,transparent);animation:fxReplayShine 3s ease-in-out infinite}
+#fixturesView .fx-replays span{font-size:21px}
+#fixturesView .fx-replays:hover,#fixturesView .fx-replays:focus-visible{transform:translateY(-2px) scale(1.035);box-shadow:0 0 0 5px #159edb45,0 14px 34px #00aadc70;outline:none}
+#fixturesView.fx-empty-mode .fx-tools{justify-content:center;margin:22px 0 30px}
+#fixturesView.fx-empty-mode .fx-empty{padding:60px 18px 0}
+@keyframes fxReplayPulse{0%,100%{box-shadow:0 0 0 4px #159edb30,0 10px 26px #00aadc40;transform:scale(1)}50%{box-shadow:0 0 0 8px #159edb18,0 13px 34px #00aadc70;transform:scale(1.035)}}
+@keyframes fxReplayShine{0%,35%{left:-45%}70%,100%{left:125%}}
+@media(prefers-reduced-motion:reduce){#fixturesView .fx-replays,#fixturesView .fx-replays::after{animation:none!important;transition:none!important}}
 
 /* Matchora replay API feed controls and match cards */
 
