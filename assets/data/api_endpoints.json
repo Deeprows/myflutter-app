@@ -136,6 +136,17 @@
       "enabled": true,
       "priority": 10,
       "refreshMinutes": 1
+    },
+    {
+      "id": "matchora_replays",
+      "name": "Matchora Replays",
+      "category": "highlights",
+      "adapter": "matchoraReplays",
+      "responseFormat": "matchora-replays-v1",
+      "url": "https://matchora.st/api/v1/replays",
+      "enabled": true,
+      "priority": 10,
+      "refreshMinutes": 5
     }
   ]
 }
