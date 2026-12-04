@@ -198,6 +198,35 @@ await call("/sub/admin", form({ token: "adm", install_id: ID3, days: "0" }));
 assert.equal((await (await call(`/sub/status?install=${ID3}`)).json()).active, false);
 assert.equal((await call("/sub/admin?token=adm")).status, 200);
 
+// 10b. five successful screen-cast sessions are allowed each UTC day.
+const CAST_DAILY = "cafebabecafebabecafebabecafebabe";
+j = await (await post("/sub/cast-access", { install_id: CAST_DAILY, action: "check" })).json();
+assert.equal(j.allowed, true);
+assert.equal(j.used, 0);
+assert.equal(j.remaining, 5);
+for (let n = 1; n <= 5; n++) {
+  j = await (await post("/sub/cast-access", { install_id: CAST_DAILY, action: "consume" })).json();
+  assert.equal(j.allowed, true);
+  assert.equal(j.used, n);
+  assert.equal(j.remaining, 5 - n);
+}
+j = await (await post("/sub/cast-access", { install_id: CAST_DAILY, action: "check" })).json();
+assert.equal(j.allowed, false);
+assert.equal(j.remaining, 0);
+j = await (await post("/sub/cast-access", { install_id: CAST_DAILY, action: "consume" })).json();
+assert.equal(j.allowed, false, "a sixth cast is blocked on the same UTC day");
+const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+const CAST_NEXT_DAY = "deadc0dedeadc0dedeadc0dedeadc0de";
+sqlite.prepare("INSERT INTO cast_daily_trials (owner_id, day_utc, slot, created_at) VALUES (?, ?, ?, ?)")
+  .run(CAST_NEXT_DAY, yesterday, 1, Date.now() - 86400000);
+j = await (await post("/sub/cast-access", { install_id: CAST_NEXT_DAY, action: "check" })).json();
+assert.equal(j.allowed, true, "a new UTC day gets a fresh five-session allowance");
+assert.equal(j.used, 0);
+assert.equal(j.remaining, 5);
+const CAST_GUEST = "bada55bada55bada55bada55bada55ba";
+j = await (await post("/sub/cast-access-guest", { install_id: CAST_GUEST, action: "consume" })).json();
+assert.equal(j.allowed, true, "guest installs can use the same daily free-cast allowance");
+
 // 11. shared three-title movie trial (app account + receiver visitor)
 const TRIAL_APP = "1234567890abcdef1234567890abcdef";
 const TRIAL_DEVICE = "abcdef1234567890abcdef1234567890";
