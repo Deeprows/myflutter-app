@@ -132,6 +132,192 @@ class FeedService {
 
   final _nexus = NexusService();
 
+  static const _embedMeUrl = 'https://embedme.st/api/v1/games.php?limit=100';
+  static const _embedMeCacheKey = 'cache_embedme_games';
+  static const _embedMeCacheAtKey = 'cache_embedme_games_at';
+
+  /// Adds only EmbedMe streams for games that match fixtures published by
+  /// Deeprowss. The API may return many unrelated sports/events; those are
+  /// deliberately excluded.
+  Future<List<Channel>> _loadEmbedMeChannels({
+    required List<Fixture> fixtures,
+    bool remote = false,
+    bool force = false,
+  }) async {
+    if (fixtures.isEmpty) return const [];
+    final prefs = await SharedPreferences.getInstance();
+    final cachedAt = prefs.getInt(_embedMeCacheAtKey) ?? 0;
+    final cacheFresh = DateTime.now().millisecondsSinceEpoch - cachedAt <
+        const Duration(minutes: 2).inMilliseconds;
+
+    if (remote && (force || !cacheFresh)) {
+      try {
+        final response = await _getFresh(
+          _embedMeUrl,
+          timeout: const Duration(seconds: 20),
+        );
+        if (response.statusCode == 200 && response.bodyBytes.isNotEmpty) {
+          final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+          if (_embedMeItems(decoded) != null) {
+            await prefs.setString(_embedMeCacheKey, jsonEncode(decoded));
+            await prefs.setInt(
+              _embedMeCacheAtKey,
+              DateTime.now().millisecondsSinceEpoch,
+            );
+            return _parseEmbedMeChannels(decoded, fixtures);
+          }
+        }
+      } catch (_) {
+        // Use the last successful API response below.
+      }
+    }
+
+    try {
+      final cached = prefs.getString(_embedMeCacheKey);
+      if (cached != null) {
+        return _parseEmbedMeChannels(jsonDecode(cached), fixtures);
+      }
+    } catch (_) {}
+    return const [];
+  }
+
+  List<dynamic>? _embedMeItems(dynamic payload) {
+    if (payload is List) return payload;
+    if (payload is Map && payload['data'] is List) {
+      return payload['data'] as List;
+    }
+    if (payload is Map && payload['games'] is List) {
+      return payload['games'] as List;
+    }
+    return null;
+  }
+
+  String _normaliseTeam(String value) {
+    var name = value.toLowerCase().trim();
+    const accents = {
+      'á':'a','à':'a','â':'a','ä':'a','ã':'a',
+      'é':'e','è':'e','ê':'e','ë':'e',
+      'í':'i','ì':'i','î':'i','ï':'i',
+      'ó':'o','ò':'o','ô':'o','ö':'o','õ':'o',
+      'ú':'u','ù':'u','û':'u','ü':'u',
+      'ñ':'n','ç':'c','ý':'y','ÿ':'y',
+    };
+    accents.forEach((from, to) => name = name.replaceAll(from, to));
+    name = name.replaceAll(
+      RegExp(r'\\b(?:football club|soccer club|fc|cf|afc|sc|ac)\\b'),
+      ' ',
+    );
+    name = name.replaceAll(RegExp(r'[^a-z0-9]'), '');
+    const aliases = {
+      'parissaintgermain':'psg',
+      'manchesterunited':'manutd',
+      'manutd':'manutd',
+      'manchesterutd':'manutd',
+      'manchestercity':'mancity',
+      'wolves':'wolverhampton',
+      'wolverhamptonwanderers':'wolverhampton',
+      'internazionale':'inter',
+      'intermilan':'inter',
+      'atleticomadrid':'atleticomadrid',
+      'athleticclub':'athleticbilbao',
+      'athleticbilbao':'athleticbilbao',
+    };
+    return aliases[name] ?? name;
+  }
+
+  bool _sameTeam(String a, String b) {
+    final left = _normaliseTeam(a), right = _normaliseTeam(b);
+    return left.isNotEmpty && left == right;
+  }
+
+  bool _matchesPostedFixture(Map game, List<Fixture> fixtures) {
+    final home = game['home'] is Map
+        ? (game['home']['name'] ?? '').toString()
+        : '';
+    final away = game['away'] is Map
+        ? (game['away']['name'] ?? '').toString()
+        : '';
+    if (home.isEmpty || away.isEmpty) return false;
+
+    DateTime? start;
+    final rawStart = (game['start_at'] ?? '').toString();
+    if (rawStart.isNotEmpty) start = DateTime.tryParse(rawStart)?.toUtc();
+
+    return fixtures.any((fixture) {
+      final sameTeams =
+          (_sameTeam(fixture.home, home) && _sameTeam(fixture.away, away)) ||
+          (_sameTeam(fixture.home, away) && _sameTeam(fixture.away, home));
+      if (!sameTeams) return false;
+      if (start == null) return true;
+      final difference = start!.difference(fixture.kickoff.toUtc()).abs();
+      // Allow timezone/feed scheduling differences, but not another meeting
+      // between the same clubs on a different date.
+      return difference <= const Duration(hours: 18);
+    });
+  }
+
+  List<Channel> _parseEmbedMeChannels(dynamic payload, List<Fixture> fixtures) {
+    final games = _embedMeItems(payload);
+    if (games == null) return const [];
+    final result = <Channel>[];
+    final seenUrls = <String>{};
+
+    for (final raw in games) {
+      if (raw is! Map || !_matchesPostedFixture(raw, fixtures)) continue;
+
+      final home = raw['home'] is Map ? raw['home'] as Map : const {};
+      final away = raw['away'] is Map ? raw['away'] as Map : const {};
+      final homeName = (home['name'] ?? '').toString().trim();
+      final awayName = (away['name'] ?? '').toString().trim();
+      final gameId = (raw['id'] ?? raw['external_id'] ?? '').toString().trim();
+      final embed = raw['embed'] is Map ? raw['embed'] as Map : const {};
+      if (embed['available'] == false) continue;
+
+      final streams = <Map>[];
+      if (raw['streams'] is List) {
+        for (final item in raw['streams'] as List) {
+          if (item is Map) streams.add(item);
+        }
+      }
+      if (streams.isEmpty && (embed['url'] ?? '').toString().trim().isNotEmpty) {
+        streams.add({'url': embed['url'], 'label': 'Stream'});
+      }
+
+      final fixture = fixtures.firstWhere(
+        (f) =>
+            (_sameTeam(f.home, homeName) && _sameTeam(f.away, awayName)) ||
+            (_sameTeam(f.home, awayName) && _sameTeam(f.away, homeName)),
+      );
+      final logo = (home['logo'] ?? '').toString().trim().isNotEmpty
+          ? home['logo'].toString().trim()
+          : ((away['logo'] ?? '').toString().trim().isNotEmpty
+              ? away['logo'].toString().trim()
+              : null);
+
+      var streamIndex = 0;
+      for (final stream in streams) {
+        final url = (stream['player_url'] ?? stream['url'] ?? '').toString().trim();
+        if (url.isEmpty || !seenUrls.add(url)) continue;
+        streamIndex++;
+        final label = (stream['label'] ?? stream['language'] ?? '').toString().trim();
+        final title = label.isEmpty
+            ? fixture.title
+            : '${fixture.title} · $label';
+        final quality = (stream['quality'] ?? '').toString().trim();
+        result.add(Channel(
+          id: 'embedme:${gameId.isEmpty ? fixture.id : gameId}:$streamIndex',
+          name: title,
+          url: url,
+          category: ChannelCategory.sports,
+          logo: logo,
+          quality: quality.isEmpty ? null : quality,
+          referer: 'https://embedme.st/',
+        ));
+      }
+    }
+    return result;
+  }
+
   static const _matchoraUrl = 'https://matchora.st/api/v1/channels';
   static const _matchoraScheduleUrl = 'https://matchora.st/api/v1/schedule?watchable=1';
   static const _matchoraScheduleCacheKey = 'cache_matchora_schedule';
@@ -261,7 +447,13 @@ class FeedService {
     if (remote && _nexus.lastFailed) lastRemoteFailed = true;
     final existing = mergeChannels(own, nexus);
     final matchora = await _loadMatchoraChannels(remote: remote, force: force);
-    return mergeChannels(existing, matchora);
+    final fixtures = await loadFixtures(remote: remote);
+    final embedMe = await _loadEmbedMeChannels(
+      fixtures: fixtures,
+      remote: remote,
+      force: force,
+    );
+    return mergeChannels(mergeChannels(existing, matchora), embedMe);
   }
 
   Future<List<Movie>> loadMovies({bool remote = false}) async {
