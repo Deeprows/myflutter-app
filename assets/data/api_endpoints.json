@@ -36,5 +36,106 @@
     "enabled": true,
     "pollSeconds": 45,
     "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard"
-  }
+  },
+  "providers": [
+    {
+      "id": "fixtures_primary",
+      "name": "Deeprowss Fixtures",
+      "category": "fixtures",
+      "adapter": "deeprowssFixtures",
+      "responseFormat": "json-array",
+      "url": "https://raw.githubusercontent.com/Deeprows/myflutter-app/main/assets/data/fixtures.json",
+      "enabled": true,
+      "priority": 1,
+      "refreshMinutes": 5
+    },
+    {
+      "id": "highlights_primary",
+      "name": "Deeprowss Highlights",
+      "category": "highlights",
+      "adapter": "deeprowssHighlights",
+      "responseFormat": "json-array",
+      "url": "https://raw.githubusercontent.com/Deeprows/myflutter-app/main/assets/data/highlights.json",
+      "enabled": true,
+      "priority": 1,
+      "refreshMinutes": 15
+    },
+    {
+      "id": "movies_primary",
+      "name": "Deeprowss Movies",
+      "category": "movies",
+      "adapter": "deeprowssMovies",
+      "responseFormat": "json-array",
+      "url": "https://raw.githubusercontent.com/Deeprows/myflutter-app/main/assets/data/movies.json",
+      "enabled": true,
+      "priority": 1,
+      "refreshMinutes": 30
+    },
+    {
+      "id": "tv_primary",
+      "name": "My TV Channels",
+      "category": "tv",
+      "adapter": "deeprowssChannels",
+      "responseFormat": "json-array",
+      "url": "https://raw.githubusercontent.com/Deeprows/myflutter-app/main/assets/data/tv.json",
+      "enabled": true,
+      "priority": 1,
+      "refreshMinutes": 30
+    },
+    {
+      "id": "matchora_channels",
+      "name": "Matchora Channel Catalogue",
+      "category": "tv",
+      "adapter": "matchoraChannels",
+      "responseFormat": "matchora-channels-v1",
+      "url": "https://matchora.st/api/v1/channels",
+      "enabled": true,
+      "priority": 10,
+      "refreshMinutes": 30
+    },
+    {
+      "id": "matchora_schedule",
+      "name": "Matchora Match Schedule",
+      "category": "fixtures",
+      "adapter": "matchoraSchedule",
+      "responseFormat": "matchora-schedule-v1",
+      "url": "https://matchora.st/api/v1/schedule?watchable=1",
+      "enabled": true,
+      "priority": 10,
+      "refreshMinutes": 2
+    },
+    {
+      "id": "iptv_nexus_channels",
+      "name": "IPTV Nexus Channels",
+      "category": "tv",
+      "adapter": "iptvNexusChannels",
+      "responseFormat": "iptv-nexus-channel-list",
+      "url": "https://dearbulut.github.io/iptv/api/v1/channels.online.json",
+      "enabled": true,
+      "priority": 20,
+      "refreshMinutes": 180
+    },
+    {
+      "id": "embedme_games",
+      "name": "EmbedMe Match Streams",
+      "category": "matchStreams",
+      "adapter": "embedMeGames",
+      "responseFormat": "embedme-games-v1",
+      "url": "https://embedme.st/api/v1/games.php?limit=100",
+      "enabled": true,
+      "priority": 20,
+      "refreshMinutes": 2
+    },
+    {
+      "id": "espn_scores",
+      "name": "ESPN Live Scores",
+      "category": "scores",
+      "adapter": "espnScoreboard",
+      "responseFormat": "espn-scoreboard-v1",
+      "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard",
+      "enabled": true,
+      "priority": 10,
+      "refreshMinutes": 1
+    }
+  ]
 }
