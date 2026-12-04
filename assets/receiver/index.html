@@ -351,6 +351,10 @@ html.tv .card:focus{transform:scale(1.06);z-index:2}html.tv .card:focus .poster{
       <svg viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M17 2l-5 5-5-5"/></svg>
       <b>TV Channels</b><small>Live channels from around the world</small>
     </button>
+    <button class="tile" id="goBasketball" type="button" data-go="basketball">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c4 4 4 14 0 18M12 3c-4 4-4 14 0 18"/></svg>
+      <b>Basketball</b><small>Live and upcoming basketball games</small>
+    </button>
     <button class="tile" id="goConnect" type="button" data-go="connect">
       <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M17 20h4M20 17v3"/></svg>
       <b>Connect with App</b><small>Scan the QR code with your phone</small>
@@ -693,7 +697,7 @@ html.tv .card:focus{transform:scale(1.06);z-index:2}html.tv .card:focus .poster{
   (() => {
     const $ = id => document.getElementById(id);
     const desktop=window.deeprowssDesktop||null;let winFullscreen=false; // Windows app bridge (null on TVs / browsers)
-    const views={landing:$('landing'),movies:$('moviesView'),tv:$('tvView'),fixtures:$('fixturesView'),highlights:$('highlightsView'),downloads:$('downloadsView'),learn:$('learnView'),connect:$('connectView')};const markMode=()=>{document.body.dataset.mode=views.movies.classList.contains('active')?'movies':(views.tv.classList.contains('active')?'tv':'connect');};
+    const views={landing:$('landing'),movies:$('moviesView'),tv:$('tvView'),fixtures:$('fixturesView'),basketball:$('basketballView'),highlights:$('highlightsView'),downloads:$('downloadsView'),learn:$('learnView'),connect:$('connectView')};const markMode=()=>{document.body.dataset.mode=views.movies.classList.contains('active')?'movies':(views.tv.classList.contains('active')?'tv':'connect');};
     const pinInput=$('pin'),hostInput=$('host'),video=$('screen'),movieFrame=$('movieFrame'),tvFrame=$('tvFrame'),join=$('join'),panel=$('playerPanel');let frame=movieFrame; // frame = whichever iframe is on screen (movies use movieFrame, live TV uses its own tvFrame)
     let socket,peer,hls,dash,urlPlaying=false,iframePlaying=false,currentTitle='',reconnectAttempts=0,reconnectTimer,hideControlsTimer;const pendingCandidates=[];
     window.deeprowssSetVideoQuality=function(q){if(hls&&hls.levels){if(q==='auto'){hls.currentLevel=-1;return;}const cap=Number(q)||720;let best=-1;hls.levels.forEach((level,i)=>{if((Number(level.height)||0)<=cap)best=i;});hls.currentLevel=best>=0?best:0;}if(dash){try{dash.setAutoSwitchQualityFor('video',q==='auto');if(q!=='auto'&&dash.setMaxAllowedBitrateFor){const rates={1080:5000000,720:2800000,480:1200000,360:650000};dash.setMaxAllowedBitrateFor('video',rates[q]||2800000);}}catch(_){}}};
@@ -1249,7 +1253,7 @@ window.__deeprowssPremiumReady = new Promise(function(resolve) {
 (function(){
   function load(src,fail,done){var s=document.createElement('script');s.src=src;if(fail)s.onerror=fail;if(done)s.onload=done;document.body.appendChild(s);}
   function both(n,done){load(n,function(){load('receiver/'+n,function(){if(done)done();},done);},done);}
-  both('adshield.js');both('tvplus.js');both('tv.js');both('fixtures.js');both('highlights.js?v=replays-4');both('downloads.js');both('manualad.js');
+  both('adshield.js');both('tvplus.js');both('tv.js');both('fixtures.js');both('basketball.js');both('highlights.js?v=replays-4');both('downloads.js');both('manualad.js');
   both('updater.js');both('search.js');
   // Load shell first so gate.js can wrap its Back handler, then load the
   // movie library only after the Premium check has been registered.
