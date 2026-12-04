@@ -68,16 +68,22 @@ class ScoreService {
     _busy = true;
     try {
       if (!ApiEndpoints.instance.scoresEnabled) return;
-      final base = ApiEndpoints.instance.scoresUrl;
+      final configuredScoreFeeds =
+          ApiEndpoints.instance.providersFor('espnScoreboard');
+      final scoreUrls = configuredScoreFeeds.isNotEmpty
+          ? configuredScoreFeeds.map((p) => p.url).toList()
+          : <String>[ApiEndpoints.instance.scoresUrl];
       final events = <ScoreEvent>[];
-      for (final d in _dates(targets)) {
-        events.addAll(await _fetch(base, d) ?? const []);
+      for (final base in scoreUrls) {
+        for (final d in _dates(targets)) {
+          events.addAll(await _fetch(base, d) ?? const []);
+        }
       }
       final found = match(targets, events);
 
       // Matches the "all" feed did not list: try the league named in the
       // fixture's optional "scoreLeague" (e.g. "eng.1").
-      if (base.contains('/all/')) {
+      for (final base in scoreUrls.where((url) => url.contains('/all/'))) {
         for (final f in targets) {
           final lg = f.scoreLeague.trim();
           if (found.containsKey(f.id) || lg.isEmpty) continue;
