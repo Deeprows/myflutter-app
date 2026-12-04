@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../services/cast_service.dart';
 import '../../services/webrtc_mirror_service.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/premium_gate.dart';
 import 'decoder_common.dart';
 import 'decoder_qr_scan_page.dart';
 
@@ -11,12 +12,18 @@ class DecoderMirrorPage extends StatelessWidget {
   const DecoderMirrorPage({super.key});
 
   Future<void> _scanAndMirror(BuildContext context, DeeprowssMirrorService m) async {
+    if (!await PremiumGate.allowCast(context) || !context.mounted) return;
     final pair = await Navigator.of(context).push<Map<String, String>>(
       MaterialPageRoute(builder: (_) => const DecoderQrScanPage()),
     );
     if (!context.mounted || pair == null) return;
     try {
       await m.start(captureScreen: true, relayRoom: pair['room'], relayToken: pair['token']);
+      if (!context.mounted) return;
+      if (!await PremiumGate.consumeCast(context)) {
+        await m.stop();
+        return;
+      }
       if (context.mounted) decoderToast(context, 'Screen mirroring started on your TV.');
     } catch (_) {
       if (context.mounted) decoderToast(context, m.error ?? 'Could not start screen mirroring.');
