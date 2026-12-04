@@ -189,7 +189,8 @@ class ApiEndpoints {
 
   bool get matchoraChannelsEnabled =>
       _enabled('matchora', 'channelsEnabled', true) &&
-      (provider('matchora_channels')?.enabled ?? true);
+      (providersFor('matchoraChannels').isNotEmpty ||
+          provider('matchora_channels') == null);
   String get matchoraChannelsUrl => providerUrl('matchora_channels',
       _url('matchora', 'channelsUrl', 'https://matchora.st/api/v1/channels'));
   bool get matchoraScheduleEnabled =>
@@ -232,7 +233,8 @@ class ApiEndpoints {
 
   bool get scoresEnabled =>
       _enabled('scores', 'enabled', true) &&
-      (provider('espn_scores')?.enabled ?? true);
+      (providersFor('espnScoreboard').isNotEmpty ||
+          provider('espn_scores') == null);
   String get scoresUrl => providerUrl('espn_scores',
       _url('scores', 'url',
           'https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard'));
