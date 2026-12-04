@@ -172,3 +172,24 @@ For safety, only HTTP(S) endpoint URLs are accepted. Do not put private API
 keys, passwords or bearer tokens in this public file. Put secret credentials
 behind a secure server-side proxy or Cloudflare Worker. Keep IDs unique and
 JSON syntax valid. Lower priority numbers are tried first.
+
+
+### Windows EXE and Android TV receiver
+
+The browser-based receiver now reads the same remote `assets/data/api_endpoints.json`
+directory as the Flutter app for its supported TV channel adapters:
+
+- Matchora-compatible channel catalogues (`matchoraChannels`), combined by stream URL.
+- IPTV Nexus-compatible channel lists (`iptvNexusChannels`), combined by stream URL.
+
+The Android TV receiver opens the hosted receiver website, so it receives receiver
+updates through the GitHub Pages deployment; changing the JSON directory does not
+require reinstalling the Android TV APK. The Windows EXE uses its bundled receiver
+files as a local/offline fallback and can also load the shared remote API directory.
+The Windows package workflow is triggered when the API directory or receiver files
+change, so its next packaged installer includes the latest local fallback.
+
+Other receiver data sources (for example fixture schedules, scoreboards, movies and
+highlights) are not automatically switched by this receiver-side channel integration.
+They need their matching receiver adapter wired to the provider registry before
+adding a provider entry will change those screens.
