@@ -7,7 +7,7 @@ let replayProviders=[];
 async function loadReplayProviders(){
  try{
   const r=await fetch('https://raw.githubusercontent.com/Deeprows/myflutter-app/main/assets/data/api_endpoints.json?_r='+Date.now(),{cache:'no-store'});
-  if(r.ok){const d=await r.json();replayProviders=(Array.isArray(d.providers)?d.providers:[]).filter(p=>p&&p.enabled===true&&p.adapter==='matchoraReplays'&&/^https?:\\/\\//i.test(p.url||'')).sort((a,b)=>(Number(a.priority)||100)-(Number(b.priority)||100));}
+  if(r.ok){const d=await r.json();replayProviders=(Array.isArray(d.providers)?d.providers:[]).filter(p=>p&&p.enabled===true&&p.adapter==='matchoraReplays'&&/^https?:\/\//i.test(p.url||'')).sort((a,b)=>(Number(a.priority)||100)-(Number(b.priority)||100));}
  }catch(_){}
 }
 const REPLAY_PLAYER='https://matchora.st';
