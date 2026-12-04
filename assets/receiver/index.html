@@ -133,8 +133,9 @@ input{display:block;width:100%;padding:16px;border:1px solid #394657;border-radi
 .sheet-top img{width:112px;aspect-ratio:2/3;object-fit:cover;border-radius:14px;border:1px solid #ffffff22;background:#1a1c20;flex:none}
 .sheet-top h2{margin:0 0 10px;font-size:clamp(22px,5vw,32px);line-height:1.12;font-weight:900}
 .meta{display:flex;flex-wrap:wrap;gap:6px}.meta span{padding:5px 10px;border-radius:999px;background:#ffffff14;font-size:12px;font-weight:700;color:#e4e7ec}
-.actions{display:flex;flex-wrap:wrap;gap:10px;margin:20px 0 6px}.actions button{flex:1 1 140px;min-height:50px;border-radius:14px}
-.actions #detailPlay{flex-basis:100%;font-size:17px;min-height:54px}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin:20px 0 6px}.actions button{flex:1 1 calc(50% - 10px);min-width:0;min-height:50px;border-radius:14px}
+.actions #detailPlay,.actions #detailAlt{flex:1 1 calc(50% - 5px)}
+.actions #detailPlay{font-size:17px;min-height:54px}
 .episodes{display:flex;gap:10px;margin:14px 0 0}.episodes label{flex:1;font-size:12px;color:var(--muted);font-weight:700}
 .episodes select{display:block;width:100%;margin-top:6px;padding:13px;border-radius:12px;background:#17181b;color:#fff;border:1px solid #363a42;font:inherit;font-size:15px}
 .overview{color:#cfd3da;line-height:1.65;margin:18px 0}
@@ -627,9 +628,9 @@ html.tv .card:focus{transform:scale(1.06);z-index:2}html.tv .card:focus .poster{
       <div class="sheet-top"><img id="detailPoster" alt=""><div><h2 id="detailTitle"></h2><div class="meta" id="detailMeta"></div></div></div>
       <div class="actions">
         <button id="detailPlay" type="button">▶ Play</button>
+        <button class="secondary" id="detailAlt" type="button" hidden>Alternate player</button>
         <button class="secondary" id="detailSave" type="button">＋ Watch later</button>
         <button class="secondary" id="detailDownload" type="button" hidden>⬇ Download</button>
-        <button class="secondary" id="detailAlt" type="button" hidden>Alternate player</button>
       </div>
       <div class="episodes" id="detailEpisodes" hidden><label>Season<select id="detailSeason"></select></label><label>Episode<select id="detailEpisode"></select></label></div>
       <h4 class="sec-t">Storyline</h4>
