@@ -68,9 +68,9 @@ class _TvScreenState extends State<TvScreen> {
   void initState() {
     super.initState();
     _load().then((_) {
-      if (AppConfig.tvUrl.isNotEmpty || NexusService.enabled) {
-        _load(remote: true);
-      }
+      // Refresh Matchora and EmbedMe event channels on startup even when the
+      // user's own TV feed and IPTV Nexus are not configured.
+      _load(remote: true);
     });
     ContentSync.tick.addListener(_onSync);
     FavoriteChannels.instance.keys.addListener(_onFav);
