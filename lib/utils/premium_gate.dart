@@ -53,20 +53,42 @@ class PremiumGate {
     );
   }
 
-  /// TV / Kodi casting and receiver-page access require an active trial or
-  /// Premium. There are no five-cast free attempts after the trial.
+  /// Free users can start five cast-to-screen sessions per UTC day.
+  /// Premium users remain unlimited; opening the picker does not consume a use.
   static Future<bool> allowCast(BuildContext context) async {
-    final access = await _decoderAccess(context);
-    if (access == null) return false;
-    if (access.premium || access.trialActive) return true;
-    return _gate(
-      context,
-      isLocked: () => !SubscriptionService.instance.isPremium,
-      title: 'Premium required for casting',
-      body: 'Your free Smart Decoder trial has ended. Upgrade to Premium to cast to TVs, Kodi or the receiver page.',
-      allowAd: false,
-    );
+    final quota = await SubscriptionService.instance.consumeCastAccess();
+    if (!context.mounted) return false;
+    if (!quota.verified) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not verify today’s screen-cast allowance. Please try again.')),
+      );
+      return false;
+    }
+    if (quota.allowed || quota.premium) return true;
+    return _castLimitGate(context);
   }
+
+  /// Call only after a screen-cast session has successfully started.
+  static Future<bool> consumeCast(BuildContext context) async {
+    final quota = await SubscriptionService.instance.consumeCastAccess(consume: true);
+    if (!context.mounted) return false;
+    if (!quota.verified) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not verify your screen-cast session. Please try again.')),
+      );
+      return false;
+    }
+    if (quota.allowed || quota.premium) return true;
+    return _castLimitGate(context);
+  }
+
+  static Future<bool> _castLimitGate(BuildContext context) => _gate(
+    context,
+    isLocked: () => !SubscriptionService.instance.isPremium,
+    title: 'Today’s 5 free screen casts are used',
+    body: 'Non-Premium users can cast their screen five times per day. Your allowance resets at midnight UTC. Upgrade to Premium for unlimited screen casting.',
+    allowAd: false,
+  );
 
   static Future<bool> consumeReceiverAccess(BuildContext context) =>
       allowCast(context);
