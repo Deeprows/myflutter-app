@@ -1126,6 +1126,9 @@ async function ensureSchema(env) {
       "CREATE TABLE IF NOT EXISTS cast_trials (owner_id TEXT NOT NULL, slot INTEGER NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY(owner_id, slot))"
     ),
     env.DB.prepare(
+      "CREATE TABLE IF NOT EXISTS cast_daily_trials (owner_id TEXT NOT NULL, day_utc TEXT NOT NULL, slot INTEGER NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY(owner_id, day_utc, slot))"
+    ),
+    env.DB.prepare(
       "CREATE TABLE IF NOT EXISTS decoder_trials (owner_id TEXT PRIMARY KEY, started_at INTEGER NOT NULL)"
     ),
     env.DB.prepare(
@@ -1345,31 +1348,33 @@ async function recordTvTrial(env, deviceId, channelKey) {
   return { allowed: Boolean(seen), used, remaining: Math.max(0, RECEIVER_FREE_TV_CHANNELS - used), limit: RECEIVER_FREE_TV_CHANNELS, day };
 }
 
-// Five free successful cast sessions per account/install. Checking the picker
-// never consumes a slot; the client calls consume only after playback starts.
+// Five free successful cast sessions per account/install, reset at midnight UTC.
 const RECEIVER_FREE_CAST_SESSIONS = 5;
 
 async function recordCastTrial(env, ownerId, action) {
   if (!receiverIdOk(ownerId)) return { allowed: false, used: 0, remaining: 0 };
   const now = Date.now();
+  const day = new Date(now).toISOString().slice(0, 10);
   let consumed = false;
   if (action !== "check") {
     const inserted = await env.DB.prepare(
-      "INSERT OR IGNORE INTO cast_trials (owner_id, slot, created_at) " +
-      "SELECT ?, COALESCE(MAX(slot), 0) + 1, ? FROM cast_trials WHERE owner_id = ? " +
-      "HAVING COALESCE(MAX(slot), 0) < ?"
-    ).bind(ownerId, now, ownerId, RECEIVER_FREE_CAST_SESSIONS).run();
+      "INSERT OR IGNORE INTO cast_daily_trials (owner_id, day_utc, slot, created_at) " +
+      "SELECT ?, ?, COALESCE(MAX(slot), 0) + 1, ? FROM cast_daily_trials " +
+      "WHERE owner_id = ? AND day_utc = ? " +
+      "HAVING COUNT(*) < ?"
+    ).bind(ownerId, day, now, ownerId, day, RECEIVER_FREE_CAST_SESSIONS).run();
     consumed = Number(inserted?.meta?.changes || 0) > 0;
   }
   const row = await env.DB.prepare(
-    "SELECT COUNT(*) AS used FROM cast_trials WHERE owner_id = ?"
-  ).bind(ownerId).first();
+    "SELECT COUNT(*) AS used FROM cast_daily_trials WHERE owner_id = ? AND day_utc = ?"
+  ).bind(ownerId, day).first();
   const used = Number(row?.used || 0);
   return {
     allowed: action === "check" ? used < RECEIVER_FREE_CAST_SESSIONS : consumed,
     used,
     remaining: Math.max(0, RECEIVER_FREE_CAST_SESSIONS - used),
     limit: RECEIVER_FREE_CAST_SESSIONS,
+    day,
   };
 }
 
