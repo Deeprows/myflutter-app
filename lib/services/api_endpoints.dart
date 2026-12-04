@@ -222,6 +222,8 @@ class ApiEndpoints {
   int get iptvNexusRefreshMinutes =>
       provider('iptv_nexus_channels')?.refreshMinutes ??
       _minutes('iptvNexus', 'refreshMinutes', AppConfig.nexusRefreshMinutes);
+  bool get iptvNexusHideNsfw =>
+      _enabled('iptvNexus', 'hideNsfw', AppConfig.nexusHideNsfw);
 
   bool get embedMeEnabled =>
       _enabled('embedMe', 'enabled', true) &&
