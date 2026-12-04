@@ -7,15 +7,16 @@ import 'package:path_provider/path_provider.dart';
 
 import '../config.dart';
 import '../models/channel.dart';
+import 'api_endpoints.dart';
 
 /// IPTV Nexus: static JSON API (no key, no auth).
 ///
 /// `channels.online.json` is large, so it is parsed in a background isolate,
 /// reduced to one best + one backup working stream per channel and saved as a
 /// small file. Later launches read that file; the big download only happens
-/// again after [AppConfig.nexusRefreshMinutes] (or on pull-to-refresh).
+/// again after [ApiEndpoints.instance.iptvNexusRefreshMinutes] (or on pull-to-refresh).
 class NexusService {
-  static bool get enabled => AppConfig.nexusBase.trim().isNotEmpty;
+  static bool get enabled => ApiEndpoints.instance.iptvNexusEnabled && ApiEndpoints.instance.iptvNexusBase.isNotEmpty;
 
   /// True when the last attempt to download failed (saved copy used).
   bool lastFailed = false;
@@ -23,8 +24,8 @@ class NexusService {
   static const _file = 'nexus_channels.json';
 
   Uri get _uri {
-    final base = AppConfig.nexusBase.trim().replaceAll(RegExp(r'/+$'), '');
-    return Uri.parse('$base${AppConfig.nexusOnlinePath}');
+    final base = ApiEndpoints.instance.iptvNexusBase;
+    return Uri.parse('$base${ApiEndpoints.instance.iptvNexusPath}');
   }
 
   Future<File> _cacheFile() async {
@@ -154,7 +155,7 @@ List<Map<String, dynamic>> slimDown(String body) {
   final out = <Map<String, dynamic>>[];
   for (final raw in list) {
     if (raw is! Map) continue;
-    if (AppConfig.nexusHideNsfw && raw['is_nsfw'] == true) continue;
+    if (ApiEndpoints.instance.iptvNexusHideNsfw && raw['is_nsfw'] == true) continue;
 
     final name = _s(raw['name']);
     if (name == null) continue;
