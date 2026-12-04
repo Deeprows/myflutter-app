@@ -232,6 +232,8 @@ html.tv .card:focus{transform:scale(1.06);z-index:2}html.tv .card:focus .poster{
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
   .receiver-footer{display:flex;flex-direction:column;align-items:center;gap:5px;text-align:center}
 .player .controls #backupStream{display:none!important}.player .controls #mainStream[hidden]{display:none!important}
+/* Mobile web live-TV iframe: use the embedded provider's own playback controls. */
+@media only screen and (max-width:600px) and (pointer:coarse){html:not(.tv) body[data-mode=tv] .player .controls,html:not(.tv) body[data-mode=tv] .player .progress{display:none!important}}
 
 
 .dw-legal-shade{position:fixed;inset:0;z-index:10050;background:#02060de8;display:none;align-items:center;justify-content:center;padding:clamp(10px,3vw,28px)}
