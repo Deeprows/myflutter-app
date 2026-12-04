@@ -14,6 +14,7 @@ import '../theme/app_theme.dart';
 class CastButton extends StatelessWidget {
   final CastTarget Function() target;
   final VoidCallback? onCastStarted;
+  final VoidCallback? onCastOptionsOpened;
   final Color? color;
   final double? size;
 
@@ -21,6 +22,7 @@ class CastButton extends StatelessWidget {
     super.key,
     required this.target,
     this.onCastStarted,
+    this.onCastOptionsOpened,
     this.color,
     this.size,
   });
@@ -37,7 +39,10 @@ class CastButton extends StatelessWidget {
               ? 'Casting to ${svc.device?.name ?? 'TV'}'
               : 'Cast to screen',
           iconSize: size,
-          onPressed: () => showCastOptions(context, target(), onCastStarted: onCastStarted),
+          onPressed: () {
+            onCastOptionsOpened?.call();
+            showCastOptions(context, target(), onCastStarted: onCastStarted);
+          },
           icon: Icon(
             connected ? Icons.cast_connected_rounded : Icons.cast_rounded,
             color: connected ? Ui.red : color,
