@@ -51,40 +51,55 @@ class NexusService {
               refreshMinutes: ApiEndpoints.instance.iptvNexusRefreshMinutes,
             ),
           ];
+
     final combined = <Channel>[];
     for (final source in sources) {
       File? file;
       try {
         file = await _cacheFile(source.id);
-      } catch (_) {}
-      if (remote && file != null) {
-        var stale = true;
+      } catch (_) {
+        // A cache-directory problem must not prevent the live API request.
+      }
+
+      var stale = true;
+      if (file != null) {
         try {
           if (await file.exists()) {
             final age = DateTime.now().difference(await file.lastModified());
             stale = age.inMinutes >= source.refreshMinutes;
           }
         } catch (_) {}
-        if (force || stale) {
-          try {
-            final response = await http
-                .get(Uri.parse(source.url))
-                .timeout(const Duration(seconds: 90));
-            if (response.statusCode == 200) {
-              final slim = await compute(slimDown, utf8.decode(response.bodyBytes));
-              if (slim.isNotEmpty) {
+      }
+
+      if (remote && (force || stale)) {
+        try {
+          final uri = Uri.parse(source.url).replace(queryParameters: {
+            ...Uri.parse(source.url).queryParameters,
+            '_refresh': DateTime.now().millisecondsSinceEpoch.toString(),
+          });
+          final response = await http.get(uri, headers: const {
+            'Accept': 'application/json',
+            'Cache-Control': 'no-cache, no-store, max-age=0',
+            'Pragma': 'no-cache',
+          }).timeout(const Duration(seconds: 90));
+
+          if (response.statusCode == 200 && response.bodyBytes.isNotEmpty) {
+            final slim = await compute(slimDown, utf8.decode(response.bodyBytes));
+            if (slim.isNotEmpty) {
+              if (file != null) {
                 await file.writeAsString(jsonEncode(slim), flush: true);
-              } else {
-                lastFailed = true;
               }
             } else {
               lastFailed = true;
             }
-          } catch (_) {
+          } else {
             lastFailed = true;
           }
+        } catch (_) {
+          lastFailed = true;
         }
       }
+
       try {
         if (file != null && await file.exists()) {
           final data = await compute(_decodeList, await file.readAsString());
@@ -94,6 +109,7 @@ class NexusService {
         lastFailed = true;
       }
     }
+
     final unique = <String, Channel>{};
     for (final channel in combined) {
       unique.putIfAbsent(channel.url.trim(), () => channel);
@@ -187,8 +203,13 @@ List<Map<String, dynamic>> slimDown(String body) {
       for (final st in raw['streams'] as List) {
         if (st is! Map || _s(st['url']) == null) continue;
         final h = st['health'];
-        final status = h is Map ? h['status'] : null;
-        if (status == 'online') streams.add(st);
+        final status = (h is Map ? h['status'] : h)?.toString().toLowerCase().trim() ?? '';
+        // The online-only endpoint may omit a health object on some records.
+        // Keep those records, while still excluding explicitly offline streams.
+        if (status.isEmpty ||
+            const ['online', 'working', 'healthy', 'ok', 'active'].contains(status)) {
+          streams.add(st);
+        }
       }
     }
     if (streams.isEmpty) continue;
