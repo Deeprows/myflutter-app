@@ -129,6 +129,7 @@ Every entry in `providers` has these fields:
 - `iptvNexusChannels` — IPTV Nexus channel-list format
 - `embedMeGames` — EmbedMe games/match-stream response format
 - `espnScoreboard` — ESPN-compatible scoreboard response; multiple feeds are queried and their results combined
+- `matchoraReplays` — Matchora-compatible replay response with a `replays` array and optional `next` cursor
 
 ### Adding another provider
 
@@ -177,10 +178,14 @@ JSON syntax valid. Lower priority numbers are tried first.
 ### Windows EXE and Android TV receiver
 
 The browser-based receiver now reads the same remote `assets/data/api_endpoints.json`
-directory as the Flutter app for its supported TV channel adapters:
+directory as the Flutter app for supported receiver adapters:
 
 - Matchora-compatible channel catalogues (`matchoraChannels`), combined by stream URL.
 - IPTV Nexus-compatible channel lists (`iptvNexusChannels`), combined by stream URL.
+- Deeprowss fixture arrays (`deeprowssFixtures`), combined by fixture ID.
+- ESPN-compatible scoreboards (`espnScoreboard`), queried across all enabled feeds and combined before matching.
+- Deeprowss movie catalogue arrays (`deeprowssMovies`), combined by movie ID or URL.
+- Matchora-compatible replay pages (`matchoraReplays`), using the provider's pagination cursor.
 
 The Android TV receiver opens the hosted receiver website, so it receives receiver
 updates through the GitHub Pages deployment; changing the JSON directory does not
@@ -189,7 +194,4 @@ files as a local/offline fallback and can also load the shared remote API direct
 The Windows package workflow is triggered when the API directory or receiver files
 change, so its next packaged installer includes the latest local fallback.
 
-Other receiver data sources (for example fixture schedules, scoreboards, movies and
-highlights) are not automatically switched by this receiver-side channel integration.
-They need their matching receiver adapter wired to the provider registry before
-adding a provider entry will change those screens.
+Basketball schedules and any non-Matchora schedule formats still require a dedicated receiver parser and schedule view. The registry does not make an incompatible API response work automatically; add a provider only when it matches one of the listed adapters.
