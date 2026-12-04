@@ -84,7 +84,7 @@ class ApiEndpoints {
 
   int _minutes(String section, String key, int fallback) {
     final value = _section(section)[key];
-    return value is num ? value.toInt().clamp(5, 1440) : fallback;
+    return value is num ? value.toInt().clamp(5, 1440).toInt() : fallback;
   }
 
   String get fixturesUrl => _url('fixtures', 'url', AppConfig.fixturesUrl);
@@ -121,5 +121,5 @@ class ApiEndpoints {
   String get scoresUrl => _url('scores', 'url',
       'https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard');
   int get scoresPollSeconds =>
-      _minutes('scores', 'pollSeconds', 45).clamp(20, 300);
+      _minutes('scores', 'pollSeconds', 45).clamp(20, 300).toInt();
 }
