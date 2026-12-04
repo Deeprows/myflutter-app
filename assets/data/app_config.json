@@ -21,7 +21,7 @@
   "update": {
     "apkUrl": "https://github.com/Deeprows/myflutter-app/releases/download/v1.3.11/Deeprowss-v1.3.11.apk",
     "version": "v1.3.11",
-    "notes": "Deeprowss v1.3.11 is now available. Download the latest version."
+    "notes": "Deeprowss v1.3.11 is now available. Download the latest version and enjoy more access to uninterrupted live football matches. Old version will no longer be receiving more match links and updates"
   },
   "chat": {
     "enabled": false,
