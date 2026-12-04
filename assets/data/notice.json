@@ -1,11 +1,11 @@
 {
   "enabled": false,
   "id": "App Update",
-  "title": "App Update",
-  "message": "🚨 New App Update! Kindly download latest Deeprowss App. Ai Predictions, Cast screen. Turn app to decoder and watch all actions on your TV screen.",
+  "title": "Deeprowss v1.3.11 Update",
+  "message": "🚨 Deeprowss v1.3.11 is now available! Download the latest app to get the newest features and improvements.",
   "popup": true,
   "button_text": "Download Now",
-  "button_url": "https://files.catbox.moe/644jlp.apk",
+  "button_url": "https://github.com/Deeprows/myflutter-app/releases/download/v1.3.11/Deeprowss-v1.3.11.apk",
   "ok_text": "Later",
   "expires": ""
 }
