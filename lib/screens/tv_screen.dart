@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../config.dart';
 import '../models/channel.dart';
 import '../services/favorites_service.dart';
 import '../services/feed_service.dart';
