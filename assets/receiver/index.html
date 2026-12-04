@@ -1250,9 +1250,14 @@ html.tv .card:focus{transform:scale(1.06);z-index:2}html.tv .card:focus .poster{
         else{if(ey>=cy-2)continue;along=Math.max(0,c.top-r.bottom);}
         if(horiz){off=Math.abs(ey-cy);overlap=Math.min(r.bottom,c.bottom)-Math.max(r.top,c.top);}
         else{off=Math.abs(ex-cx);overlap=Math.min(r.right,c.right)-Math.max(r.left,c.left);}
+        const currentCross=horiz?c.height:c.width;
+        const candidateCross=horiz?r.height:r.width;
+        const aligned=Math.max(0,overlap)/Math.max(1,Math.min(currentCross,candidateCross));
+        // D-pad movement stays in the same visual row/column. Never jump diagonally
+        // to floating controls (for example Subscribe) or to another tile row.
+        if(aligned<0.55)continue;
         const centre=horiz?Math.abs(ex-cx):Math.abs(ey-cy);
-        // Prefer the neighbour that sits straight in line with the current control (like a TV grid).
-        const score=along+centre*.25+off*(overlap>0?.6:3.2);
+        const score=along+centre*.25+off*.6;
         if(score<bs){bs=score;best=e;}
       }
       if(!best)return false;
