@@ -3,6 +3,13 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const REPLAY_API='https://matchora.st/api/v1/replays';
+let replayProviders=[];
+async function loadReplayProviders(){
+ try{
+  const r=await fetch('https://raw.githubusercontent.com/Deeprows/myflutter-app/main/assets/data/api_endpoints.json?_r='+Date.now(),{cache:'no-store'});
+  if(r.ok){const d=await r.json();replayProviders=(Array.isArray(d.providers)?d.providers:[]).filter(p=>p&&p.enabled===true&&p.adapter==='matchoraReplays'&&/^https?:\\/\\//i.test(p.url||'')).sort((a,b)=>(Number(a.priority)||100)-(Number(b.priority)||100));}
+ }catch(_){}
+}
 const REPLAY_PLAYER='https://matchora.st';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const seconds=v=>Number(v)||0;
@@ -23,13 +30,20 @@ const dotStyle=name=>{const c=dot(name);return c?' style="--d:'+c+'"':'';};
 let items=[],next=null,query='',date='',sport=null,loading=false,moreLoading=false,failed=false,debounce=null,generation=0;
 const seen=new Set();
 
-function apiUrl(cursor){const u=new URL(REPLAY_API);if(date)u.searchParams.set('date',date);if(query.trim())u.searchParams.set('q',query.trim());if(cursor)u.searchParams.set('before',cursor);return u.toString();}
+function apiUrl(cursor,base=REPLAY_API){const u=new URL(base);if(date)u.searchParams.set('date',date);if(query.trim())u.searchParams.set('q',query.trim());if(cursor)u.searchParams.set('before',cursor);return u.toString();}
 async function fetchPage(cursor,gen){
- const res=await fetch(apiUrl(cursor),{headers:{Accept:'application/json'},cache:'no-store'});
- if(!res.ok)throw Error('Replay service HTTP '+res.status);
- const json=await res.json();if(!json||!Array.isArray(json.replays))throw Error('Invalid replay response');
- if(gen!==generation)return null;
- return {items:json.replays.filter(x=>x&&x.id!=null&&x.home),next:json.next?String(json.next):null};
+ await loadReplayProviders();
+ const sources=replayProviders.length?replayProviders.map(p=>p.url):[REPLAY_API];
+ for(const base of sources){
+  try{
+   const res=await fetch(apiUrl(cursor,base),{headers:{Accept:'application/json'},cache:'no-store'});
+   if(!res.ok)continue;
+   const json=await res.json();if(!json||!Array.isArray(json.replays))continue;
+   if(gen!==generation)return null;
+   return {items:json.replays.filter(x=>x&&x.id!=null&&x.home),next:json.next?String(json.next):null};
+  }catch(_){}
+ }
+ throw Error('Replay providers unavailable or returned an unsupported response');
 }
 async function load(reset=true){
  if(!reset&&(loading||moreLoading||!next))return;
