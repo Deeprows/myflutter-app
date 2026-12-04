@@ -172,16 +172,23 @@
       } catch (err) { self.postMessage({ ok: false, error: String((err && err.message) || err) }); }
     };
   }
-  function fetchNexus(force) {
-    return new Promise((resolveP, rejectP) => {
+  async function fetchNexus(force) {
+    const sources = providersFor('iptvNexusChannels');
+    const urls = sources.length ? sources.map(p => p.url) :
+      (apiDirectory.iptvNexus && apiDirectory.iptvNexus.enabled === false ? [] :
+        [cfg.base.replace(/\/+$/, '') + cfg.path]);
+    const lists = await Promise.all(urls.map(url => new Promise((resolveP, rejectP) => {
       let w;
       try { w = new Worker(URL.createObjectURL(new Blob(['(' + nexusWorkerMain.toString() + ')()'], { type: 'text/javascript' }))); }
       catch (e) { rejectP(e); return; }
       const timer = setTimeout(() => { w.terminate(); rejectP(Error('Timed out')); }, 120000);
       w.onmessage = e => { clearTimeout(timer); w.terminate(); e.data.ok ? resolveP(e.data.list) : rejectP(Error(e.data.error)); };
       w.onerror = e => { clearTimeout(timer); w.terminate(); rejectP(Error(e.message || 'Worker failed')); };
-      w.postMessage({ url: cfg.base.replace(/\/+$/, '') + cfg.path + (force ? '?_r=' + Date.now() : ''), hideNsfw: cfg.hideNsfw });
-    });
+      w.postMessage({ url: url + (force ? (url.includes('?') ? '&' : '?') + '_r=' + Date.now() : ''), hideNsfw: cfg.hideNsfw });
+    }).catch(() => [])));
+    const unique = new Map();
+    lists.flat().forEach(ch => unique.set(ch.url, ch));
+    return [...unique.values()];
   }
   const idb = (() => {
     let dbp;
