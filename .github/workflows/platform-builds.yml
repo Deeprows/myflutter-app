@@ -12,6 +12,7 @@ on:
       - 'tv/**'
       - 'lib/**'
       - 'assets/data/payment_accounts.json'
+      - 'assets/data/api_endpoints.json'
       - '.github/workflows/platform-builds.yml'
   workflow_dispatch:
 
