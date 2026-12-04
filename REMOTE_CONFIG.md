@@ -95,61 +95,80 @@ goes with it: `message: link`. Put your download page in `link`. Empty `link`
 `true` to bring it back.
 
 
-## API providers and endpoints (no new APK)
+## API provider directory (no rebuild for supported adapters)
 
-Edit **`assets/data/api_endpoints.json`** on GitHub to switch the app's data
-providers and API addresses. The app downloads this file during startup and
-caches the last valid version. Changes take effect the next time the app
-refreshes its API directory; no APK rebuild is needed. If the file is offline,
-the app uses its last saved copy and then the built-in defaults.
+The API directory now has a provider registry in
+`assets/data/api_endpoints.json`. It keeps the existing named settings for
+backward compatibility, and adds a `providers` array. The app reads this
+file at startup and caches the last valid copy.
 
-This is the API directory for the Android app. It is separate from
-`api_providers.json`, which configures the AI prediction Worker.
+### Provider fields
 
-| Section | What it controls |
+Every entry in `providers` has these fields:
+
+| Field | Purpose |
 |---|---|
-| `fixtures.url` | Your remote match fixtures JSON |
-| `highlights.url` | Highlights feed JSON |
-| `movies.url` | Movie catalogue JSON |
-| `tv.url` | Your manually managed TV channel JSON |
-| `matchora.channelsUrl` | Matchora live channel catalogue |
-| `matchora.scheduleUrl` | Matchora match schedule and match-specific streams |
-| `matchora.channelsEnabled` / `scheduleEnabled` | Turn each Matchora feed on or off |
-| `matchora.replaysBase` | Matchora replay service base address |
-| `iptvNexus.baseUrl` + `channelsPath` | IPTV Nexus channel API |
-| `iptvNexus.enabled` | Turn IPTV Nexus on or off |
-| `iptvNexus.refreshMinutes` | How often the Nexus channel list is refreshed |
-| `embedMe.gamesUrl` / `enabled` | Additional match-stream API |
-| `scores.url` / `enabled` | Live-score API endpoint and switch |
+| `id` | Unique permanent identifier; do not reuse an ID for a different feed |
+| `name` | Human-readable provider name |
+| `category` | `fixtures`, `scores`, `tv`, `matchStreams`, `movies`, `highlights`, etc. |
+| `adapter` | Parser/integration already included in the app |
+| `responseFormat` | Short description of the API response format |
+| `url` | Full HTTP(S) endpoint |
+| `enabled` | `true` to use it, `false` to switch it off |
+| `priority` | Lower number means higher priority |
+| `refreshMinutes` | Preferred refresh/cache interval |
 
-Example:
+### Current supported adapters
+
+- `deeprowssFixtures` — Deeprowss fixture JSON format
+- `deeprowssHighlights` — Deeprowss highlights JSON format
+- `deeprowssMovies` — Deeprowss movie catalogue JSON format
+- `deeprowssChannels` — Deeprowss manually maintained TV channel JSON format
+- `matchoraChannels` — Matchora-compatible channel catalogue with `channels[].feeds[].embed_url`; multiple providers using this format are combined
+- `matchoraSchedule` — Matchora-compatible match schedule and event stream format
+- `iptvNexusChannels` — IPTV Nexus channel-list format
+- `embedMeGames` — EmbedMe games/match-stream response format
+- `espnScoreboard` — ESPN-compatible scoreboard response; multiple feeds are queried and their results combined
+
+### Adding another provider
+
+1. Open [`assets/data/api_endpoints.json`](https://github.com/Deeprows/myflutter-app/edit/main/assets/data/api_endpoints.json).
+2. Add a new object inside the `providers` array. Give it a unique `id`.
+3. Choose an adapter whose response format the new website already supports.
+4. Add its full endpoint URL, category, priority, refresh interval and `enabled: true`.
+5. Commit the JSON file. The app will pick up the new configuration on its next API-directory refresh.
+
+Example: an additional scoreboard endpoint that returns the same ESPN-style
+`{"events":[...]}` structure:
+
 ```json
 {
-  "matchora": {
-    "channelsEnabled": true,
-    "channelsUrl": "https://matchora.st/api/v1/channels",
-    "scheduleEnabled": true,
-    "scheduleUrl": "https://matchora.st/api/v1/schedule?watchable=1",
-    "replaysBase": "https://matchora.st",
-    "referer": "https://matchora.st/"
-  },
-  "iptvNexus": {
-    "enabled": true,
-    "baseUrl": "https://dearbulut.github.io/iptv",
-    "channelsPath": "/api/v1/channels.online.json",
-    "refreshMinutes": 180
-  }
+  "id": "another_scores_feed",
+  "name": "Another Live Score Provider",
+  "category": "scores",
+  "adapter": "espnScoreboard",
+  "responseFormat": "espn-scoreboard-v1",
+  "url": "https://api.example.com/scoreboard",
+  "enabled": true,
+  "priority": 20,
+  "refreshMinutes": 1
 }
 ```
 
-**How to edit:** open `assets/data/api_endpoints.json` in the GitHub repository,
-tap the pencil icon, change only the URL or enabled setting you need, then
-commit the file. Keep the JSON syntax valid and use the exact response format
-expected by the relevant provider. Switching to a different provider with a
-different response format may still require a code update once; this file
-changes endpoints and provider switches, not arbitrary API parsers.
+For a second channel catalogue that returns the same Matchora channel format,
+use `"adapter": "matchoraChannels"`. Its feeds are combined with the other
+enabled providers using that adapter.
 
-**Security:** never place private API keys, passwords, or bearer tokens in this
-public JSON file. Put secret credentials behind a secure Cloudflare Worker or
-server-side proxy. Do not delete the existing endpoint sections unless you
-intend to use the built-in defaults.
+### Important compatibility rule
+
+The registry is expandable, but it does not download executable parsers.
+A new website can be added without rebuilding only when its response matches
+an adapter already supported by this installed app. If it uses a different
+JSON structure, authentication flow, pagination method or special signing,
+the app needs a one-time parser/integration update first. After that update,
+its endpoint and enable/disable settings can be changed from this JSON file.
+
+For safety, only HTTP(S) endpoint URLs are accepted. Do not put private API
+keys, passwords or bearer tokens in this public file. Put secret credentials
+behind a secure server-side proxy or Cloudflare Worker. Keep IDs unique and
+JSON syntax valid. Lower priority numbers are tried first.
