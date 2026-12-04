@@ -93,3 +93,63 @@ goes with it: `message: link`. Put your download page in `link`. Empty `link`
 ## Live chat
 `"chat": { "enabled": false }` hides the match chat on football pages. Set
 `true` to bring it back.
+
+
+## API providers and endpoints (no new APK)
+
+Edit **`assets/data/api_endpoints.json`** on GitHub to switch the app's data
+providers and API addresses. The app downloads this file during startup and
+caches the last valid version. Changes take effect the next time the app
+refreshes its API directory; no APK rebuild is needed. If the file is offline,
+the app uses its last saved copy and then the built-in defaults.
+
+This is the API directory for the Android app. It is separate from
+`api_providers.json`, which configures the AI prediction Worker.
+
+| Section | What it controls |
+|---|---|
+| `fixtures.url` | Your remote match fixtures JSON |
+| `highlights.url` | Highlights feed JSON |
+| `movies.url` | Movie catalogue JSON |
+| `tv.url` | Your manually managed TV channel JSON |
+| `matchora.channelsUrl` | Matchora live channel catalogue |
+| `matchora.scheduleUrl` | Matchora match schedule and match-specific streams |
+| `matchora.channelsEnabled` / `scheduleEnabled` | Turn each Matchora feed on or off |
+| `matchora.replaysBase` | Matchora replay service base address |
+| `iptvNexus.baseUrl` + `channelsPath` | IPTV Nexus channel API |
+| `iptvNexus.enabled` | Turn IPTV Nexus on or off |
+| `iptvNexus.refreshMinutes` | How often the Nexus channel list is refreshed |
+| `embedMe.gamesUrl` / `enabled` | Additional match-stream API |
+| `scores.url` / `enabled` | Live-score API endpoint and switch |
+
+Example:
+```json
+{
+  "matchora": {
+    "channelsEnabled": true,
+    "channelsUrl": "https://matchora.st/api/v1/channels",
+    "scheduleEnabled": true,
+    "scheduleUrl": "https://matchora.st/api/v1/schedule?watchable=1",
+    "replaysBase": "https://matchora.st",
+    "referer": "https://matchora.st/"
+  },
+  "iptvNexus": {
+    "enabled": true,
+    "baseUrl": "https://dearbulut.github.io/iptv",
+    "channelsPath": "/api/v1/channels.online.json",
+    "refreshMinutes": 180
+  }
+}
+```
+
+**How to edit:** open `assets/data/api_endpoints.json` in the GitHub repository,
+tap the pencil icon, change only the URL or enabled setting you need, then
+commit the file. Keep the JSON syntax valid and use the exact response format
+expected by the relevant provider. Switching to a different provider with a
+different response format may still require a code update once; this file
+changes endpoints and provider switches, not arbitrary API parsers.
+
+**Security:** never place private API keys, passwords, or bearer tokens in this
+public JSON file. Put secret credentials behind a secure Cloudflare Worker or
+server-side proxy. Do not delete the existing endpoint sections unless you
+intend to use the built-in defaults.
