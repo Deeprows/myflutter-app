@@ -204,7 +204,7 @@ class FeedService {
     };
     accents.forEach((from, to) => name = name.replaceAll(from, to));
     name = name.replaceAll(
-      RegExp(r'\\b(?:football club|soccer club|fc|cf|afc|sc|ac)\\b'),
+      RegExp(r'\b(?:football club|soccer club|fc|cf|afc|sc|ac)\\b'),
       ' ',
     );
     name = name.replaceAll(RegExp(r'[^a-z0-9]'), '');
