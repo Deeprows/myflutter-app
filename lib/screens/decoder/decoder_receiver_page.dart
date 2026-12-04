@@ -9,6 +9,7 @@ import '../../services/cast_service.dart';
 import '../../services/webrtc_mirror_service.dart';
 import '../../services/stream_resolver.dart' show StreamKind;
 import '../../theme/app_theme.dart';
+import '../../utils/premium_gate.dart';
 import 'decoder_common.dart';
 import 'decoder_qr_scan_page.dart';
 
@@ -25,10 +26,19 @@ Future<void> _connectReceiverByQr(BuildContext context, {CastTarget? target}) as
   try {
     await m.start(captureScreen: false, relayRoom: pair['room'], relayToken: pair['token']);
     if (target != null && (target.url ?? '').trim().isNotEmpty) {
-      await m.sendChannel(url: target.url!, title: target.title,
+      final sent = await m.sendChannel(url: target.url!, title: target.title,
         kind: target.kind == StreamKind.invalid ? StreamKind.embed : target.kind,
         referer: target.referer, userAgent: target.userAgent,
         backupUrl: target.backup?.url, backupKind: target.backup?.kind);
+      if (!sent) {
+        await m.stop();
+        if (context.mounted) decoderToast(context, m.error ?? 'Could not send this video.');
+        return;
+      }
+      if (!await PremiumGate.consumeCast(context)) {
+        await m.stop();
+        return;
+      }
     }
     if (context.mounted) decoderToast(context, target == null ? 'Paired with receiver. Choose a video or channel to send.' : 'Sending ' + target.title + ' to your receiver.');
   } catch (_) {
