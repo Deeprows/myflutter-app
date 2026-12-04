@@ -413,6 +413,8 @@
     ${mm('.player-head')}{padding-top:max(6px,env(safe-area-inset-top));padding-bottom:6px}
   }
   `;
+  /* Mobile live-football embeds use their own iframe playback controls. */
+  ctl.textContent += '\n@media(max-width:700px) and (pointer:coarse){body.fixture-streaming .player .controls,body.fixture-streaming .player .progress{display:none!important}}';
   document.head.appendChild(ctl);
 
   /* ---------- home tile ---------- */
