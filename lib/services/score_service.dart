@@ -8,6 +8,7 @@ import '../models/fixture.dart';
 import '../models/live_score.dart';
 import 'remote_config.dart';
 import 'result_reporter.dart';
+import 'api_endpoints.dart';
 
 /// One match as reported by the score feed.
 class ScoreEvent {
@@ -66,7 +67,8 @@ class ScoreService {
     if (targets.isEmpty) return;
     _busy = true;
     try {
-      final base = cfg.scoresUrl;
+      if (!ApiEndpoints.instance.scoresEnabled) return;
+      final base = ApiEndpoints.instance.scoresUrl;
       final events = <ScoreEvent>[];
       for (final d in _dates(targets)) {
         events.addAll(await _fetch(base, d) ?? const []);
