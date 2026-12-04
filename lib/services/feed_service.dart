@@ -321,7 +321,7 @@ class FeedService {
           category: ChannelCategory.sports,
           logo: logo,
           quality: quality.isEmpty ? null : quality,
-          referer: 'https://embedme.st/',
+          referer: ApiEndpoints.instance.embedMeReferer,
         ));
       }
     }
