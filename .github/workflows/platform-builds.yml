@@ -11,7 +11,6 @@ on:
       - 'assets/receiver/**'
       - 'tv/**'
       - 'lib/**'
-      - '.github/workflows/platform-builds.yml'
   workflow_dispatch:
 
 permissions:
