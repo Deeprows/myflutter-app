@@ -14,6 +14,7 @@ import '../models/ticker.dart';
 import '../utils/posted_at.dart';
 import 'install_id.dart';
 import 'nexus_service.dart';
+import 'api_endpoints.dart';
 import 'tmdb_service.dart';
 
 /// Loads fixtures and highlights. Order of preference:
@@ -57,7 +58,7 @@ class FeedService {
       name: 'fixtures',
       asset: 'assets/data/fixtures.json',
       cacheKey: 'cache_fixtures',
-      remoteUrl: AppConfig.fixturesUrl,
+      remoteUrl: ApiEndpoints.instance.fixturesUrl,
       remote: remote,
     );
     return raw.map(Fixture.tryParse).whereType<Fixture>().toList();
@@ -68,7 +69,7 @@ class FeedService {
       name: 'highlights',
       asset: 'assets/data/highlights.json',
       cacheKey: 'cache_highlights',
-      remoteUrl: AppConfig.highlightsUrl,
+      remoteUrl: ApiEndpoints.instance.highlightsUrl,
       remote: remote,
     );
 
@@ -132,7 +133,6 @@ class FeedService {
 
   final _nexus = NexusService();
 
-  static const _embedMeUrl = 'https://embedme.st/api/v1/games.php?limit=100';
   static const _embedMeCacheKey = 'cache_embedme_games';
   static const _embedMeCacheAtKey = 'cache_embedme_games_at';
 
@@ -144,7 +144,7 @@ class FeedService {
     bool remote = false,
     bool force = false,
   }) async {
-    if (fixtures.isEmpty) return const [];
+    if (fixtures.isEmpty || !ApiEndpoints.instance.embedMeEnabled) return const [];
     final prefs = await SharedPreferences.getInstance();
     final cachedAt = prefs.getInt(_embedMeCacheAtKey) ?? 0;
     final cacheFresh = DateTime.now().millisecondsSinceEpoch - cachedAt <
@@ -153,7 +153,7 @@ class FeedService {
     if (remote && (force || !cacheFresh)) {
       try {
         final response = await _getFresh(
-          _embedMeUrl,
+          ApiEndpoints.instance.embedMeGamesUrl,
           timeout: const Duration(seconds: 20),
         );
         if (response.statusCode == 200 && response.bodyBytes.isNotEmpty) {
@@ -328,14 +328,15 @@ class FeedService {
     return result;
   }
 
-  static const _matchoraUrl = 'https://matchora.st/api/v1/channels';
-  static const _matchoraScheduleUrl = 'https://matchora.st/api/v1/schedule?watchable=1';
+  String get _matchoraUrl => ApiEndpoints.instance.matchoraChannelsUrl;
+  String get _matchoraScheduleUrl => ApiEndpoints.instance.matchoraScheduleUrl;
   static const _matchoraScheduleCacheKey = 'cache_matchora_schedule';
   static const _matchoraScheduleCacheAtKey = 'cache_matchora_schedule_at';
 
   /// Loads event-specific Matchora channels. Cached briefly because live
   /// channel availability and playing status change during matches.
   Future<List<MatchoraEvent>> loadMatchoraSchedule({bool remote = false}) async {
+    if (!ApiEndpoints.instance.matchoraScheduleEnabled) return const [];
     final prefs = await SharedPreferences.getInstance();
     final cachedAt = prefs.getInt(_matchoraScheduleCacheAtKey) ?? 0;
     final fresh = DateTime.now().millisecondsSinceEpoch - cachedAt <
@@ -379,6 +380,7 @@ class FeedService {
 
   /// Matchora groups may contain several playable feeds. Flatten every feed.
   Future<List<Channel>> _loadMatchoraChannels({bool remote = false, bool force = false}) async {
+    if (!ApiEndpoints.instance.matchoraChannelsEnabled) return const [];
     final prefs = await SharedPreferences.getInstance();
     final cachedAt = prefs.getInt(_matchoraCacheAtKey) ?? 0;
     final cacheFresh = DateTime.now().millisecondsSinceEpoch - cachedAt <
@@ -432,7 +434,7 @@ class FeedService {
           category: ChannelCategory.sports,
           country: country.isEmpty ? null : country,
           quality: quality.isEmpty ? null : quality,
-          referer: 'https://matchora.st/',
+          referer: ApiEndpoints.instance.matchoraReferer,
         ));
       }
     }
@@ -446,7 +448,7 @@ class FeedService {
       name: 'tv',
       asset: 'assets/data/tv.json',
       cacheKey: 'cache_tv',
-      remoteUrl: AppConfig.tvUrl,
+      remoteUrl: ApiEndpoints.instance.tvUrl,
       remote: remote,
     );
 
@@ -471,7 +473,7 @@ class FeedService {
       name: 'movies',
       asset: 'assets/data/movies.json',
       cacheKey: 'cache_movies',
-      remoteUrl: AppConfig.moviesUrl,
+      remoteUrl: ApiEndpoints.instance.moviesUrl,
       remote: remote,
     );
 
