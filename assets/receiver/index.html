@@ -291,7 +291,7 @@ html.tv .card:focus{transform:scale(1.06);z-index:2}html.tv .card:focus .poster{
 @keyframes drsPulse{0%,100%{opacity:.55;transform:scale(.94)}50%{opacity:1;transform:scale(1.06)}}
 @keyframes drsBar{0%{transform:translateX(-100%)}100%{transform:translateX(250%)}}
 </style>
-<link rel="stylesheet" href="kodi.css?v=home-row-7" onerror="this.onerror=null;this.href='receiver/kodi.css?v=home-row-7'">
+<link rel="stylesheet" href="kodi.css?v=home-row-8" onerror="this.onerror=null;this.href='receiver/kodi.css?v=home-row-8'">
 <link rel="stylesheet" href="replays.css?v=replays-4" onerror="this.onerror=null;this.href='receiver/replays.css?v=replays-4'">
 </head>
 <body data-view="landing" data-mode="connect">
@@ -1294,7 +1294,7 @@ window.__deeprowssPremiumReady = new Promise(function(resolve) {
 (function(){
   function load(src,fail,done){var s=document.createElement('script');s.src=src;if(fail)s.onerror=fail;if(done)s.onload=done;document.body.appendChild(s);}
   function both(n,done){load(n,function(){load('receiver/'+n,function(){if(done)done();},done);},done);}
-  both('adshield.js');both('tvplus.js');both('tv.js');both('fixtures.js');both('basketball.js');both('highlights.js?v=replays-4');both('downloads.js');both('manualad.js');
+  both('adshield.js');both('tvplus.js');both('tv.js');both('fixtures.js?v=replays-empty-1');both('basketball.js');both('highlights.js?v=replays-4');both('downloads.js');both('manualad.js');
   both('updater.js');both('search.js');
   // Load shell first so gate.js can wrap its Back handler, then load the
   // movie library only after the Premium check has been registered.
