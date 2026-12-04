@@ -554,18 +554,38 @@ class FeedService {
     );
 
     final own = raw.map(Channel.tryParse).whereType<Channel>().toList();
-    final nexus = NexusService.enabled
-        ? await _nexus.load(remote: remote, force: force)
-        : const <Channel>[];
-    if (remote && _nexus.lastFailed) lastRemoteFailed = true;
+
+    // Each source loads independently and in parallel: a slow or failing one
+    // (e.g. the large Nexus download) can no longer hide the others.
+    Future<List<Channel>> safe(Future<List<Channel>> Function() job) async {
+      try {
+        return await job();
+      } catch (_) {
+        return const <Channel>[];
+      }
+    }
+
+    final nexusF = safe(() async {
+      if (!NexusService.enabled) return const <Channel>[];
+      final list = await _nexus.load(remote: remote, force: force);
+      if (remote && _nexus.lastFailed) lastRemoteFailed = true;
+      return list;
+    });
+    final matchoraF =
+        safe(() => _loadMatchoraChannels(remote: remote, force: force));
+    final embedMeF = safe(() async {
+      final fixtures = await loadFixtures(remote: remote);
+      return _loadEmbedMeChannels(
+        fixtures: fixtures,
+        remote: remote,
+        force: force,
+      );
+    });
+
+    final nexus = await nexusF;
+    final matchora = await matchoraF;
+    final embedMe = await embedMeF;
     final existing = mergeChannels(own, nexus);
-    final matchora = await _loadMatchoraChannels(remote: remote, force: force);
-    final fixtures = await loadFixtures(remote: remote);
-    final embedMe = await _loadEmbedMeChannels(
-      fixtures: fixtures,
-      remote: remote,
-      force: force,
-    );
     return mergeChannels(mergeChannels(existing, matchora), embedMe);
   }
 
