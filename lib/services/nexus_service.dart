@@ -47,7 +47,7 @@ class NexusService {
       try {
         if (f != null && await f.exists()) {
           final age = DateTime.now().difference(await f.lastModified());
-          stale = age.inMinutes >= AppConfig.nexusRefreshMinutes;
+          stale = age.inMinutes >= ApiEndpoints.instance.iptvNexusRefreshMinutes;
         }
       } catch (_) {}
 
