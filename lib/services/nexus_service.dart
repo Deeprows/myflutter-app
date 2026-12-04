@@ -16,65 +16,89 @@ import 'api_endpoints.dart';
 /// small file. Later launches read that file; the big download only happens
 /// again after [ApiEndpoints.instance.iptvNexusRefreshMinutes] (or on pull-to-refresh).
 class NexusService {
-  static bool get enabled => ApiEndpoints.instance.iptvNexusEnabled && ApiEndpoints.instance.iptvNexusBase.isNotEmpty;
+  static bool get enabled => ApiEndpoints.instance.iptvNexusEnabled;
 
-  /// True when the last attempt to download failed (saved copy used).
+  /// True when at least one provider request failed and cached data was used.
   bool lastFailed = false;
 
   static const _file = 'nexus_channels.json';
 
-  Uri get _uri => Uri.parse(ApiEndpoints.instance.iptvNexusUrl);
-
-  Future<File> _cacheFile() async {
+  Future<File> _cacheFile([String? providerId]) async {
     final dir = await getApplicationSupportDirectory();
-    return File('${dir.path}/$_file');
+    if (providerId == null || providerId == 'iptv_nexus_channels') {
+      return File('${dir.path}/$_file');
+    }
+    final safeId = providerId.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+    return File('${dir.path}/nexus_channels_$safeId.json');
   }
 
   Future<List<Channel>> load({bool remote = false, bool force = false}) async {
     if (!enabled) return const [];
     lastFailed = false;
-
-    File? f;
-    try {
-      f = await _cacheFile();
-    } catch (_) {}
-
-    if (remote) {
-      var stale = true;
+    final configured = ApiEndpoints.instance.providersFor('iptvNexusChannels');
+    final sources = configured.isNotEmpty
+        ? configured
+        : <ApiProviderConfig>[
+            ApiProviderConfig(
+              id: 'iptv_nexus_channels',
+              name: 'IPTV Nexus',
+              category: 'tv',
+              adapter: 'iptvNexusChannels',
+              responseFormat: 'iptv-nexus-channel-list',
+              url: ApiEndpoints.instance.iptvNexusUrl,
+              enabled: true,
+              priority: 20,
+              refreshMinutes: ApiEndpoints.instance.iptvNexusRefreshMinutes,
+            ),
+          ];
+    final combined = <Channel>[];
+    for (final source in sources) {
+      File? file;
       try {
-        if (f != null && await f.exists()) {
-          final age = DateTime.now().difference(await f.lastModified());
-          stale = age.inMinutes >= ApiEndpoints.instance.iptvNexusRefreshMinutes;
-        }
+        file = await _cacheFile(source.id);
       } catch (_) {}
-
-      if (force || stale) {
+      if (remote && file != null) {
+        var stale = true;
         try {
-          final res =
-              await http.get(_uri).timeout(const Duration(seconds: 90));
-          if (res.statusCode == 200) {
-            final slim = await compute(slimDown, utf8.decode(res.bodyBytes));
-            if (slim.isNotEmpty) {
-              try {
-                await f?.writeAsString(jsonEncode(slim), flush: true);
-              } catch (_) {}
-              return slim.map(Channel.tryParse).whereType<Channel>().toList();
-            }
+          if (await file.exists()) {
+            final age = DateTime.now().difference(await file.lastModified());
+            stale = age.inMinutes >= source.refreshMinutes;
           }
-          lastFailed = true;
-        } catch (_) {
-          lastFailed = true;
+        } catch (_) {}
+        if (force || stale) {
+          try {
+            final response = await http
+                .get(Uri.parse(source.url))
+                .timeout(const Duration(seconds: 90));
+            if (response.statusCode == 200) {
+              final slim = await compute(slimDown, utf8.decode(response.bodyBytes));
+              if (slim.isNotEmpty) {
+                await file.writeAsString(jsonEncode(slim), flush: true);
+              } else {
+                lastFailed = true;
+              }
+            } else {
+              lastFailed = true;
+            }
+          } catch (_) {
+            lastFailed = true;
+          }
         }
+      }
+      try {
+        if (file != null && await file.exists()) {
+          final data = await compute(_decodeList, await file.readAsString());
+          combined.addAll(data.map(Channel.tryParse).whereType<Channel>());
+        }
+      } catch (_) {
+        lastFailed = true;
       }
     }
-
-    try {
-      if (f != null && await f.exists()) {
-        final data = await compute(_decodeList, await f.readAsString());
-        return data.map(Channel.tryParse).whereType<Channel>().toList();
-      }
-    } catch (_) {}
-    return const [];
+    final unique = <String, Channel>{};
+    for (final channel in combined) {
+      unique.putIfAbsent(channel.url.trim(), () => channel);
+    }
+    return unique.values.toList();
   }
 }
 
