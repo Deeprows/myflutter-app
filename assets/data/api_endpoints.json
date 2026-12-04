@@ -1,0 +1,40 @@
+{
+  "_help": "Deeprowss API directory. Edit this file on GitHub to change API providers without rebuilding the APK. Use full HTTPS URLs. Set enabled=false to disable a provider. Never put private API keys or tokens here; use a secure Worker/proxy for secret-key APIs.",
+  "fixtures": {
+    "url": "https://raw.githubusercontent.com/Deeprows/myflutter-app/main/assets/data/fixtures.json"
+  },
+  "highlights": {
+    "url": "https://raw.githubusercontent.com/Deeprows/myflutter-app/main/assets/data/highlights.json"
+  },
+  "movies": {
+    "url": "https://raw.githubusercontent.com/Deeprows/myflutter-app/main/assets/data/movies.json"
+  },
+  "tv": {
+    "url": "https://raw.githubusercontent.com/Deeprows/myflutter-app/main/assets/data/tv.json"
+  },
+  "matchora": {
+    "channelsEnabled": true,
+    "channelsUrl": "https://matchora.st/api/v1/channels",
+    "scheduleEnabled": true,
+    "scheduleUrl": "https://matchora.st/api/v1/schedule?watchable=1",
+    "replaysBase": "https://matchora.st",
+    "referer": "https://matchora.st/"
+  },
+  "iptvNexus": {
+    "enabled": true,
+    "baseUrl": "https://dearbulut.github.io/iptv",
+    "channelsPath": "/api/v1/channels.online.json",
+    "refreshMinutes": 180,
+    "hideNsfw": true
+  },
+  "embedMe": {
+    "enabled": true,
+    "gamesUrl": "https://embedme.st/api/v1/games.php?limit=100",
+    "referer": "https://embedme.st/"
+  },
+  "scores": {
+    "enabled": true,
+    "pollSeconds": 45,
+    "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard"
+  }
+}
