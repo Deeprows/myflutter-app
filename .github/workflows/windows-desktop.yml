@@ -6,7 +6,6 @@ on:
     paths:
       - 'desktop/windows/**'
       - 'assets/receiver/**'
-      - '.github/workflows/windows-desktop.yml'
   workflow_dispatch:
 
 permissions:
