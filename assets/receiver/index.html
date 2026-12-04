@@ -249,6 +249,25 @@ html.tv .card:focus{transform:scale(1.06);z-index:2}html.tv .card:focus .poster{
 .dw-legal-close{border:1px solid #53657a;background:#182536;color:#fff;border-radius:9px;padding:9px 14px;font-weight:700}
 .dw-legal-contact{border:0;background:var(--dw-accent,#1db4ea);color:#07121c;border-radius:9px;padding:10px 15px;font-weight:800}
 @media(max-width:600px){.dw-legal-body{padding:16px}.dw-legal-panel{max-height:92vh}}
+
+/* Basketball receiver cards and embedded match player */
+#basketballView .fx-body{max-width:1180px;margin:0 auto;padding:12px 16px 44px}
+#basketballView .fxcard{width:100%;min-width:0;padding:16px;text-align:left;border:1px solid #ffffff16;border-radius:18px;background:linear-gradient(145deg,#171b22,#0e1117);color:#fff}
+#basketballView .fxcard .fx-top,#basketballView .fxcard .fx-bottom{display:flex;justify-content:space-between;align-items:center;gap:8px;color:#aab3c1;font-size:12px}
+#basketballView .fxcard .fx-top b{color:#c4ccd7;font-size:11px}
+#basketballView .fxcard .fx-top b.on{color:#ff5368}
+#basketballView .fxcard .fx-teams{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:12px;padding:18px 0}
+#basketballView .fx-team{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-width:0;text-align:center}
+#basketballView .fx-team img,#basketballView .bb-initial{width:48px;height:48px;object-fit:contain;border-radius:50%;background:#ffffff0d}
+#basketballView .bb-initial{display:grid;place-items:center;font-size:21px;font-weight:900;color:#ffc42e}
+#basketballView .fx-team b{font-size:14px;line-height:1.3;overflow-wrap:anywhere}
+#basketballView .fx-score{font-size:20px;white-space:nowrap;color:#ffc42e}
+#basketballView .fx-bottom{padding-top:10px;border-top:1px solid #ffffff12}
+.bb-player-card{width:min(96vw,1000px);padding:16px;border-radius:22px;align-self:center}
+.bb-player-title{font-weight:850;font-size:17px;padding:4px 48px 14px 2px}
+#bbFrame{display:block;width:100%;aspect-ratio:16/9;min-height:240px;border:0;border-radius:14px;background:#000}
+@media(max-width:520px){#basketballView .fx-grid{grid-template-columns:1fr}#bbFrame{min-height:210px}}
+
 </style>
 <style>
 /* ---- Kodi-style launch splash: spinning app logo (Windows EXE, Android TV, LG/Samsung TV) ---- */
