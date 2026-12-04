@@ -752,6 +752,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                       child: CastButton(
                         target: _castTarget,
                         onCastStarted: _onCastStarted,
+                        onCastOptionsOpened: _onCastStarted,
                         color: Colors.white,
                       ),
                     ),
@@ -1121,6 +1122,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                 CastButton(
                   target: _castTarget,
                   onCastStarted: _onCastStarted,
+                  onCastOptionsOpened: _onCastStarted,
                 ),
                 if (_pipEnabled)
                   IconButton(
@@ -1232,7 +1234,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                   name: stream.name,
                   url: stream.url,
                   quality: '',
-                  detail: 'Manually added stream',
+                  detail: '',
                 )),
             ],
           ],
