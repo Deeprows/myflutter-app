@@ -12,6 +12,7 @@ import 'services/feed_service.dart';
 import 'services/locale_service.dart';
 import 'services/push_service.dart';
 import 'services/remote_config.dart';
+import 'services/api_endpoints.dart';
 import 'services/ad_unlock.dart';
 import 'services/app_lock.dart';
 import 'services/subscription_service.dart';
@@ -19,9 +20,6 @@ import 'theme/app_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-
-  // Start downloading the latest matches right away, while the app starts.
-  feed.prefetchFixtures();
 
   await SystemChrome.setPreferredOrientations([
     DeviceOrientation.portraitUp,
@@ -38,6 +36,10 @@ Future<void> main() async {
   // Ad / movie / update / chat settings: saved copy now, fresh copy in the
   // background (never blocks start-up).
   await RemoteConfig.instance.init();
+  await ApiEndpoints.instance.init();
+
+  // Start downloading fixtures after the remote API directory is available.
+  feed.prefetchFixtures();
 
   // In-app PIN lock (child lock): starts the app locked when it is on.
   await AppLock.instance.init();
