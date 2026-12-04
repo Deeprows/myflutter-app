@@ -31,7 +31,7 @@ Firebase project: `deeprows-4d37c` (same as the Footbolive website).
 
 * Install the APK, open it once, allow notifications.
 * Firebase console > Engage > Messaging > New campaign > Notifications >
-  target a **Topic** (`kickoff`, `highlights` or `movies`).
+  target a **Topic** (`kickoff`, `goals`, `highlights` or `movies`).
 * Or use Actions > Send test push on GitHub.
 * Fixtures that start in the next 5 minutes trigger a real reminder within a
   minute of deploying the function.
@@ -107,7 +107,7 @@ day add a time: `"date": "2026-10-06 14:30"` or `"date": "2026-10-06", "time": "
 
 A push like "⚽ GOAL! Tottenham Hotspur - Tottenham Hotspur 2 - 1 Fulham • Son 67'"
 is sent every time a club scores, even when the app is closed. Only matches
-you switch on get it: in `assets/data/fixtures.json` add `"goalPush": true`
+you select get it: in `assets/data/fixtures.json` set `"goalPush": true`
 to the match (leave it out or use `false` for no goal alerts).
 
 ```json
