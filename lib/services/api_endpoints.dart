@@ -5,11 +5,65 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config.dart';
 
-/// Remote API directory. Edit assets/data/api_endpoints.json on GitHub to
-/// switch providers and endpoints without publishing a new APK.
+/// A provider entry in the remotely editable API directory.
 ///
-/// The last valid remote file is cached on-device. If the file is unavailable,
-/// the app keeps using the cached or built-in defaults.
+/// Lower priority numbers run first. The adapter identifies a parser already
+/// implemented by the app; responseFormat is descriptive/validation metadata,
+/// not executable code downloaded from the config file.
+class ApiProviderConfig {
+  final String id;
+  final String name;
+  final String category;
+  final String adapter;
+  final String responseFormat;
+  final String url;
+  final bool enabled;
+  final int priority;
+  final int refreshMinutes;
+
+  const ApiProviderConfig({
+    required this.id,
+    required this.name,
+    required this.category,
+    required this.adapter,
+    required this.responseFormat,
+    required this.url,
+    required this.enabled,
+    required this.priority,
+    required this.refreshMinutes,
+  });
+
+  factory ApiProviderConfig.fromJson(Map value) {
+    String string(String key, [String fallback = '']) =>
+        (value[key] ?? fallback).toString().trim();
+    bool boolean(String key, [bool fallback = true]) =>
+        value[key] is bool ? value[key] as bool : fallback;
+    int integer(String key, [int fallback = 60]) {
+      final raw = value[key];
+      return raw is num ? raw.toInt().clamp(1, 1440).toInt() : fallback;
+    }
+
+    final rawUrl = string('url');
+    final uri = Uri.tryParse(rawUrl);
+    return ApiProviderConfig(
+      id: string('id'),
+      name: string('name'),
+      category: string('category', 'other').toLowerCase(),
+      adapter: string('adapter', 'json').toLowerCase(),
+      responseFormat: string('responseFormat', 'json').toLowerCase(),
+      url: uri != null && (uri.scheme == 'https' || uri.scheme == 'http')
+          ? rawUrl
+          : '',
+      enabled: boolean('enabled'),
+      priority: integer('priority', 100),
+      refreshMinutes: integer('refreshMinutes', 60),
+    );
+  }
+}
+
+/// Remote API directory. Edit assets/data/api_endpoints.json to change URLs,
+/// switch providers, and add providers using an adapter already supported by
+/// the installed app. The last valid file is cached for offline use.
 class ApiEndpoints {
   ApiEndpoints._();
   static final ApiEndpoints instance = ApiEndpoints._();
@@ -30,7 +84,8 @@ class ApiEndpoints {
       final cached = prefs.getString(_cacheKey);
       if (_data.isEmpty && cached != null) _apply(cached);
       final last = _lastFetch;
-      if (!force && last != null &&
+      if (!force &&
+          last != null &&
           DateTime.now().difference(last) < const Duration(minutes: 5)) {
         return;
       }
@@ -42,8 +97,9 @@ class ApiEndpoints {
         'Cache-Control': 'no-cache, no-store, max-age=0',
         'Pragma': 'no-cache',
       }).timeout(const Duration(seconds: 8));
-      if (response.statusCode == 200 && _apply(utf8.decode(response.bodyBytes))) {
-        await prefs.setString(_cacheKey, utf8.decode(response.bodyBytes));
+      final body = utf8.decode(response.bodyBytes);
+      if (response.statusCode == 200 && _apply(body)) {
+        await prefs.setString(_cacheKey, body);
       }
     } catch (_) {
       // Offline: retain the last known good API directory.
@@ -68,13 +124,37 @@ class ApiEndpoints {
     return value is Map ? Map<String, dynamic>.from(value) : const {};
   }
 
-  String _url(String section, String key, String fallback) {
-    final value = _section(section)[key];
-    final candidate = value is String ? value.trim() : '';
-    if (candidate.isEmpty || Uri.tryParse(candidate)?.hasScheme != true) {
-      return fallback;
+  /// All valid provider records, ordered by priority (1 is highest).
+  List<ApiProviderConfig> get providers {
+    final raw = _data['providers'];
+    if (raw is! List) return const [];
+    final parsed = raw
+        .whereType<Map>()
+        .map(ApiProviderConfig.fromJson)
+        .where((p) => p.id.isNotEmpty && p.name.isNotEmpty && p.url.isNotEmpty)
+        .toList()
+      ..sort((a, b) {
+        final byPriority = a.priority.compareTo(b.priority);
+        return byPriority != 0 ? byPriority : a.name.compareTo(b.name);
+      });
+    return parsed;
+  }
+
+  ApiProviderConfig? provider(String id) {
+    for (final item in providers) {
+      if (item.id == id) return item;
     }
-    return candidate;
+    return null;
+  }
+
+  /// Providers that can be consumed by a parser already included in this APK.
+  List<ApiProviderConfig> providersFor(String adapter) => providers
+      .where((p) => p.enabled && p.adapter == adapter && p.url.isNotEmpty)
+      .toList();
+
+  String providerUrl(String id, String fallback) {
+    final item = provider(id);
+    return item != null && item.enabled ? item.url : fallback;
   }
 
   bool _enabled(String section, String key, bool fallback) {
@@ -82,45 +162,79 @@ class ApiEndpoints {
     return value is bool ? value : fallback;
   }
 
+  String _url(String section, String key, String fallback) {
+    final value = _section(section)[key];
+    final candidate = value is String ? value.trim() : '';
+    final uri = Uri.tryParse(candidate);
+    if (candidate.isEmpty || uri == null ||
+        (uri.scheme != 'https' && uri.scheme != 'http')) {
+      return fallback;
+    }
+    return candidate;
+  }
+
   int _minutes(String section, String key, int fallback) {
     final value = _section(section)[key];
     return value is num ? value.toInt().clamp(5, 1440).toInt() : fallback;
   }
 
-  String get fixturesUrl => _url('fixtures', 'url', AppConfig.fixturesUrl);
-  String get highlightsUrl => _url('highlights', 'url', AppConfig.highlightsUrl);
-  String get moviesUrl => _url('movies', 'url', AppConfig.moviesUrl);
-  String get tvUrl => _url('tv', 'url', AppConfig.tvUrl);
+  String get fixturesUrl => providerUrl('fixtures_primary',
+      _url('fixtures', 'url', AppConfig.fixturesUrl));
+  String get highlightsUrl => providerUrl('highlights_primary',
+      _url('highlights', 'url', AppConfig.highlightsUrl));
+  String get moviesUrl =>
+      providerUrl('movies_primary', _url('movies', 'url', AppConfig.moviesUrl));
+  String get tvUrl =>
+      providerUrl('tv_primary', _url('tv', 'url', AppConfig.tvUrl));
 
-  bool get matchoraChannelsEnabled => _enabled('matchora', 'channelsEnabled', true);
-  String get matchoraChannelsUrl => _url('matchora', 'channelsUrl',
-      'https://matchora.st/api/v1/channels');
-  bool get matchoraScheduleEnabled => _enabled('matchora', 'scheduleEnabled', true);
-  String get matchoraScheduleUrl => _url('matchora', 'scheduleUrl',
-      'https://matchora.st/api/v1/schedule?watchable=1');
-  String get matchoraReplaysBase => _url('matchora', 'replaysBase', 'https://matchora.st')
-      .replaceAll(RegExp(r'/+$'), '');
-  String get matchoraReferer => _url('matchora', 'referer', 'https://matchora.st/');
+  bool get matchoraChannelsEnabled =>
+      _enabled('matchora', 'channelsEnabled', true) &&
+      (provider('matchora_channels')?.enabled ?? true);
+  String get matchoraChannelsUrl => providerUrl('matchora_channels',
+      _url('matchora', 'channelsUrl', 'https://matchora.st/api/v1/channels'));
+  bool get matchoraScheduleEnabled =>
+      _enabled('matchora', 'scheduleEnabled', true) &&
+      (provider('matchora_schedule')?.enabled ?? true);
+  String get matchoraScheduleUrl => providerUrl('matchora_schedule',
+      _url('matchora', 'scheduleUrl',
+          'https://matchora.st/api/v1/schedule?watchable=1'));
+  String get matchoraReplaysBase =>
+      _url('matchora', 'replaysBase', 'https://matchora.st')
+          .replaceAll(RegExp(r'/+$'), '');
+  String get matchoraReferer =>
+      _url('matchora', 'referer', 'https://matchora.st/');
 
-  bool get iptvNexusEnabled => _enabled('iptvNexus', 'enabled', true);
-  String get iptvNexusBase => _url('iptvNexus', 'baseUrl', AppConfig.nexusBase)
-      .replaceAll(RegExp(r'/+$'), '');
+  bool get iptvNexusEnabled =>
+      _enabled('iptvNexus', 'enabled', true) &&
+      (provider('iptv_nexus_channels')?.enabled ?? true);
+  String get iptvNexusBase =>
+      _url('iptvNexus', 'baseUrl', AppConfig.nexusBase)
+          .replaceAll(RegExp(r'/+$'), '');
   String get iptvNexusPath {
     final value = _section('iptvNexus')['channelsPath'];
     final path = value is String ? value.trim() : '';
     return path.startsWith('/') ? path : AppConfig.nexusOnlinePath;
   }
+  String get iptvNexusUrl => providerUrl('iptv_nexus_channels',
+      '$iptvNexusBase$iptvNexusPath');
   int get iptvNexusRefreshMinutes =>
+      provider('iptv_nexus_channels')?.refreshMinutes ??
       _minutes('iptvNexus', 'refreshMinutes', AppConfig.nexusRefreshMinutes);
 
-  bool get embedMeEnabled => _enabled('embedMe', 'enabled', true);
-  String get embedMeGamesUrl => _url('embedMe', 'gamesUrl',
-      'https://embedme.st/api/v1/games.php?limit=100');
+  bool get embedMeEnabled =>
+      _enabled('embedMe', 'enabled', true) &&
+      (provider('embedme_games')?.enabled ?? true);
+  String get embedMeGamesUrl => providerUrl('embedme_games',
+      _url('embedMe', 'gamesUrl',
+          'https://embedme.st/api/v1/games.php?limit=100'));
   String get embedMeReferer => _url('embedMe', 'referer', 'https://embedme.st/');
 
-  bool get scoresEnabled => _enabled('scores', 'enabled', true);
-  String get scoresUrl => _url('scores', 'url',
-      'https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard');
+  bool get scoresEnabled =>
+      _enabled('scores', 'enabled', true) &&
+      (provider('espn_scores')?.enabled ?? true);
+  String get scoresUrl => providerUrl('espn_scores',
+      _url('scores', 'url',
+          'https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard'));
   int get scoresPollSeconds =>
       _minutes('scores', 'pollSeconds', 45).clamp(20, 300).toInt();
 }
