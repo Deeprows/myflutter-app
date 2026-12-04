@@ -19,9 +19,9 @@
     ]
   },
   "update": {
-    "apkUrl": "https://github.com/Deeprows/myflutter-app/releases/download/v1.3.10/Deeprowss-v1.3.10.apk",
-    "version": "v1.3.10",
-    "notes": "Deeprowss v1.3.10 is now available. Download the latest version."
+    "apkUrl": "https://github.com/Deeprows/myflutter-app/releases/download/v1.3.11/Deeprowss-v1.3.11.apk",
+    "version": "v1.3.11",
+    "notes": "Deeprowss v1.3.11 is now available. Download the latest version."
   },
   "chat": {
     "enabled": false,
@@ -48,12 +48,12 @@
   },
   "downloads": {
     "_help": "Download Apps page. auto = newest GitHub release file (mobile uses update.apkUrl). Set a key to a full https link to override it, or to off to show Coming soon.",
-    "mobile": "https://files.catbox.moe/644jlp.apk",
-    "androidTv": "https://github.com/Deeprows/myflutter-app/releases/download/v1.3.9/Deeprowss-Android-TV.apk",
-    "webos": "https://github.com/Deeprows/myflutter-app/releases/download/v1.3.9/Deeprowss-LG-webOS.ipk",
-    "tizen": "auto",
-    "windows": "https://github.com/Deeprows/myflutter-app/releases/download/v1.3.9/Deeprowss-Windows-Setup.exe",
-    "windowsPortable": "auto"
+    "mobile": "https://github.com/Deeprows/myflutter-app/releases/download/v1.3.11/Deeprowss-v1.3.11.apk",
+    "androidTv": "https://github.com/Deeprows/myflutter-app/releases/download/v1.3.11/Deeprowss-Android-TV.apk",
+    "webos": "https://github.com/Deeprows/myflutter-app/releases/download/v1.3.11/Deeprowss-LG-webOS.ipk",
+    "tizen": "off",
+    "windows": "https://github.com/Deeprows/myflutter-app/releases/download/v1.3.11/Deeprowss-Windows-Setup.exe",
+    "windowsPortable": "off"
   },
   "tmdb": {
     "enabled": true,
