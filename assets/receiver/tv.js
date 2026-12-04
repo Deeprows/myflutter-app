@@ -613,6 +613,19 @@
     catch (_) { if (!own.length) own = []; }
   }
   const MATCHORA_URL = 'https://matchora.st/api/v1/channels';
+  let apiDirectory = {};
+  function providersFor(adapter) {
+    return (Array.isArray(apiDirectory.providers) ? apiDirectory.providers : [])
+      .filter(p => p && p.enabled === true && p.adapter === adapter &&
+        typeof p.url === 'string' && /^https?:\\/\\//i.test(p.url))
+      .sort((x,y) => (Number(x.priority)||100) - (Number(y.priority)||100));
+  }
+  async function loadApiDirectory() {
+    try {
+      const d = await getJson(ROOT + 'api_endpoints.json');
+      if (d && typeof d === 'object') apiDirectory = d;
+    } catch (_) {}
+  }
   function matchoraCategory(name) {
     const n = String(name || '').toLowerCase();
     if (/\b(news|newsroom|headline|aljazeera|cnn|bbc world|sky news|euronews|france 24)\b/.test(n)) return 'news';
@@ -643,16 +656,22 @@
     const cached = await idb.get('matchora');
     if (cached && Array.isArray(cached.list)) matchora = cached.list.map(x => parseChannel(x, false)).filter(Boolean);
     if (!force && cached && Date.now() - cached.t <= cfg.refreshMin * 60000) return;
-    try {
-      const data = await getJson(MATCHORA_URL);
-      const list = parseMatchora(data);
-      if (list.length) {
-        matchora = list;
-        await idb.set('matchora', { t: Date.now(), list });
-      }
-    } catch (_) { /* Keep the last successful cached channel list available offline. */ }
+    const sources = providersFor('matchoraChannels');
+    const urls = sources.length ? sources.map(p => p.url) :
+      (apiDirectory.matchora && apiDirectory.matchora.channelsEnabled === false ? [] : [MATCHORA_URL]);
+    const combined = [];
+    for (const url of urls) {
+      try { combined.push(...parseMatchora(await getJson(url))); } catch (_) {}
+    }
+    if (combined.length) {
+      const unique = new Map();
+      combined.forEach(ch => unique.set(ch.url, ch));
+      matchora = [...unique.values()];
+      await idb.set('matchora', { t: Date.now(), list: matchora });
+    }
   }
   async function loadConfig() {
+    await loadApiDirectory();
     try {
       const c = await getJson(CONFIG_URL, 'data/app_config.json'), t = c.tv || c.nexus || {};
       if (t.nexusBase) cfg.base = String(t.nexusBase); if (t.nexusPath) cfg.path = String(t.nexusPath);
