@@ -8,7 +8,7 @@ const raw = process.env.FIREBASE_SERVICE_ACCOUNT;
 if (!raw) { console.error("FIREBASE_SERVICE_ACCOUNT secret is missing in this repository"); process.exit(1); }
 
 const topic = (process.env.TOPIC || "kickoff").trim();
-const tab = { kickoff: "live", highlights: "highlights", movies: "movies" }[topic] || "live";
+const tab = { kickoff: "live", goals: "live", highlights: "highlights", movies: "movies" }[topic] || "live";
 
 try {
   initializeApp({ credential: cert(JSON.parse(raw)) });
@@ -18,10 +18,12 @@ try {
       title: process.env.TITLE || "✅ Test notification",
       body: process.env.BODY || "Push notifications are working.",
     },
-    data: { type: topic, tab },
+    data: topic === "goals"
+      ? { type: "kickoff", event: "goal", tab: "live", home: "Test FC", away: "Demo United", score: "1-0", kickoffMs: String(Date.now()) }
+      : { type: topic, tab },
     android: {
       priority: "high",
-      notification: { channelId: topic === "kickoff" ? "kickoff" : "content" },
+      notification: { channelId: topic === "kickoff" || topic === "goals" ? "kickoff" : "content" },
     },
   });
   console.log(`Sent to topic "${topic}":`, id);
