@@ -95,6 +95,11 @@ class _DecoderCastPageState extends State<DecoderCastPage> {
     if (!mounted) return;
     if (ok) {
       if (!mounted) return;
+      if (!await PremiumGate.consumeCast(context)) {
+        await svc.stop();
+        return;
+      }
+      if (!mounted) return;
       widget.onCastStarted?.call();
       decoderToast(context, 'Playing on ${d.name}');
     } else {
