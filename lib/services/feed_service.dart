@@ -204,7 +204,7 @@ class FeedService {
     };
     accents.forEach((from, to) => name = name.replaceAll(from, to));
     name = name.replaceAll(
-      RegExp(r'\b(?:football club|soccer club|fc|cf|afc|sc|ac)\\b'),
+      RegExp(r'\b(?:football club|soccer club|fc|cf|afc|sc|ac|as|rcd|cd)\b'),
       ' ',
     );
     name = name.replaceAll(RegExp(r'[^a-z0-9]'), '');
@@ -214,6 +214,12 @@ class FeedService {
       'manutd':'manutd',
       'manchesterutd':'manutd',
       'manchestercity':'mancity',
+      'bayernmunich':'bayern',
+      'bayernmunchen':'bayern',
+      'westhamunited':'westham',
+      'tottenhamhotspur':'tottenham',
+      'deportivoalaves':'alaves',
+      'paderborn07':'paderborn',
       'wolves':'wolverhampton',
       'wolverhamptonwanderers':'wolverhampton',
       'internazionale':'inter',
@@ -279,8 +285,12 @@ class FeedService {
           if (item is Map) streams.add(item);
         }
       }
-      if (streams.isEmpty && (embed['url'] ?? '').toString().trim().isNotEmpty) {
-        streams.add({'url': embed['url'], 'label': 'Stream'});
+      final hasStreamUrl = streams.any((stream) =>
+          (stream['player_url'] ?? stream['url'] ?? '').toString().trim().isNotEmpty);
+      if (!hasStreamUrl && (embed['url'] ?? '').toString().trim().isNotEmpty) {
+        streams
+          ..clear()
+          ..add({'url': embed['url'], 'label': 'Stream'});
       }
 
       final fixture = fixtures.firstWhere(
