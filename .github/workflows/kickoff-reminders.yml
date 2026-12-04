@@ -3,8 +3,8 @@ name: Kick-off reminders (live football push)
 # Sends "Kick-off in 5 minutes" and "Match is live" pushes from
 # assets/data/fixtures.json.
 #
-#  * Starts whenever fixtures.json is changed and 4 times an hour (off-peak
-#    minutes). If a match is due within ~5 hours the job STAYS ALIVE and checks
+#  * Checks fixtures.json 4 times an hour (off-peak minutes), independently
+#    of content-save commits. If a match is due within ~5 hours the job STAYS ALIVE and checks
 #    every 20 seconds, re-reading the newest fixtures.json every minute, so the
 #    alerts are on time and new matches are picked up. With no match in that
 #    window it exits at once (no minutes wasted).
@@ -16,10 +16,6 @@ name: Kick-off reminders (live football push)
 on:
   schedule:
     - cron: '7,22,37,52 * * * *'
-  push:
-    branches: [main]
-    paths:
-      - 'assets/data/fixtures.json'
   workflow_dispatch:
     inputs:
       test_in_minutes:
