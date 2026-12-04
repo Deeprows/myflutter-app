@@ -25,7 +25,7 @@
   function providersFor(adapter) {
     return (Array.isArray(apiDirectory.providers) ? apiDirectory.providers : [])
       .filter(p => p && p.enabled === true && p.adapter === adapter &&
-        typeof p.url === 'string' && /^https?:\\/\\//i.test(p.url))
+        typeof p.url === 'string' && /^https?:\/\//i.test(p.url))
       .sort((a,b) => (Number(a.priority)||100) - (Number(b.priority)||100));
   }
   async function getJsonUrl(url) {
