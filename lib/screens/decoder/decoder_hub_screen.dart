@@ -5,6 +5,8 @@ import '../../models/cast_target.dart';
 import '../../models/channel.dart';
 import '../../services/cast_service.dart';
 import '../../services/decoder_number.dart';
+import '../../services/install_id.dart';
+import '../../services/subscription_service.dart';
 import '../../services/stream_resolver.dart';
 import '../../utils/open_channel.dart';
 import '../content_shortcut_screen.dart';
@@ -42,6 +44,7 @@ class _DecoderHubScreenState extends State<DecoderHubScreen> {
   final CastService svc = CastService.instance;
   final DeeprowssMirrorService mirror = DeeprowssMirrorService.instance;
   String? _number;
+  String _deviceId = '';
 
   @override
   void initState() {
@@ -57,7 +60,8 @@ class _DecoderHubScreenState extends State<DecoderHubScreen> {
         return;
       }
       final n = await DecoderNumber.get();
-      if (mounted) setState(() => _number = n);
+      final deviceId = SubscriptionService.instance.accountId ?? await InstallId.get();
+      if (mounted) setState(() { _number = n; _deviceId = deviceId; });
       final restore = _pageFor(widget.initialPage);
       if (restore != null) _open(restore.$1, restore.$2);
     });
@@ -404,6 +408,20 @@ class _DecoderHubScreenState extends State<DecoderHubScreen> {
                     child: Text(n == null ? '···' : DecoderNumber.format(n),
                         style: TextStyle(color: Ui.text, fontSize: 18, letterSpacing: 1.8, fontWeight: FontWeight.w900)),
                   ),
+                  if (_deviceId.isNotEmpty)
+                    InkWell(
+                      onTap: () async {
+                        await Clipboard.setData(ClipboardData(text: _deviceId));
+                        if (mounted) decoderToast(context, 'Your ID copied.');
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 3, bottom: 2),
+                        child: Text(
+                          'YOUR ID: ${_deviceId.length > 8 ? _deviceId.substring(0, 8) : _deviceId}… · Tap to copy',
+                          style: TextStyle(color: Ui.muted, fontSize: 10, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ),
                 ]),
               ),
               IconButton(
