@@ -158,5 +158,21 @@
     "awayLogo": "548",
     "goalPush": true,
     "manualStreams": []
+  },
+  {
+    "id": "11",
+    "home": "Barcelona",
+    "away": "Celta Vigo",
+    "league": "LaLiga - Spain",
+    "kickoff": "2026-12-05T21:00:00+01:00",
+    "duration": 130,
+    "url": "https://streamtp99a.sbs/global1.php?stream=espn",
+    "altUrl": "https://streamtp99a.sbs/global1.php?stream=espndeportes",
+    "altUrl2": "",
+    "altUrl3": "",
+    "homeLogo": "529",
+    "awayLogo": "538",
+    "goalPush": true,
+    "manualStreams": []
   }
 ]
