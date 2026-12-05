@@ -397,7 +397,7 @@ class _LiveScreenState extends State<LiveScreen> {
 
       out.add(
         Padding(
-          padding: const EdgeInsets.only(bottom: 5),
+          padding: const EdgeInsets.only(bottom: 8),
           child: ValueListenableBuilder<Map<String, LiveScore>>(
             valueListenable: ScoreService.instance.scores,
             builder: (_, scores, _) => ValueListenableBuilder<DateTime>(
