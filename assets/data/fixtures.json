@@ -6,7 +6,7 @@
     "league": "Premier League - England",
     "kickoff": "2026-12-05T13:30:00+01:00",
     "duration": 130,
-    "url": "",
+    "url": "https://abisnews.com/setantasport1.php",
     "altUrl": "",
     "altUrl2": "",
     "altUrl3": "",
@@ -28,7 +28,7 @@
     "altUrl3": "",
     "homeLogo": "35",
     "awayLogo": "64",
-    "goalPush": false,
+    "goalPush": true,
     "manualStreams": []
   },
   {
