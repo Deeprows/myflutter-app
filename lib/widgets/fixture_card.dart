@@ -86,11 +86,9 @@ class FixtureCard extends StatelessWidget {
     final BoxDecoration deco = BoxDecoration(
       borderRadius: BorderRadius.circular(22),
       border: Border.all(
-        color: live
-            ? Ui.red.withValues(alpha: .95)
-            : ended
-                ? Ui.line
-                : Ui.red.withValues(alpha: .78),
+        // Ui.red is the active palette accent, so every fixture outline
+        // follows the selected app theme, including ended matches.
+        color: Ui.red.withValues(alpha: live ? .95 : ended ? .42 : .78),
         width: live ? 1.5 : 1.3,
       ),
       gradient: LinearGradient(
