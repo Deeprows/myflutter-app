@@ -82,7 +82,7 @@ class FixtureCard extends StatelessWidget {
 
     final BoxDecoration deco = BoxDecoration(
       color: Ui.cardDeep,
-      borderRadius: BorderRadius.circular(11),
+      borderRadius: BorderRadius.circular(22),
       border: Border.all(
         color: live
             ? Ui.red.withValues(alpha: .78)
@@ -110,7 +110,7 @@ class FixtureCard extends StatelessWidget {
           decoration: deco,
           child: InkWell(
             onTap: onTap,
-            borderRadius: BorderRadius.circular(11),
+            borderRadius: BorderRadius.circular(22),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(
                 8,
