@@ -118,10 +118,15 @@ class FixtureCard extends StatelessWidget {
 
     return Opacity(
       opacity: ended ? .72 : 1,
-      child: Material(
-        color: Colors.transparent,
-        child: Ink(
-          decoration: deco,
+      // Paint the card surface and outline with a real decorated Container.
+      // Keeping the decoration outside InkWell ensures the border is visible
+      // on every device and follows the currently selected palette accent.
+      child: Container(
+        decoration: deco,
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(22),
+          clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onTap,
             borderRadius: BorderRadius.circular(22),
