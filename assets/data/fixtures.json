@@ -110,5 +110,53 @@
     "awayLogo": "543",
     "goalPush": false,
     "manualStreams": []
+  },
+  {
+    "id": "8",
+    "home": "Genoa",
+    "away": "Torino",
+    "league": "Serie A - Italy",
+    "kickoff": "2026-12-06T12:30:00+01:00",
+    "duration": 130,
+    "url": "",
+    "altUrl": "",
+    "altUrl2": "",
+    "altUrl3": "",
+    "homeLogo": "107",
+    "awayLogo": "503",
+    "goalPush": false,
+    "manualStreams": []
+  },
+  {
+    "id": "9",
+    "home": "Lazio",
+    "away": "Atalanta",
+    "league": "Serie A - Italy",
+    "kickoff": "2026-12-06T15:00:00+01:00",
+    "duration": 130,
+    "url": "",
+    "altUrl": "",
+    "altUrl2": "",
+    "altUrl3": "",
+    "homeLogo": "487",
+    "awayLogo": "499",
+    "goalPush": false,
+    "manualStreams": []
+  },
+  {
+    "id": "10",
+    "home": "Juventus",
+    "away": "Udinese",
+    "league": "Serie A - Italy",
+    "kickoff": "2026-12-06T18:00:00+01:00",
+    "duration": 130,
+    "url": "",
+    "altUrl": "",
+    "altUrl2": "",
+    "altUrl3": "",
+    "homeLogo": "496",
+    "awayLogo": "494",
+    "goalPush": false,
+    "manualStreams": []
   }
 ]
