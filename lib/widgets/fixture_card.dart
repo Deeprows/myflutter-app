@@ -84,14 +84,14 @@ class FixtureCard extends StatelessWidget {
     // left-to-right accent glow gradient, and a faint watermark on the right.
     final Color accentTint = Ui.red;
     final BoxDecoration deco = BoxDecoration(
-      borderRadius: BorderRadius.circular(11),
+      borderRadius: BorderRadius.circular(22),
       border: Border.all(
         color: live
             ? Ui.red.withValues(alpha: .95)
             : ended
                 ? Ui.line
                 : Ui.red.withValues(alpha: .78),
-        width: live ? 1.4 : 1.2,
+        width: live ? 1.5 : 1.3,
       ),
       gradient: LinearGradient(
         colors: [
@@ -125,9 +125,9 @@ class FixtureCard extends StatelessWidget {
           decoration: deco,
           child: InkWell(
             onTap: onTap,
-            borderRadius: BorderRadius.circular(11),
+            borderRadius: BorderRadius.circular(22),
             child: ClipRRect(
-             borderRadius: BorderRadius.circular(11),
+             borderRadius: BorderRadius.circular(22),
              child: Stack(children: [
               Positioned(
                 right: -8,
