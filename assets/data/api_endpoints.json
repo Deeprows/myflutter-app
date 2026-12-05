@@ -15,7 +15,7 @@
   "matchora": {
     "channelsEnabled": true,
     "channelsUrl": "https://matchora.st/api/v1/channels",
-    "scheduleEnabled": true,
+    "scheduleEnabled": false,
     "scheduleUrl": "https://matchora.st/api/v1/schedule?watchable=1",
     "replaysBase": "https://matchora.st",
     "referer": "https://matchora.st/"
