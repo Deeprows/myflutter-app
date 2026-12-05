@@ -7,6 +7,7 @@ import '../utils/format.dart';
 import '../utils/l10n.dart';
 
 /// Compact fixture card.
+// v1.3.13: trigger a release build with theme-reactive match-card borders.
 ///
 /// Layout:
 /// - Small league badge
