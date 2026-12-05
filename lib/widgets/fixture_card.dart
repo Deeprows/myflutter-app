@@ -80,26 +80,41 @@ class FixtureCard extends StatelessWidget {
     // CARD
     // -------------------------------------------------------------------------
 
+    // Same look as the "Support us" card: thin rounded accent border, a soft
+    // left-to-right accent glow gradient, and a faint watermark on the right.
+    final Color accentTint = Ui.red;
     final BoxDecoration deco = BoxDecoration(
-      color: Ui.cardDeep,
-      borderRadius: BorderRadius.circular(22),
+      borderRadius: BorderRadius.circular(11),
       border: Border.all(
         color: live
-            ? Ui.red.withValues(alpha: .78)
+            ? Ui.red.withValues(alpha: .95)
             : ended
                 ? Ui.line
-                : Ui.red.withValues(alpha: .34),
-        width: live ? 1.2 : 1,
+                : Ui.red.withValues(alpha: .78),
+        width: live ? 1.4 : 1.2,
       ),
-      boxShadow: live
-          ? [
+      gradient: LinearGradient(
+        colors: [
+          Ui.cardDeep,
+          ended
+              ? Ui.cardDeep
+              : Color.alphaBlend(
+                  accentTint.withValues(alpha: live ? .18 : .14),
+                  Ui.cardDeep,
+                ),
+          Ui.cardDeep,
+        ],
+        begin: Alignment.centerLeft,
+        end: Alignment.centerRight,
+      ),
+      boxShadow: ended
+          ? null
+          : [
               BoxShadow(
-                color: Ui.red.withValues(alpha: .14),
-                blurRadius: 9,
-                spreadRadius: .5,
+                color: Ui.red.withValues(alpha: live ? .22 : .14),
+                blurRadius: 12,
               ),
-            ]
-          : null,
+            ],
     );
 
     return Opacity(
@@ -110,13 +125,25 @@ class FixtureCard extends StatelessWidget {
           decoration: deco,
           child: InkWell(
             onTap: onTap,
-            borderRadius: BorderRadius.circular(22),
-            child: Padding(
+            borderRadius: BorderRadius.circular(11),
+            child: ClipRRect(
+             borderRadius: BorderRadius.circular(11),
+             child: Stack(children: [
+              Positioned(
+                right: -8,
+                top: -14,
+                child: Icon(
+                  Icons.sports_soccer_rounded,
+                  size: 92,
+                  color: Ui.red.withValues(alpha: ended ? .04 : .08),
+                ),
+              ),
+              Padding(
               padding: const EdgeInsets.fromLTRB(
-                8,
-                5,
-                8,
-                5,
+                10,
+                6,
+                10,
+                6,
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -336,6 +363,8 @@ class FixtureCard extends StatelessWidget {
                   ),
                 ],
               ),
+            ),
+            ]),
             ),
           ),
         ),
