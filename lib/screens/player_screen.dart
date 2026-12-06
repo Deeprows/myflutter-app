@@ -224,6 +224,25 @@ class _PlayerScreenState extends State<PlayerScreen>
   bool _error = false;
   bool _settled = false;
   bool _landscape = false;
+  bool _showLandscapeStreamPicker = true;
+  int _landscapePickerEpoch = 0;
+
+  void _revealLandscapeStreamPicker() {
+    if (!_landscape || _sources.length < 2 || !mounted) return;
+    final epoch = ++_landscapePickerEpoch;
+    if (!_showLandscapeStreamPicker) {
+      setState(() => _showLandscapeStreamPicker = true);
+    }
+    Future.delayed(const Duration(seconds: 3), () {
+      if (!mounted || !_landscape || epoch != _landscapePickerEpoch) return;
+      setState(() => _showLandscapeStreamPicker = false);
+    });
+  }
+
+  void _resetLandscapeStreamPicker() {
+    ++_landscapePickerEpoch;
+    _showLandscapeStreamPicker = true;
+  }
   String _initialHost = '';
 
   // Pop-up / redirect blocking. Cross-site hops are only trusted during the
@@ -569,7 +588,9 @@ class _PlayerScreenState extends State<PlayerScreen>
     setState(() {
       _fullscreenWidget = widget;
       _fullscreenHidden = onHidden;
+      _resetLandscapeStreamPicker();
     });
+    if (_landscape) _revealLandscapeStreamPicker();
     _applyOrientation(landscape: true);
   }
 
@@ -578,12 +599,18 @@ class _PlayerScreenState extends State<PlayerScreen>
     setState(() {
       _fullscreenWidget = null;
       _fullscreenHidden = null;
+      _resetLandscapeStreamPicker();
     });
+    if (_landscape) _revealLandscapeStreamPicker();
     _applyOrientation(landscape: _landscape);
   }
 
   void _toggleLandscape() {
-    setState(() => _landscape = !_landscape);
+    setState(() {
+      _landscape = !_landscape;
+      _resetLandscapeStreamPicker();
+    });
+    if (_landscape) _revealLandscapeStreamPicker();
     _applyOrientation(landscape: _landscape);
   }
 
@@ -729,7 +756,13 @@ class _PlayerScreenState extends State<PlayerScreen>
         body: Stack(
           children: [
             if (immersive)
-              Positioned.fill(child: video)
+              Positioned.fill(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _landscape ? _revealLandscapeStreamPicker : null,
+                  child: video,
+                ),
+              )
             else
               _portraitBody(video),
             if (_landscape && !fs) ...[
@@ -767,7 +800,8 @@ class _PlayerScreenState extends State<PlayerScreen>
               Positioned.fill(
                 child: ColoredBox(color: Colors.black, child: _fullscreenWidget),
               ),
-            if (immersive && _sources.length > 1)
+            if (immersive && _sources.length > 1 &&
+                (!_landscape || _showLandscapeStreamPicker))
               Positioned(
                 left: 0, right: 0, bottom: 12,
                 child: Center(
