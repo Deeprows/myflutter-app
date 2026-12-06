@@ -33,9 +33,13 @@ class LegalScreen extends StatelessWidget {
     ('6. Predictions and AI analysis',
         'Predictions, AI analysis and suggested picks are opinions for entertainment and information only. They are not guarantees, financial advice or betting advice. Never risk money you cannot afford to lose. Betting may be restricted or illegal where you live; you are responsible for following your local laws.'),
     ('7. Premium, tokens and payments',
-        'Some features need Premium. Plans, prices and durations are shown in the app and are paid by card, bank transfer, USSD, crypto or manually through WhatsApp. Premium belongs to the Gmail account you used. Payments are handled by the payment provider or confirmed by the admin; fees already paid are generally not refundable unless the law requires it. We may change prices and features, and we may switch off a token or Premium that was obtained by mistake or abuse.'),
+        AppConfig.isPlayStoreBuild
+            ? 'Some features require an active Premium entitlement. This version does not offer purchases, token activation or external payment instructions. Existing Premium access is checked against your Deeprowss account when you sign in with Google.'
+            : 'Some features need Premium. Plans, prices and durations are shown in the app and are paid by card, bank transfer, USSD, crypto or manually through WhatsApp. Premium belongs to the Gmail account you used. Payments are handled by the payment provider or confirmed by the admin; fees already paid are generally not refundable unless the law requires it. We may change prices and features, and we may switch off a token or Premium that was obtained by mistake or abuse.'),
     ('8. Ads and sponsored posts',
-        'Free users may see support pages, ads and sponsored posts. Links inside ads or third-party streams lead to sites we do not control.'),
+        AppConfig.isPlayStoreBuild
+            ? 'This Play Store version does not show Deeprowss timed support-page or manual promotional popups. Third-party stream and embed websites may display their own content or ads under their own policies.'
+            : 'Free users may see support pages, ads and sponsored posts. Links inside ads or third-party streams lead to sites we do not control.'),
     ('9. Acceptable use',
         'Do not copy, resell, reverse engineer or attack the app or its servers, bypass Premium or limits, create fake accounts, cheat in predictions or ranks, or use the app to break the law. We may suspend or end access for anyone who does.'),
     ('10. App Lock',
@@ -62,7 +66,9 @@ class LegalScreen extends StatelessWidget {
     ('5. AI analysis',
         'When you ask for an analysis, the match names you chose are sent to our servers and an AI provider to create it. Do not enter personal information in matchup fields.'),
     ('6. Services we rely on',
-        'Google Sign-In and Firebase (sign-in and push notifications), our Cloudflare servers (community, analytics and configuration), our payment provider, sports and movie data providers, and third-party stream and embed websites. When you open a third-party stream, web page, ad or betting site, that site collects information under its own policy.'),
+        AppConfig.isPlayStoreBuild
+            ? 'Google Sign-In and Firebase (sign-in and push notifications), our Cloudflare servers (community, analytics, configuration and Premium entitlement verification), sports and movie data providers, and third-party stream and embed websites. When you open a third-party stream or web page, that site collects information under its own policy.'
+            : 'Google Sign-In and Firebase (sign-in and push notifications), our Cloudflare servers (community, analytics and configuration), our payment provider, sports and movie data providers, and third-party stream and embed websites. When you open a third-party stream, web page, ad or betting site, that site collects information under its own policy.'),
     ('7. Sharing',
         'We do not sell your personal information. We share it only with the services above to operate the app, when you post publicly, when the law requires it, or to protect the app and its users.'),
     ('8. Cast and screen mirroring',
