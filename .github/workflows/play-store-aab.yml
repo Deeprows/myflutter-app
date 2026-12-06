@@ -139,29 +139,29 @@ jobs:
           text = path.read_text()
           if 'create("release")' not in text:
               header = (
-                  "import java.io.FileInputStream\\n"
-                  "import java.util.Properties\\n"
-                  "\\n"
-                  'val keystorePropertiesFile = rootProject.file("key.properties")\\n'
-                  "val keystoreProperties = Properties()\\n"
-                  "\\n"
-                  "if (keystorePropertiesFile.exists()) {\\n"
-                  "    keystoreProperties.load(FileInputStream(keystorePropertiesFile))\\n"
-                  "}\\n\\n"
+                  "import java.io.FileInputStream\n"
+                  "import java.util.Properties\n"
+                  "\n"
+                  'val keystorePropertiesFile = rootProject.file("key.properties")\n'
+                  "val keystoreProperties = Properties()\n"
+                  "\n"
+                  "if (keystorePropertiesFile.exists()) {\n"
+                  "    keystoreProperties.load(FileInputStream(keystorePropertiesFile))\n"
+                  "}\n\n"
               )
               text = header + text
               marker = "android {"
               if marker not in text:
                   raise SystemExit("::error::Could not find android { block.")
               signing = (
-                  "android {\\n"
-                  "    signingConfigs {\\n"
-                  '        create("release") {\\n'
-                  '            keyAlias = keystoreProperties["keyAlias"] as String?\\n'
-                  '            keyPassword = keystoreProperties["keyPassword"] as String?\\n'
-                  '            storeFile = keystoreProperties["storeFile"]?.let { rootProject.file(it) }\\n'
-                  '            storePassword = keystoreProperties["storePassword"] as String?\\n'
-                  "        }\\n"
+                  "android {\n"
+                  "    signingConfigs {\n"
+                  '        create("release") {\n'
+                  '            keyAlias = keystoreProperties["keyAlias"] as String?\n'
+                  '            keyPassword = keystoreProperties["keyPassword"] as String?\n'
+                  '            storeFile = keystoreProperties["storeFile"]?.let { rootProject.file(it) }\n'
+                  '            storePassword = keystoreProperties["storePassword"] as String?\n'
+                  "        }\n"
                   "    }"
               )
               text = text.replace(marker, signing, 1)
@@ -175,7 +175,7 @@ jobs:
                       marker = "    release {"
                   if marker not in text:
                       raise SystemExit("::error::Could not find release { block.")
-                  text = text.replace(marker, marker + "\\n            " + release_line, 1)
+                  text = text.replace(marker, marker + "\n            " + release_line, 1)
               path.write_text(text)
           print("Release signing configured.")
           PY
@@ -235,7 +235,7 @@ jobs:
         run: |
           VERSION_NAME="${PLAY_STORE_VERSION_NAME:-1.3.13}"
           BASE="${PLAY_STORE_VERSION_CODE_BASE:-1000000}"
-          if ! [[ "$VERSION_NAME" =~ ^[0-9]+(\\.[0-9]+){1,2}$ ]]; then
+          if ! [[ "$VERSION_NAME" =~ ^[0-9]+(\.[0-9]+){1,2}$ ]]; then
             echo "::error::PLAY_STORE_VERSION_NAME must look like 1.3.13."
             exit 1
           fi
