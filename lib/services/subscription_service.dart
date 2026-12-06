@@ -722,6 +722,9 @@ class SubscriptionService extends ChangeNotifier {
     String period = 'month',
     List<String> channels = const [],
   }) async {
+    if (AppConfig.isPlayStoreBuild) {
+      throw Exception('Purchases are not available in this version.');
+    }
     final id = accountId;
     if (id == null) {
       throw Exception('Please log in with your Gmail to go Premium.');
@@ -869,6 +872,7 @@ class SubscriptionService extends ChangeNotifier {
     int? days,
     String? currency,
   }) async {
+    if (AppConfig.isPlayStoreBuild) return 'Token requests are not available in this version.';
     try {
       final id = accountId;
       final r = await _signed(
@@ -899,6 +903,7 @@ class SubscriptionService extends ChangeNotifier {
   /// Turns a token into ad-free days for this phone. Returns null on success
   /// (ads are gone straight away) or the message to show.
   Future<String?> redeemToken(String token) async {
+    if (AppConfig.isPlayStoreBuild) return 'Token activation is not available in this version.';
     final t = token.trim();
     if (t.isEmpty) return 'Enter your token';
     try {
