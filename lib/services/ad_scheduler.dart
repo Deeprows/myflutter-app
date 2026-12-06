@@ -39,6 +39,7 @@ class AdScheduler with WidgetsBindingObserver {
   int get _limit => RemoteConfig.instance.adIntervalMinutes * 60;
 
   bool get adsOn =>
+      !AppConfig.isPlayStoreBuild &&
       AppConfig.plansEnabled &&
       RemoteConfig.instance.adIntervalMinutes > 0 &&
       RemoteConfig.instance.supportUrl.trim().isNotEmpty &&
