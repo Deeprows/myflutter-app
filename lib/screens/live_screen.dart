@@ -46,6 +46,7 @@ class LiveScreen extends StatefulWidget {
 class _LiveScreenState extends State<LiveScreen> {
   List<Fixture> _fixtures = const [];
   List<MatchoraEvent> _matchoraEvents = const [];
+  List<MatchoraEvent> _sportsguruEvents = const [];
   bool _loading = true;
   _Filter _filter = _Filter.all;
   TickerData _ticker = TickerData.empty;
@@ -213,12 +214,13 @@ class _LiveScreenState extends State<LiveScreen> {
     // overwrite a newer one that already arrived.
     final id = remote ? ++_reqId : 0;
 
+    final list = await feed.loadFixtures(remote: remote);
     final results = await Future.wait([
-      feed.loadFixtures(remote: remote),
       feed.loadMatchoraSchedule(remote: true),
+      feed.loadSportsguruSchedule(fixtures: list, remote: true),
     ]);
-    final list = results[0] as List<Fixture>;
-    final matchoraEvents = results[1] as List<MatchoraEvent>;
+    final matchoraEvents = results[0] as List<MatchoraEvent>;
+    final sportsguruEvents = results[1] as List<MatchoraEvent>;
 
     if (!mounted) return;
     if (!remote && _fresh) return;
@@ -246,6 +248,7 @@ class _LiveScreenState extends State<LiveScreen> {
     setState(() {
       _fixtures = list;
       _matchoraEvents = matchoraEvents;
+      _sportsguruEvents = sportsguruEvents;
       _loading = false;
       _sig = _signature(DateTime.now());
     });
@@ -318,12 +321,38 @@ class _LiveScreenState extends State<LiveScreen> {
     return candidates.first;
   }
 
+  MatchoraEvent? _sportsguruFor(Fixture fixture) {
+    String norm(String value) => value.toLowerCase()
+        .replaceAll(RegExp(r'\b(fc|cf|sc|afc|club)\b'), '')
+        .replaceAll(RegExp(r'[^a-z0-9]'), '');
+    final home = norm(fixture.home);
+    final away = norm(fixture.away);
+    if (home.isEmpty || away.isEmpty) return null;
+    final candidates = _sportsguruEvents.where((event) {
+      final eh = norm(event.home);
+      final ea = norm(event.away);
+      final delta = (event.kickoff * 1000 -
+          fixture.kickoff.millisecondsSinceEpoch).abs();
+      return delta <= const Duration(hours: 24).inMilliseconds &&
+          ((eh == home && ea == away) || (eh == away && ea == home));
+    }).toList();
+    if (candidates.isEmpty) return null;
+    candidates.sort((a, b) => b.channels.length.compareTo(a.channels.length));
+    return candidates.first;
+  }
+
   void _open(Fixture f) {
     final matchora = _matchoraFor(f);
+    final sportsguru = _sportsguruFor(f);
     final matchoraChannels = matchora?.channels ?? const <MatchoraChannel>[];
+    final sportsguruChannels = sportsguru?.channels ?? const <MatchoraChannel>[];
+    final allMatchChannels = <MatchoraChannel>[
+      ...matchoraChannels,
+      ...sportsguruChannels,
+    ];
     final manualStreams = f.manualStreams;
-    final firstUrl = matchoraChannels.isNotEmpty
-        ? matchoraChannels.first.url
+    final firstUrl = allMatchChannels.isNotEmpty
+        ? allMatchChannels.first.url
         : (manualStreams.isNotEmpty ? manualStreams.first.url : f.url);
     if (firstUrl.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -340,8 +369,10 @@ class _LiveScreenState extends State<LiveScreen> {
           url: firstUrl,
           isLive: f.phaseAt(DateTime.now()) == MatchPhase.live,
           chatMatch: f.title,
-          referer: matchoraChannels.isNotEmpty ? 'https://matchora.pro/' : null,
-          matchoraChannels: matchoraChannels,
+          referer: allMatchChannels.isNotEmpty
+              ? allMatchChannels.first.referer
+              : null,
+          matchoraChannels: allMatchChannels,
           manualStreams: manualStreams,
         ),
       ));
@@ -406,7 +437,8 @@ class _LiveScreenState extends State<LiveScreen> {
                 fixture: f,
                 now: n,
                 score: scores[f.id],
-                matchoraCount: _matchoraFor(f)?.channels.length ?? 0,
+                matchoraCount: (_matchoraFor(f)?.channels.length ?? 0) +
+                    (_sportsguruFor(f)?.channels.length ?? 0),
                 manualCount: f.manualStreams.length,
                 showSourcePills: false,
                 onTap: () => _open(f),
