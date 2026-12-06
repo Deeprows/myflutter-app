@@ -39,8 +39,9 @@ After Play App Signing is configured, register the Play app-signing certificate 
 
 ## Before production release
 
-The AAB build alone does not certify Play policy compliance. Complete the Play Console declarations and checks for content rights, account deletion, user-generated content moderation/reporting/blocking and explicit terms acceptance, Data safety, privacy-policy accessibility, target API requirements, media/storage permissions, ads, and age/content ratings. Ensure all streams and media are licensed for distribution.
+The AAB build alone does not certify Play policy compliance. Account deletion is implemented in this branch, but deploy and test the Worker endpoint before submitting. Before production release, complete the Play Console declarations and checks for user-generated content moderation/reporting/blocking and explicit terms acceptance, Data safety, privacy-policy accessibility, target API requirements, media/storage permissions, ads, age/content ratings, and content rights. Ensure all streams and media are licensed for distribution.
 
+- Deploy the latest `cloudflare/worker.js` from this branch to the existing `deeprowss-feed` Worker before using the public deletion URL. The current setup is manually deployed from the Cloudflare dashboard; this repository does not automatically deploy the Worker. Keep the D1 binding named `DB` and the community media R2 binding `FAN_MEDIA` configured.
 - Public account-deletion URL: `https://deeprowss-feed.deeprows.workers.dev/fan/account-deletion`.
 - The deletion page uses the Worker's `GOOGLE_WEB_CLIENT_ID` with Google Identity Services. Add `https://deeprowss-feed.deeprows.workers.dev` as an authorized JavaScript origin for that OAuth web client in Google Cloud Console before publishing the web deletion URL.
 - In-app deletion is available from the signed-in Fan Profile. It permanently removes Deeprowss account/community data and app-specific subscription/device records linked to the Google account; it does not delete the person's Google Account.
