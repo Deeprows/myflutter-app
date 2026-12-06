@@ -3771,6 +3771,7 @@ async function fanDeleteAccount(request,env,db) {
     db.prepare('DELETE FROM decoder_codes WHERE owner_id=?').bind(owner),
     db.prepare('DELETE FROM decoder_devices WHERE owner_id=?').bind(owner),
     db.prepare('DELETE FROM movie_trials WHERE owner_id=?').bind(owner),
+    db.prepare('DELETE FROM tv_trials WHERE device_id=?').bind(owner),
     db.prepare('DELETE FROM cast_trials WHERE owner_id=?').bind(owner),
     db.prepare('DELETE FROM cast_daily_trials WHERE owner_id=?').bind(owner),
     db.prepare('DELETE FROM decoder_trials WHERE owner_id=?').bind(owner),
