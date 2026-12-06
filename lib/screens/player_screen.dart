@@ -148,7 +148,7 @@ class _PlayerScreenState extends State<PlayerScreen>
       add(source.url, ref: source.referer, ua: source.userAgent);
     }
     for (final channel in widget.matchoraChannels) {
-      add(channel.url, ref: 'https://matchora.pro/');
+      add(channel.url, ref: channel.referer ?? 'https://matchora.pro/');
     }
     for (final stream in widget.manualStreams) {
       add(stream.url);
