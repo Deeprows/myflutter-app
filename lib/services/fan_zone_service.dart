@@ -309,7 +309,9 @@ class FanZoneService {
 
   static Future<void> deleteAccount() async {
     await call('account/delete', body: {'confirm': true});
-    await unblockAll();
+    try {
+      await unblockAll();
+    } catch (_) {}
   }
 
   static Future<void> unblockAll() async {
