@@ -2993,6 +2993,8 @@ async function fanZone(request, env, url, ctx) {
       return fail('Action must be approve or reject.');
     }
 
+    if(request.method==='GET' && url.pathname==='/fan/account-deletion')return fanAccountDeletionPage(env);
+    if(request.method==='POST' && url.pathname==='/fan/account/delete')return await fanDeleteAccount(request,env,db);
     if(url.pathname==='/fan/auth')return await fanAccountAuth(request,env);
     if(request.method==='GET' && url.pathname.startsWith('/fan/share/'))return await fanSharePost(env,url);
     if(request.method==='GET' && url.pathname.startsWith('/fan/image/')) {
@@ -3667,6 +3669,114 @@ async function fanAdminUnban(db,b) {
   await db.prepare('DELETE FROM fan_bans WHERE user_id=?').bind(b.id).run();
   // Posts hidden by the ban stay hidden; the fan can post again from now on.
   return json({ok:true});
+}
+
+function fanAccountDeletionPage(env) {
+  const clientId=String(env.GOOGLE_WEB_CLIENT_ID || '').trim();
+  const escape=value=>String(value).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));
+  const page=[
+    '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">',
+    '<title>Delete your Deeprowss account</title><style>body{margin:0;background:#090d12;color:#f4f6fa;font:16px system-ui;line-height:1.55;padding:28px 16px}.card{max-width:620px;margin:7vh auto;padding:26px;border:1px solid #29313d;border-radius:20px;background:#111821}h1{font-size:25px;margin:0 0 12px}p,li{color:#c4ccd7}.warning{padding:14px;border-radius:12px;background:#2a1c20;border:1px solid #67333b;color:#ffd9df}.btn{border:0;border-radius:12px;padding:13px 18px;background:#e72e4f;color:white;font-weight:800;font-size:15px;cursor:pointer}.btn:disabled{opacity:.45;cursor:not-allowed}#confirmBox{display:none;margin:20px 0}#status{margin-top:16px;overflow-wrap:anywhere}.muted{font-size:13px;color:#9aa7b7}</style></head><body><main class="card">',
+    '<h1>Delete your Deeprowss account</h1>',
+    '<p>Use the Google account you used to register for Deeprowss. You must sign in and confirm before deletion begins.</p>',
+    '<div class="warning"><b>This action is permanent.</b> It deletes your Deeprowss profile, posts, comments, likes, follows, predictions, community messages, uploaded profile/post images, notification registrations and app-specific subscription/device records associated with this account. Any active Deeprowss Premium entitlement associated with the account will also be removed. This does not delete your Google Account.</div>',
+    '<div id="g_id_onload" data-client_id="'+escape(clientId)+'" data-callback="onGoogleCredential" data-auto_prompt="false"></div>',
+    '<div class="g_id_signin" data-type="standard" data-size="large" data-theme="outline" data-text="signin_with" data-shape="rectangular" data-logo_alignment="left"></div>',
+    '<div id="confirmBox"><p id="signedIn">Google account verified.</p><label><input id="confirm" type="checkbox" onchange="updateButton()"> I understand that this permanently deletes my Deeprowss account and associated app data.</label><p><button class="btn" id="deleteButton" disabled onclick="deleteAccount()">Permanently delete my account</button></p></div>',
+    '<p id="status" role="status" aria-live="polite"></p><p class="muted">If you do not want to continue, close this page. No deletion occurs until you confirm.</p>',
+    '</main><script src="https://accounts.google.com/gsi/client" async defer></script><script>',
+    'let credential="";window.onGoogleCredential=function(response){credential=response&&response.credential||"";document.getElementById("confirmBox").style.display=credential?"block":"none";document.getElementById("status").textContent=credential?"Signed in. Review the warning and tick the confirmation box to continue.":"Google sign-in did not complete.";};',
+    'function updateButton(){document.getElementById("deleteButton").disabled=!credential||!document.getElementById("confirm").checked;}',
+    'async function deleteAccount(){if(!credential||!document.getElementById("confirm").checked)return;const button=document.getElementById("deleteButton");button.disabled=true;button.textContent="Deleting…";document.getElementById("status").textContent="Please keep this page open while your data is deleted.";try{const response=await fetch("/fan/account/delete",{method:"POST",headers:{"content-type":"application/json","authorization":"Bearer "+credential},body:JSON.stringify({confirm:true})});const data=await response.json();if(!response.ok)throw new Error(data.error||"Deletion could not be completed.");document.getElementById("confirmBox").style.display="none";document.getElementById("status").textContent="Your Deeprowss account and associated app data have been deleted.";button.textContent="Account deleted";}catch(error){document.getElementById("status").textContent=error.message||"Deletion failed. Please try again.";button.disabled=false;button.textContent="Permanently delete my account";}}',
+    '</script></body></html>'
+  ].join('');
+  const response=html(page);
+  response.headers.set('content-security-policy',\"default-src 'none'; script-src 'unsafe-inline' https://accounts.google.com/gsi/client; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-src https://accounts.google.com; base-uri 'none'; form-action 'self'; frame-ancestors 'none'\");
+  response.headers.set('referrer-policy','no-referrer');
+  response.headers.set('x-content-type-options','nosniff');
+  return response;
+}
+
+async function fanDeleteAccount(request,env,db) {
+  const fail=(error,status=400)=>json({error},status);
+  if(request.method!=='POST')return fail('Method not allowed',405);
+  const bearer=String(request.headers.get('authorization')||'').replace(/^Bearer\\s+/i,'');
+  const identity=await verifyFanGoogleToken(bearer,env);
+  if(!identity)return fail('Please sign in with the Google account linked to your Deeprowss account.',401);
+  const body=await request.json().catch(()=>({}));
+  if(body.confirm!==true)return fail('Please confirm that you want to permanently delete your Deeprowss account.');
+  const id=await fanHash('google:'+identity.sub);
+  const account=await db.prepare('SELECT id,email FROM fan_accounts WHERE id=? AND lower(email)=lower(?)').bind(id,identity.email).first();
+  if(!account)return fail('No Deeprowss account was found for this Google account.',404);
+  await ensureSchema(env);
+  const legacyRows=await db.prepare('SELECT legacy_id FROM fan_legacy_claims WHERE account_id=?').bind(id).all();
+  const owners=[...new Set([id,...(legacyRows.results||[]).map(r=>String(r.legacy_id||'')).filter(Boolean)])];
+  const postImages=(await db.prepare(\"SELECT image_key FROM fan_posts WHERE user_id=? AND image_key<>''\").bind(id).all()).results||[];
+  const commentImages=(await db.prepare(\"SELECT c.image_key FROM fan_comments c LEFT JOIN fan_posts p ON p.id=c.post_id WHERE (c.user_id=? OR p.user_id=?) AND c.image_key<>''\").bind(id,id).all()).results||[];
+  const media=await db.prepare('SELECT 1 AS found FROM fan_profile_media WHERE user_id=?').bind(id).first();
+  const imageKeys=[...new Set([...postImages,...commentImages].map(r=>String(r.image_key||'')).filter(Boolean))];
+  if(media)imageKeys.push('fan-profile/'+id+'/avatar','fan-profile/'+id+'/cover');
+  if(imageKeys.length && !env.FAN_MEDIA)return fail('Account deletion is temporarily unavailable because profile media storage is not connected. Please try again later.',503);
+  if(env.FAN_MEDIA)await Promise.all([...new Set(imageKeys)].map(key=>env.FAN_MEDIA.delete(key)));
+  const ownPosts='(SELECT id FROM fan_posts WHERE user_id=?)';
+  const ownComments='(SELECT c.id FROM fan_comments c LEFT JOIN fan_posts p ON p.id=c.post_id WHERE c.user_id=? OR p.user_id=?)';
+  const statements=[
+    db.prepare(\"UPDATE fan_posts SET quote_of='' WHERE quote_of IN \"+ownPosts).bind(id),
+    db.prepare(\"UPDATE fan_comments SET parent_id='',root_id='' WHERE parent_id IN \"+ownComments).bind(id,id),
+    db.prepare(\"DELETE FROM fan_comment_likes WHERE user_id=? OR comment_id IN \"+ownComments).bind(id,id,id),
+    db.prepare(\"DELETE FROM fan_comment_reports WHERE user_id=? OR comment_id IN \"+ownComments).bind(id,id,id),
+    db.prepare(\"DELETE FROM fan_comments WHERE user_id=? OR post_id IN \"+ownPosts).bind(id,id),
+    db.prepare(\"DELETE FROM fan_post_matches WHERE post_id IN \"+ownPosts).bind(id),
+    db.prepare(\"DELETE FROM fan_poll_votes WHERE user_id=? OR post_id IN \"+ownPosts).bind(id,id),
+    db.prepare(\"DELETE FROM fan_polls WHERE post_id IN \"+ownPosts).bind(id),
+    db.prepare(\"DELETE FROM fan_likes WHERE user_id=? OR post_id IN \"+ownPosts).bind(id,id),
+    db.prepare(\"DELETE FROM fan_post_views WHERE user_id=? OR post_id IN \"+ownPosts).bind(id,id),
+    db.prepare(\"DELETE FROM fan_post_reports WHERE user_id=? OR post_id IN \"+ownPosts).bind(id,id),
+    db.prepare(\"DELETE FROM fan_posts WHERE user_id=?\").bind(id),
+    db.prepare(\"DELETE FROM fan_reports WHERE user_id=? OR message_id IN (SELECT id FROM fan_messages WHERE user_id=?)\").bind(id,id),
+    db.prepare(\"DELETE FROM fan_messages WHERE user_id=?\").bind(id),
+    db.prepare(\"DELETE FROM fan_notifications WHERE user_id=? OR actor_id=? OR post_id IN \"+ownPosts).bind(id,id,id),
+    db.prepare('DELETE FROM fan_follows WHERE follower_id=? OR following_id=?').bind(id,id),
+    db.prepare('DELETE FROM fan_result_reports WHERE user_id=?').bind(id),
+    db.prepare('DELETE FROM fan_week_winners WHERE user_id=?').bind(id),
+    db.prepare('DELETE FROM fan_picks WHERE user_id=?').bind(id),
+    db.prepare('DELETE FROM fan_ai_quota_requests WHERE user_id=?').bind(id),
+    db.prepare('DELETE FROM fan_ai_extra_credits WHERE user_id=?').bind(id),
+    db.prepare('DELETE FROM fan_clubs WHERE user_id=?').bind(id),
+    db.prepare('DELETE FROM fan_public_profiles WHERE user_id=?').bind(id),
+    db.prepare('DELETE FROM fan_profile_media WHERE user_id=?').bind(id),
+    db.prepare('DELETE FROM fan_handles WHERE user_id=?').bind(id),
+    db.prepare('DELETE FROM fan_handle_holds WHERE user_id=?').bind(id),
+    db.prepare('DELETE FROM fan_notify_read WHERE user_id=?').bind(id),
+    db.prepare('DELETE FROM fan_devices WHERE user_id=?').bind(id),
+    db.prepare('DELETE FROM fan_bans WHERE user_id=?').bind(id),
+    db.prepare(\"DELETE FROM fan_social_limits WHERE bucket LIKE '%' || ? || '%'\").bind(id),
+    db.prepare(\"DELETE FROM fan_limits WHERE bucket LIKE '%' || ? || '%'\").bind(id),
+    db.prepare(\"DELETE FROM fan_ai_limits WHERE bucket LIKE '%' || ? || '%'\").bind(id),
+    db.prepare('DELETE FROM fan_legacy_claims WHERE account_id=? OR legacy_id=?').bind(id,id),
+    db.prepare('DELETE FROM fan_admin_sessions WHERE lower(email)=lower(?)').bind(identity.email),
+    db.prepare('DELETE FROM fan_users WHERE id=?').bind(id),
+    db.prepare('DELETE FROM fan_accounts WHERE id=?').bind(id),
+  ];
+  const ownerMarks=owners.map(()=>'?').join(',');
+  const ownerArgs=owners;
+  statements.push(
+    db.prepare('DELETE FROM subs WHERE install_id IN ('+ownerMarks+') OR lower(email)=lower(?)').bind(...ownerArgs,identity.email),
+    db.prepare('DELETE FROM payments WHERE install_id IN ('+ownerMarks+') OR lower(email)=lower(?)').bind(...ownerArgs,identity.email),
+    db.prepare('DELETE FROM token_requests WHERE install_id IN ('+ownerMarks+')').bind(...ownerArgs),
+    db.prepare('DELETE FROM tokens WHERE bound_to IN ('+ownerMarks+') OR redeemed_by IN ('+ownerMarks+')').bind(...ownerArgs,...ownerArgs),
+  );
+  for(const owner of owners)statements.push(
+    db.prepare('DELETE FROM decoder_codes WHERE owner_id=?').bind(owner),
+    db.prepare('DELETE FROM decoder_devices WHERE owner_id=?').bind(owner),
+    db.prepare('DELETE FROM movie_trials WHERE owner_id=?').bind(owner),
+    db.prepare('DELETE FROM cast_trials WHERE owner_id=?').bind(owner),
+    db.prepare('DELETE FROM cast_daily_trials WHERE owner_id=?').bind(owner),
+    db.prepare('DELETE FROM decoder_trials WHERE owner_id=?').bind(owner),
+    db.prepare('DELETE FROM movie_daily_trials WHERE owner_id=?').bind(owner),
+  );
+  await db.batch(statements);
+  return json({ok:true,deleted:true});
 }
 
 async function fanAccountAuth(request,env) {
