@@ -3673,7 +3673,7 @@ async function fanAdminUnban(db,b) {
 
 function fanAccountDeletionPage(env) {
   const clientId=String(env.GOOGLE_WEB_CLIENT_ID || '').trim();
-  const escape=value=>String(value).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));
+  const escape=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const page=[
     '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">',
     '<title>Delete your Deeprowss account</title><style>body{margin:0;background:#090d12;color:#f4f6fa;font:16px system-ui;line-height:1.55;padding:28px 16px}.card{max-width:620px;margin:7vh auto;padding:26px;border:1px solid #29313d;border-radius:20px;background:#111821}h1{font-size:25px;margin:0 0 12px}p,li{color:#c4ccd7}.warning{padding:14px;border-radius:12px;background:#2a1c20;border:1px solid #67333b;color:#ffd9df}.btn{border:0;border-radius:12px;padding:13px 18px;background:#e72e4f;color:white;font-weight:800;font-size:15px;cursor:pointer}.btn:disabled{opacity:.45;cursor:not-allowed}#confirmBox{display:none;margin:20px 0}#status{margin-top:16px;overflow-wrap:anywhere}.muted{font-size:13px;color:#9aa7b7}</style></head><body><main class="card">',
@@ -3691,7 +3691,7 @@ function fanAccountDeletionPage(env) {
     '</script></body></html>'
   ].join('');
   const response=html(page);
-  response.headers.set('content-security-policy',\"default-src 'none'; script-src 'unsafe-inline' https://accounts.google.com/gsi/client; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-src https://accounts.google.com; base-uri 'none'; form-action 'self'; frame-ancestors 'none'\");
+  response.headers.set('content-security-policy',"default-src 'none'; script-src 'unsafe-inline' https://accounts.google.com/gsi/client; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-src https://accounts.google.com; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
   response.headers.set('referrer-policy','no-referrer');
   response.headers.set('x-content-type-options','nosniff');
   return response;
@@ -3700,7 +3700,7 @@ function fanAccountDeletionPage(env) {
 async function fanDeleteAccount(request,env,db) {
   const fail=(error,status=400)=>json({error},status);
   if(request.method!=='POST')return fail('Method not allowed',405);
-  const bearer=String(request.headers.get('authorization')||'').replace(/^Bearer\\s+/i,'');
+  const bearer=String(request.headers.get('authorization')||'').replace(/^Bearer\s+/i,'');
   const identity=await verifyFanGoogleToken(bearer,env);
   if(!identity)return fail('Please sign in with the Google account linked to your Deeprowss account.',401);
   const body=await request.json().catch(()=>({}));
@@ -3711,8 +3711,8 @@ async function fanDeleteAccount(request,env,db) {
   await ensureSchema(env);
   const legacyRows=await db.prepare('SELECT legacy_id FROM fan_legacy_claims WHERE account_id=?').bind(id).all();
   const owners=[...new Set([id,...(legacyRows.results||[]).map(r=>String(r.legacy_id||'')).filter(Boolean)])];
-  const postImages=(await db.prepare(\"SELECT image_key FROM fan_posts WHERE user_id=? AND image_key<>''\").bind(id).all()).results||[];
-  const commentImages=(await db.prepare(\"SELECT c.image_key FROM fan_comments c LEFT JOIN fan_posts p ON p.id=c.post_id WHERE (c.user_id=? OR p.user_id=?) AND c.image_key<>''\").bind(id,id).all()).results||[];
+  const postImages=(await db.prepare("SELECT image_key FROM fan_posts WHERE user_id=? AND image_key<>''").bind(id).all()).results||[];
+  const commentImages=(await db.prepare("SELECT c.image_key FROM fan_comments c LEFT JOIN fan_posts p ON p.id=c.post_id WHERE (c.user_id=? OR p.user_id=?) AND c.image_key<>''").bind(id,id).all()).results||[];
   const media=await db.prepare('SELECT 1 AS found FROM fan_profile_media WHERE user_id=?').bind(id).first();
   const imageKeys=[...new Set([...postImages,...commentImages].map(r=>String(r.image_key||'')).filter(Boolean))];
   if(media)imageKeys.push('fan-profile/'+id+'/avatar','fan-profile/'+id+'/cover');
@@ -3721,21 +3721,21 @@ async function fanDeleteAccount(request,env,db) {
   const ownPosts='(SELECT id FROM fan_posts WHERE user_id=?)';
   const ownComments='(SELECT c.id FROM fan_comments c LEFT JOIN fan_posts p ON p.id=c.post_id WHERE c.user_id=? OR p.user_id=?)';
   const statements=[
-    db.prepare(\"UPDATE fan_posts SET quote_of='' WHERE quote_of IN \"+ownPosts).bind(id),
-    db.prepare(\"UPDATE fan_comments SET parent_id='',root_id='' WHERE parent_id IN \"+ownComments).bind(id,id),
-    db.prepare(\"DELETE FROM fan_comment_likes WHERE user_id=? OR comment_id IN \"+ownComments).bind(id,id,id),
-    db.prepare(\"DELETE FROM fan_comment_reports WHERE user_id=? OR comment_id IN \"+ownComments).bind(id,id,id),
-    db.prepare(\"DELETE FROM fan_comments WHERE user_id=? OR post_id IN \"+ownPosts).bind(id,id),
-    db.prepare(\"DELETE FROM fan_post_matches WHERE post_id IN \"+ownPosts).bind(id),
-    db.prepare(\"DELETE FROM fan_poll_votes WHERE user_id=? OR post_id IN \"+ownPosts).bind(id,id),
-    db.prepare(\"DELETE FROM fan_polls WHERE post_id IN \"+ownPosts).bind(id),
-    db.prepare(\"DELETE FROM fan_likes WHERE user_id=? OR post_id IN \"+ownPosts).bind(id,id),
-    db.prepare(\"DELETE FROM fan_post_views WHERE user_id=? OR post_id IN \"+ownPosts).bind(id,id),
-    db.prepare(\"DELETE FROM fan_post_reports WHERE user_id=? OR post_id IN \"+ownPosts).bind(id,id),
-    db.prepare(\"DELETE FROM fan_posts WHERE user_id=?\").bind(id),
-    db.prepare(\"DELETE FROM fan_reports WHERE user_id=? OR message_id IN (SELECT id FROM fan_messages WHERE user_id=?)\").bind(id,id),
-    db.prepare(\"DELETE FROM fan_messages WHERE user_id=?\").bind(id),
-    db.prepare(\"DELETE FROM fan_notifications WHERE user_id=? OR actor_id=? OR post_id IN \"+ownPosts).bind(id,id,id),
+    db.prepare("UPDATE fan_posts SET quote_of='' WHERE quote_of IN "+ownPosts).bind(id),
+    db.prepare("UPDATE fan_comments SET parent_id='',root_id='' WHERE parent_id IN "+ownComments).bind(id,id),
+    db.prepare("DELETE FROM fan_comment_likes WHERE user_id=? OR comment_id IN "+ownComments).bind(id,id,id),
+    db.prepare("DELETE FROM fan_comment_reports WHERE user_id=? OR comment_id IN "+ownComments).bind(id,id,id),
+    db.prepare("DELETE FROM fan_comments WHERE user_id=? OR post_id IN "+ownPosts).bind(id,id),
+    db.prepare("DELETE FROM fan_post_matches WHERE post_id IN "+ownPosts).bind(id),
+    db.prepare("DELETE FROM fan_poll_votes WHERE user_id=? OR post_id IN "+ownPosts).bind(id,id),
+    db.prepare("DELETE FROM fan_polls WHERE post_id IN "+ownPosts).bind(id),
+    db.prepare("DELETE FROM fan_likes WHERE user_id=? OR post_id IN "+ownPosts).bind(id,id),
+    db.prepare("DELETE FROM fan_post_views WHERE user_id=? OR post_id IN "+ownPosts).bind(id,id),
+    db.prepare("DELETE FROM fan_post_reports WHERE user_id=? OR post_id IN "+ownPosts).bind(id,id),
+    db.prepare("DELETE FROM fan_posts WHERE user_id=?").bind(id),
+    db.prepare("DELETE FROM fan_reports WHERE user_id=? OR message_id IN (SELECT id FROM fan_messages WHERE user_id=?)").bind(id,id),
+    db.prepare("DELETE FROM fan_messages WHERE user_id=?").bind(id),
+    db.prepare("DELETE FROM fan_notifications WHERE user_id=? OR actor_id=? OR post_id IN "+ownPosts).bind(id,id,id),
     db.prepare('DELETE FROM fan_follows WHERE follower_id=? OR following_id=?').bind(id,id),
     db.prepare('DELETE FROM fan_result_reports WHERE user_id=?').bind(id),
     db.prepare('DELETE FROM fan_week_winners WHERE user_id=?').bind(id),
@@ -3750,9 +3750,9 @@ async function fanDeleteAccount(request,env,db) {
     db.prepare('DELETE FROM fan_notify_read WHERE user_id=?').bind(id),
     db.prepare('DELETE FROM fan_devices WHERE user_id=?').bind(id),
     db.prepare('DELETE FROM fan_bans WHERE user_id=?').bind(id),
-    db.prepare(\"DELETE FROM fan_social_limits WHERE bucket LIKE '%' || ? || '%'\").bind(id),
-    db.prepare(\"DELETE FROM fan_limits WHERE bucket LIKE '%' || ? || '%'\").bind(id),
-    db.prepare(\"DELETE FROM fan_ai_limits WHERE bucket LIKE '%' || ? || '%'\").bind(id),
+    db.prepare("DELETE FROM fan_social_limits WHERE bucket LIKE '%' || ? || '%'").bind(id),
+    db.prepare("DELETE FROM fan_limits WHERE bucket LIKE '%' || ? || '%'").bind(id),
+    db.prepare("DELETE FROM fan_ai_limits WHERE bucket LIKE '%' || ? || '%'").bind(id),
     db.prepare('DELETE FROM fan_legacy_claims WHERE account_id=? OR legacy_id=?').bind(id,id),
     db.prepare('DELETE FROM fan_admin_sessions WHERE lower(email)=lower(?)').bind(identity.email),
     db.prepare('DELETE FROM fan_users WHERE id=?').bind(id),
