@@ -479,17 +479,18 @@ class _FootboliveDrawerState extends State<FootboliveDrawer> {
                               ),
                       ),
                     ),
-                    _row(
-                      Icons.workspace_premium_outlined,
-                      'Premium'.tr,
-                      (c) => _push(
-                        c,
-                        subs.visible
-                            ? const PlansScreen()
-                            : const RemoveAdsScreen(),
+                    if (!AppConfig.isPlayStoreBuild)
+                      _row(
+                        Icons.workspace_premium_outlined,
+                        'Premium'.tr,
+                        (c) => _push(
+                          c,
+                          subs.visible
+                              ? const PlansScreen()
+                              : const RemoveAdsScreen(),
+                        ),
+                        badge: subs.isPremium ? _pill('Active'.tr) : null,
                       ),
-                      badge: subs.isPremium ? _pill('Active'.tr) : null,
-                    ),
                     _heading('Watch'.tr),
                     _row(
                       Icons.sensors_rounded,
@@ -563,11 +564,12 @@ class _FootboliveDrawerState extends State<FootboliveDrawer> {
                       (c) => _push(c, const PlaylistsScreen()),
                     ),
                     _heading('Support'.tr),
-                    _row(
-                      Icons.favorite_rounded,
-                      'Support Us'.tr,
-                      (c) => _push(c, const SupportUsScreen()),
-                    ),
+                    if (!AppConfig.isPlayStoreBuild)
+                      _row(
+                        Icons.favorite_rounded,
+                        'Support Us'.tr,
+                        (c) => _push(c, const SupportUsScreen()),
+                      ),
                     _row(
                       Icons.menu_book_rounded,
                       'Instructions'.tr,
@@ -727,11 +729,12 @@ Future<void> showSettingsSheet(BuildContext context) {
                 'Share App'.tr,
                 (c) => AppSharer.instance.share(c),
               ),
-              item(
-                Icons.sync_rounded,
-                'Update App'.tr,
-                (c) => AppUpdater.instance.update(c),
-              ),
+              if (!AppConfig.isPlayStoreBuild)
+                item(
+                  Icons.sync_rounded,
+                  'Update App'.tr,
+                  (c) => AppUpdater.instance.update(c),
+                ),
               item(
                 Icons.copyright_rounded,
                 'Copyright'.tr,
