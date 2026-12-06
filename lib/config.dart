@@ -4,6 +4,10 @@ import 'services/remote_config.dart';
 class AppConfig {
   static const appName = 'Deeprowss';
 
+  /// True only for the separate Google Play build. The normal APK defaults to false.
+  static const isPlayStoreBuild =
+      String.fromEnvironment('PLAY_STORE_BUILD', defaultValue: 'false') == 'true';
+
   /// Set by the build using `--dart-define=APP_VERSION=...`.
   /// Falls back to `dev` when no build-time version is provided.
   static const appVersion =
@@ -36,8 +40,9 @@ class AppConfig {
       'https://raw.githubusercontent.com/Deeprows/myflutter-app/main/assets/data/notice.json';
 
   /// Remote manual image advertisement (JSON; see assets/data/manual_ad.json).
-  static const manualAdUrl =
-      'https://raw.githubusercontent.com/Deeprows/myflutter-app/main/assets/data/manual_ad.json';
+  static const manualAdUrl = isPlayStoreBuild
+      ? ''
+      : 'https://raw.githubusercontent.com/Deeprows/myflutter-app/main/assets/data/manual_ad.json';
 
   /// Score pages opened in the in-app browser.
   static const footballScoreUrl =
@@ -146,7 +151,7 @@ class AppConfig {
   /// false = the Premium / plans screens, the "Go Premium" menu item and the
   /// "Remove ads - go Premium" button are hidden (everything is still built
   /// and ready). Ads keep working. Set true to bring Premium back.
-  static const showSubscriptions = true;
+  static const showSubscriptions = !isPlayStoreBuild;
 
   /// true = everyone can open the Movies page, but the Play and Download
   /// buttons send people to upgrade unless they are Premium (the logged-in
@@ -161,7 +166,7 @@ class AppConfig {
   /// removes ALL ads on that phone for the days you chose. Works while
   /// Premium/payments are hidden; needs [feedBase] and the Worker's D1 `DB`.
   /// See TOKENS.md.
-  static const showRemoveAds = true;
+  static const showRemoveAds = !isPlayStoreBuild;
 
   /// Chat message that is pre-filled when the person messages you for a token
   /// (their ID is added under it). Uses [whatsappUrl], or [joinUrl] if empty.
@@ -208,15 +213,16 @@ class AppConfig {
   /// [supportUrl] (your ad / smart link); once it has loaded, [supportViewSeconds]
   /// count down and then "Skip Ad" appears. The page never closes by itself.
   /// [supportUrl] empty = no ads at all.
-  static const supportUrl =
-      'https://www.profitableratecpmnetwork.com/iqv44jk21?key=c2752cc0c9c553ac66e4fb16cdb95f60';
+  static const supportUrl = isPlayStoreBuild
+      ? ''
+      : 'https://www.profitableratecpmnetwork.com/iqv44jk21?key=c2752cc0c9c553ac66e4fb16cdb95f60';
   static const adIntervalMinutes = 10;
 
   /// "Or watch ad" unlock: a free person can watch one ad page for
   /// [adUnlockSeconds] seconds (Skip Ad appears after that) to unlock Movies
   /// and TV channels for [adUnlockMinutes] minutes. After that the ad comes
   /// back. Premium people never see it. false = the option is hidden.
-  static const adUnlockEnabled = true;
+  static const adUnlockEnabled = !isPlayStoreBuild;
   static const adUnlockSeconds = 40;
   static const adUnlockMinutes = 10;
   static const supportViewSeconds = 6; // seconds after load before Skip Ad appears (never auto-closes)
@@ -309,7 +315,9 @@ class AppConfig {
   /// e.g. `com.deeprows.browser`. Either empty = no pop-up, Download opens the
   /// phone's browser as before.
   static const partnerBrowserName = 'Deeprows Browser';
-  static const partnerBrowserApkUrl = 'https://archive.org/download/deeprowss-browser/Deeprowss%20Browser.apk';
+  static const partnerBrowserApkUrl = isPlayStoreBuild
+      ? ''
+      : 'https://archive.org/download/deeprowss-browser/Deeprowss%20Browser.apk';
   static const partnerBrowserPackage = 'com.deeprows.browser';
   static const partnerOpenDirectIfInstalled = true;
 
