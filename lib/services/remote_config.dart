@@ -151,8 +151,9 @@ class RemoteConfig with WidgetsBindingObserver {
   bool get adsEnabled => _bool('ads', 'enabled', true);
 
   /// Empty when ads are switched off, so every `isEmpty` check keeps working.
-  String get supportUrl =>
-      adsEnabled ? _str('ads', 'supportUrl', AppConfig.supportUrl) : '';
+  String get supportUrl => AppConfig.isPlayStoreBuild
+      ? ''
+      : (adsEnabled ? _str('ads', 'supportUrl', AppConfig.supportUrl) : '');
 
   int get adIntervalMinutes =>
       _int('ads', 'intervalMinutes', AppConfig.adIntervalMinutes);
@@ -162,7 +163,7 @@ class RemoteConfig with WidgetsBindingObserver {
 
   // "Or watch ad" unlock (Movies + TV channels)
 
-  bool get adUnlockEnabled =>
+  bool get adUnlockEnabled => !AppConfig.isPlayStoreBuild &&
       _bool('ads', 'unlockEnabled', AppConfig.adUnlockEnabled);
 
   /// Seconds the ad must run before Skip Ad appears (at least 5).
