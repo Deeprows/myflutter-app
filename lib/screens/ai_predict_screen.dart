@@ -4038,7 +4038,7 @@ class _AiPredictScreenState extends State<AiPredictScreen> {
                   style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17),
                 ),
                 actions: [
-                  SupportUsScreen.action(ctx),
+                  if (!AppConfig.isPlayStoreBuild) SupportUsScreen.action(ctx),
                   // Betting companion features are not part of the Play edition.
                   if (!AppConfig.isPlayStoreBuild) Padding(
                     padding: const EdgeInsets.symmetric(vertical: 10),
@@ -4532,7 +4532,7 @@ class _AiPredictScreenState extends State<AiPredictScreen> {
       titleSpacing: 8,
       toolbarHeight: 62,
       actions: [
-        SupportUsScreen.action(context),
+        if (!AppConfig.isPlayStoreBuild) SupportUsScreen.action(context),
         if (!AppConfig.isPlayStoreBuild)
           Padding(
           padding: const EdgeInsets.symmetric(vertical: 10),
