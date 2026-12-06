@@ -411,6 +411,7 @@ class _FanPostCardState extends State<FanPostCard> {
   }
 
   Future<void> _promotePost() async {
+    if (AppConfig.isPlayStoreBuild) return;
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (_) => PromotePostScreen(
@@ -676,8 +677,9 @@ class _FanPostCardState extends State<FanPostCard> {
           ]
         : [
       const PopupMenuItem(value: 'share', child: Text('Share post')),
-      const PopupMenuItem(
-        value: 'promote',
+      if (!AppConfig.isPlayStoreBuild)
+        const PopupMenuItem(
+          value: 'promote',
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
