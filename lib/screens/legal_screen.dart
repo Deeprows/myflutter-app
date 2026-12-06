@@ -78,7 +78,7 @@ class LegalScreen extends StatelessWidget {
     ('8. Cast and screen mirroring',
         'Casting sends a link to your TV, Kodi device or receiver page. Screen mirroring shows your phone screen on the screen you choose over your network; keep it away from private content while mirroring.'),
     ('9. Retention and deletion',
-        'We keep account and community data while your account exists and as needed for Premium, ranks and security. Anyone can delete their own posts. To ask us to delete your account or data, contact us using the button below. Data stored only on your phone is removed when you clear the app data or uninstall.'),
+        'We keep account and community data while your account exists. You can permanently delete your Deeprowss account in Fan Profile using Delete account, or request deletion through https://deeprowss-feed.deeprows.workers.dev/fan/account-deletion. Deletion removes your community profile and content, associated images, notification registrations and Deeprowss subscription/device records linked to the account, including any active Premium entitlement. This does not delete your Google Account. Data stored only on your phone is removed when you clear the app data or uninstall.'),
     ('10. Security',
         'We use reasonable measures to protect information, but no system is completely secure. Please keep your Gmail account secure.'),
     ('11. Children',
