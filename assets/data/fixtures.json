@@ -28,7 +28,7 @@
     "altUrl3": "",
     "homeLogo": "34",
     "awayLogo": "746",
-    "goalPush": false,
+    "goalPush": true,
     "manualStreams": []
   },
   {
@@ -60,7 +60,7 @@
     "altUrl3": "",
     "homeLogo": "727",
     "awayLogo": "797",
-    "goalPush": false,
+    "goalPush": true,
     "manualStreams": []
   },
   {
@@ -108,7 +108,7 @@
     "altUrl3": "",
     "homeLogo": "530",
     "awayLogo": "543",
-    "goalPush": false,
+    "goalPush": true,
     "manualStreams": []
   },
   {
@@ -124,7 +124,7 @@
     "altUrl3": "",
     "homeLogo": "107",
     "awayLogo": "503",
-    "goalPush": false,
+    "goalPush": true,
     "manualStreams": []
   },
   {
