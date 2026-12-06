@@ -91,7 +91,7 @@ class ManualAdService {
   }
 
   Future<void> show(BuildContext context) async {
-    if (!context.mounted || SubscriptionService.instance.isPremium) return;
+    if (AppConfig.isPlayStoreBuild || !context.mounted || SubscriptionService.instance.isPremium) return;
     final ad = await _load(context);
     if (!context.mounted || !ad.visible || SubscriptionService.instance.isPremium) return;
     // Someone who already tapped this popup's button never sees it again;
