@@ -6,6 +6,7 @@ This branch contains a separate Google Play build configuration. The existing AP
 
 - Application ID: `com.deeprows.footbolive`
 - Output: signed Android App Bundle (`.aab`)
+- Target SDK: Android 16 / API 36 for new Play submissions
 - Play flavor: `PLAY_STORE_BUILD=true`
 - Google Sign-In and Cloudflare/D1 entitlement checks remain enabled.
 - Existing active Premium entitlements are checked by the Worker when the user signs in with the same Google account.
