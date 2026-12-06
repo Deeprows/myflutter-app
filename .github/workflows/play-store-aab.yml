@@ -1,0 +1,300 @@
+name: Build Deeprowss Play Store AAB
+
+on:
+  push:
+    branches:
+      - play-store
+    paths-ignore:
+      - 'assets/data/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  play-store-aab:
+    name: Build signed Play Store App Bundle
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Play Store branch
+        uses: actions/checkout@v4
+        with:
+          ref: play-store
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate Android project
+        run: |
+          flutter create . \
+            --platforms=android \
+            --project-name=footbolive \
+            --org com.deeprows
+
+      - name: Generate Deeprowss startup chime
+        run: python3 tool/gen_launch_sound.py
+
+      - name: Get Flutter dependencies
+        run: flutter pub get
+
+      - name: Generate splash screen
+        run: dart run flutter_native_splash:create
+
+      - name: Generate Android launcher icon
+        run: dart run flutter_launcher_icons -f .github/flutter_launcher_icons_android.yaml
+
+      - name: Patch Android manifest
+        run: python3 tool/patch_android_manifest.py
+
+      - name: Remove APK installer permission for Play
+        run: python3 tool/patch_play_store_manifest.py
+
+      - name: Patch Android push notifications
+        run: python3 tool/patch_android_push.py
+
+      - name: Patch MainActivity
+        run: python3 tool/patch_main_activity.py
+
+      - name: Patch background playback
+        run: python3 tool/patch_background_playback.py
+
+      - name: Patch audio service
+        run: python3 tool/patch_audio_service.py
+
+      - name: Patch TV discovery permissions
+        run: python3 tool/patch_tv_integrations.py
+
+      - name: Add Google Cast SDK
+        if: ${{ vars.ENABLE_GOOGLE_CAST == 'true' }}
+        env:
+          DEEPROWSS_CAST_RECEIVER_APP_ID: ${{ vars.DEEPROWSS_CAST_RECEIVER_APP_ID }}
+        run: python3 tool/patch_google_cast.py
+
+      - name: Add Google Cast native bridge
+        if: ${{ vars.ENABLE_GOOGLE_CAST == 'true' }}
+        run: python3 tool/patch_google_cast_native.py
+
+      - name: Patch plugin compileSdk
+        run: python3 tool/patch_compile_sdk.py
+
+      - name: Patch flutter_inappwebview Gradle file
+        run: python3 tool/patch_inappwebview_gradle.py
+
+      - name: Configure Kotlin and Java JVM targets
+        run: |
+          {
+            echo ""
+            echo "kotlin.jvm.target.validation.mode=warning"
+          } >> android/gradle.properties
+
+      - name: Restore release keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          test -n "$KEYSTORE_BASE64" || {
+            echo "::error::KEYSTORE_BASE64 secret is not configured."
+            exit 1
+          }
+          echo "$KEYSTORE_BASE64" | base64 --decode > android/upload-keystore.jks
+          test -s android/upload-keystore.jks || {
+            echo "::error::Release keystore could not be restored."
+            exit 1
+          }
+          echo "Release keystore restored."
+
+      - name: Create signing properties
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          test -n "$KEYSTORE_PASSWORD" || { echo "::error::KEYSTORE_PASSWORD is missing."; exit 1; }
+          test -n "$KEY_ALIAS" || { echo "::error::KEY_ALIAS is missing."; exit 1; }
+          test -n "$KEY_PASSWORD" || { echo "::error::KEY_PASSWORD is missing."; exit 1; }
+          cat > android/key.properties <<EOF
+          storePassword=$KEYSTORE_PASSWORD
+          keyPassword=$KEY_PASSWORD
+          keyAlias=$KEY_ALIAS
+          storeFile=upload-keystore.jks
+          EOF
+
+      - name: Configure release signing
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path("android/app/build.gradle.kts")
+          if not path.exists():
+              raise SystemExit("::error::android/app/build.gradle.kts was not generated.")
+          text = path.read_text()
+          if 'create("release")' not in text:
+              header = (
+                  "import java.io.FileInputStream\\n"
+                  "import java.util.Properties\\n"
+                  "\\n"
+                  'val keystorePropertiesFile = rootProject.file("key.properties")\\n'
+                  "val keystoreProperties = Properties()\\n"
+                  "\\n"
+                  "if (keystorePropertiesFile.exists()) {\\n"
+                  "    keystoreProperties.load(FileInputStream(keystorePropertiesFile))\\n"
+                  "}\\n\\n"
+              )
+              text = header + text
+              marker = "android {"
+              if marker not in text:
+                  raise SystemExit("::error::Could not find android { block.")
+              signing = (
+                  "android {\\n"
+                  "    signingConfigs {\\n"
+                  '        create("release") {\\n'
+                  '            keyAlias = keystoreProperties["keyAlias"] as String?\\n'
+                  '            keyPassword = keystoreProperties["keyPassword"] as String?\\n'
+                  '            storeFile = keystoreProperties["storeFile"]?.let { rootProject.file(it) }\\n'
+                  '            storePassword = keystoreProperties["storePassword"] as String?\\n'
+                  "        }\\n"
+                  "    }"
+              )
+              text = text.replace(marker, signing, 1)
+              debug_line = 'signingConfig = signingConfigs.getByName("debug")'
+              release_line = 'signingConfig = signingConfigs.getByName("release")'
+              if debug_line in text:
+                  text = text.replace(debug_line, release_line)
+              else:
+                  marker = "        release {"
+                  if marker not in text:
+                      marker = "    release {"
+                  if marker not in text:
+                      raise SystemExit("::error::Could not find release { block.")
+                  text = text.replace(marker, marker + "\\n            " + release_line, 1)
+              path.write_text(text)
+          print("Release signing configured.")
+          PY
+          grep -n "signingConfig" android/app/build.gradle.kts
+
+      - name: Print signing certificate fingerprints
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          keytool -list -v -keystore android/upload-keystore.jks \
+            -alias "$KEY_ALIAS" -storepass "$KEYSTORE_PASSWORD" |
+            grep -E 'SHA1:|SHA256:'
+
+      - name: Set up Node for backend checks
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Test Cloudflare backend
+        run: |
+          node cloudflare/fan_auth.test.mjs
+          node cloudflare/ai_predict.test.mjs
+          node cloudflare/ai_predict_any.test.mjs
+          node cloudflare/fan_zone.test.mjs
+          node cloudflare/fan_auto_results.test.mjs
+          node cloudflare/fan_results_matching.test.mjs
+          node cloudflare/fan_running_table.test.mjs
+          node cloudflare/fan_week_winners.test.mjs
+          node cloudflare/sports_news.test.mjs
+          node cloudflare/fan_markets.test.mjs
+          node cloudflare/fan_social.test.mjs
+          node cloudflare/worker.test.mjs
+          node cloudflare/subscription.test.mjs
+          node cloudflare/token.test.mjs
+
+      - name: Analyze Flutter project
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Run Flutter tests
+        run: flutter test
+
+      - name: Verify Firebase Android App ID
+        env:
+          FIREBASE_ANDROID_APP_ID: ${{ vars.FIREBASE_ANDROID_APP_ID }}
+        run: |
+          test -n "$FIREBASE_ANDROID_APP_ID" || {
+            echo "::error::FIREBASE_ANDROID_APP_ID is not configured."
+            exit 1
+          }
+
+      - name: Set Play version
+        id: ver
+        env:
+          PLAY_STORE_VERSION_NAME: ${{ vars.PLAY_STORE_VERSION_NAME }}
+          PLAY_STORE_VERSION_CODE_BASE: ${{ vars.PLAY_STORE_VERSION_CODE_BASE }}
+        run: |
+          VERSION_NAME="${PLAY_STORE_VERSION_NAME:-1.3.13}"
+          BASE="${PLAY_STORE_VERSION_CODE_BASE:-1000000}"
+          if ! [[ "$VERSION_NAME" =~ ^[0-9]+(\\.[0-9]+){1,2}$ ]]; then
+            echo "::error::PLAY_STORE_VERSION_NAME must look like 1.3.13."
+            exit 1
+          fi
+          if ! [[ "$BASE" =~ ^[0-9]+$ ]] || [ "$BASE" -lt 1 ]; then
+            echo "::error::PLAY_STORE_VERSION_CODE_BASE must be a positive integer."
+            exit 1
+          fi
+          VERSION_CODE=$((BASE + GITHUB_RUN_NUMBER))
+          if [ "$VERSION_CODE" -gt 2100000000 ]; then
+            echo "::error::Calculated version code exceeds Android's limit."
+            exit 1
+          fi
+          echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+          echo "Play build version $VERSION_NAME ($VERSION_CODE)"
+
+      - name: Verify package ID
+        run: |
+          grep -Eq 'applicationId[[:space:]]*=[[:space:]]*"com.deeprows.footbolive"' android/app/build.gradle.kts || {
+            echo "::error::Generated Android applicationId is not com.deeprows.footbolive."
+            grep -n "applicationId" android/app/build.gradle.kts || true
+            exit 1
+          }
+
+      - name: Build signed Play Store AAB
+        env:
+          GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
+          FIREBASE_ANDROID_APP_ID: ${{ vars.FIREBASE_ANDROID_APP_ID }}
+          FIREBASE_ANDROID_API_KEY: ${{ vars.FIREBASE_ANDROID_API_KEY }}
+        run: |
+          test -n "$GOOGLE_WEB_CLIENT_ID" || {
+            echo "::error::GOOGLE_WEB_CLIENT_ID secret is not configured."
+            exit 1
+          }
+          flutter build appbundle --release \
+            --split-debug-info=build/symbols \
+            --build-name="${{ steps.ver.outputs.version_name }}" \
+            --build-number="${{ steps.ver.outputs.version_code }}" \
+            --dart-define=PLAY_STORE_BUILD=true \
+            --dart-define=FIREBASE_ANDROID_APP_ID="$FIREBASE_ANDROID_APP_ID" \
+            --dart-define=FIREBASE_ANDROID_API_KEY="$FIREBASE_ANDROID_API_KEY" \
+            --dart-define=GOOGLE_WEB_CLIENT_ID="$GOOGLE_WEB_CLIENT_ID" \
+            --dart-define=APP_VERSION="${{ steps.ver.outputs.version_name }}"
+
+      - name: Verify signed App Bundle
+        run: |
+          AAB="build/app/outputs/bundle/release/app-release.aab"
+          test -s "$AAB" || {
+            echo "::error::Play Store App Bundle was not created."
+            exit 1
+          }
+          jarsigner -verify -verbose -certs "$AAB" >/dev/null
+          keytool -printcert -jarfile "$AAB" | grep -E 'SHA1:|SHA256:'
+          echo "Signed Play Store App Bundle verified."
+
+      - name: Upload Play Store AAB artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: deeprowss-play-store-aab
+          path: build/app/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 14
