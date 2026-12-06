@@ -2,6 +2,9 @@ name: Build Android APK
 
 on:
   push:
+    # This branch builds only the Play Store AAB; the original APK workflow remains active on main.
+    branches:
+      - main
     # Content JSON is delivered remotely; data submissions never rebuild the Android APK.
     paths-ignore:
       - 'assets/data/**'
