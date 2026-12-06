@@ -307,6 +307,11 @@ class FanZoneService {
     );
   }
 
+  static Future<void> deleteAccount() async {
+    await call('account/delete', body: {'confirm': true});
+    await unblockAll();
+  }
+
   static Future<void> unblockAll() async {
     await (await SharedPreferences.getInstance()).remove(_blockedKey);
   }
