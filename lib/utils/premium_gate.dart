@@ -197,12 +197,18 @@ class PremiumGate {
               Text(title, textAlign: TextAlign.center,
                   style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
               const SizedBox(height: 8),
-              Text(body, textAlign: TextAlign.center),
+              Text(
+                AppConfig.isPlayStoreBuild
+                    ? 'This feature requires an active Premium entitlement. If you already have Premium, sign in with the Google account linked to it.'
+                    : body,
+                textAlign: TextAlign.center,
+              ),
               const SizedBox(height: 18),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  onPressed: () => Navigator.of(ctx).pop('premium'),
+              if (!AppConfig.isPlayStoreBuild)
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: () => Navigator.of(ctx).pop('premium'),
                   style: FilledButton.styleFrom(
                     backgroundColor: Ui.red,
                     padding: const EdgeInsets.symmetric(vertical: 14),
@@ -241,7 +247,7 @@ class PremiumGate {
     );
     if (!context.mounted) return false;
     if (go == 'ad' && allowAd) return AdUnlock.instance.watchAd(context);
-    if (go != 'premium') return false;
+    if (go != 'premium' || AppConfig.isPlayStoreBuild) return false;
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => SubscriptionService.instance.visible
           ? const PlansScreen()
