@@ -10,7 +10,7 @@ This branch contains a separate Google Play build configuration. The existing AP
 - Play flavor: `PLAY_STORE_BUILD=true`
 - Google Sign-In and Cloudflare/D1 entitlement checks remain enabled.
 - Existing active Premium entitlements are checked by the Worker when the user signs in with the same Google account.
-- The Play flavor hides in-app plans, external checkout, manual payment/token activation, donation/payment pages, paid post promotion, timed support-page ads, manual promotional popups, APK self-updates and partner APK installation.
+- The Play flavor hides in-app plans, external checkout, manual payment/token activation, donation/payment pages, paid post promotion, Bet Hub/bookmaker links, bookmaker odds, AI betting picks and printable bet slips, timed support-page ads, manual promotional popups, APK self-updates and partner APK installation.
 - The standard APK build keeps its current behavior because `PLAY_STORE_BUILD` defaults to false.
 
 The workflow only creates an AAB artifact. It does not upload the app to Google Play.
