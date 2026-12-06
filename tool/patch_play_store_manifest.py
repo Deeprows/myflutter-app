@@ -35,14 +35,31 @@ if 'android:name="com.deeprows.browser"' in source:
 gradle_path = "android/app/build.gradle.kts"
 with open(gradle_path, encoding="utf8") as f:
     gradle = f.read()
-gradle, changed = re.subn(
-    r"(?m)^(\s*targetSdk\s*=\s*).+$",
-    r"\g<1>36",
-    gradle,
-    count=1,
+patterns = (
+    r"(?m)^([ \\t]*targetSdk[ \\t]*=[ \\t]*).+$",
+    r"(?m)^([ \\t]*targetSdkVersion[ \\t]*=[ \\t]*).+$",
+    r"(?m)^([ \\t]*targetSdkVersion[ \\t]+).+$",
 )
-if changed != 1 or not re.search(r"(?m)^\s*targetSdk\s*=\s*36\s*$", gradle):
-    raise SystemExit("Could not set the Play app targetSdk to API 36.")
+changed = 0
+for pattern in patterns:
+    gradle, changed = re.subn(pattern, r"\\g<1>36", gradle, count=1)
+    if changed:
+        break
+
+# If the generated template has no explicit target SDK line, add it to
+# defaultConfig rather than relying on a Flutter toolchain default.
+if not changed:
+    default_config = re.search(r"(?m)^([ \\t]*defaultConfig[ \\t]*\\{)[ \\t]*$", gradle)
+    if default_config:
+        insert_at = gradle.find("\\n", default_config.end())
+        if insert_at >= 0:
+            gradle = gradle[:insert_at + 1] + "        targetSdk = 36\\n" + gradle[insert_at + 1:]
+            changed = 1
+
+if not re.search(r"(?m)^([ \\t]*targetSdk(?:Version)?[ \\t]*(?:=|[ \\t]+)[ \\t]*36)[ \\t]*$", gradle):
+    sdk_lines = [line for line in gradle.splitlines() if "targetSdk" in line]
+    raise SystemExit("Could not set the Play app targetSdk to API 36. Found: " + repr(sdk_lines))
+
 with open(gradle_path, "w", encoding="utf8") as f:
     f.write(gradle)
 
