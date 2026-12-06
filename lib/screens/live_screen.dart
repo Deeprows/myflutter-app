@@ -322,9 +322,31 @@ class _LiveScreenState extends State<LiveScreen> {
   }
 
   MatchoraEvent? _sportsguruFor(Fixture fixture) {
-    String norm(String value) => value.toLowerCase()
-        .replaceAll(RegExp(r'\b(fc|cf|sc|afc|club)\b'), '')
-        .replaceAll(RegExp(r'[^a-z0-9]'), '');
+    String norm(String value) {
+      var name = value.toLowerCase().trim();
+      const aliases = {
+        'parissaintgermain': 'psg',
+        'manchesterunited': 'manutd',
+        'manutd': 'manutd',
+        'manchesterutd': 'manutd',
+        'manchestercity': 'mancity',
+        'bayernmunich': 'bayern',
+        'bayernmunchen': 'bayern',
+        'westhamunited': 'westham',
+        'tottenhamhotspur': 'tottenham',
+        'deportivoalaves': 'alaves',
+        'wolves': 'wolverhampton',
+        'wolverhamptonwanderers': 'wolverhampton',
+        'internazionale': 'inter',
+        'intermilan': 'inter',
+        'athleticclub': 'athleticbilbao',
+        'athleticbilbao': 'athleticbilbao',
+      };
+      name = name
+          .replaceAll(RegExp(r'\b(?:football club|soccer club|fc|cf|afc|sc|ac|as|rcd|cd)\b'), ' ')
+          .replaceAll(RegExp(r'[^a-z0-9]'), '');
+      return aliases[name] ?? name;
+    }
     final home = norm(fixture.home);
     final away = norm(fixture.away);
     if (home.isEmpty || away.isEmpty) return null;
