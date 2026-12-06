@@ -31,6 +31,7 @@ class AdUnlock {
   /// The option is offered: switched on, an ad page is set and the person is
   /// not Premium.
   bool get available =>
+      !AppConfig.isPlayStoreBuild &&
       RemoteConfig.instance.adUnlockEnabled &&
       AppConfig.plansEnabled &&
       RemoteConfig.instance.supportUrl.trim().isNotEmpty &&
