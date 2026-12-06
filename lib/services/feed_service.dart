@@ -375,6 +375,106 @@ class FeedService {
             event.channels.isNotEmpty)
         .toList();
   }
+  static const _sportsguruScheduleCacheKey = 'cache_sportsguru_schedule';
+  static const _sportsguruScheduleCacheAtKey = 'cache_sportsguru_schedule_at';
+
+  /// Only extracts Sportsguru sources for fixtures already posted by Deeprowss.
+  Future<List<MatchoraEvent>> loadSportsguruSchedule({
+    required List<Fixture> fixtures,
+    bool remote = false,
+  }) async {
+    if (fixtures.isEmpty || !ApiEndpoints.instance.sportsguruEnabled) {
+      return const [];
+    }
+    final prefs = await SharedPreferences.getInstance();
+    final cachedAt = prefs.getInt(_sportsguruScheduleCacheAtKey) ?? 0;
+    final fresh = DateTime.now().millisecondsSinceEpoch - cachedAt <
+        const Duration(minutes: 2).inMilliseconds;
+    if (remote && !fresh) {
+      try {
+        final response = await _getFresh(
+          ApiEndpoints.instance.sportsguruScheduleUrl,
+          timeout: const Duration(seconds: 20),
+        );
+        if (response.statusCode == 200 && response.bodyBytes.isNotEmpty) {
+          final body = utf8.decode(response.bodyBytes);
+          final decoded = jsonDecode(body);
+          if (decoded is Map && decoded['events'] is List) {
+            await prefs.setString(_sportsguruScheduleCacheKey, body);
+            await prefs.setInt(_sportsguruScheduleCacheAtKey,
+                DateTime.now().millisecondsSinceEpoch);
+            return _parseSportsguruSchedule(decoded, fixtures);
+          }
+        }
+      } catch (_) {
+        // Fall back to the last successful schedule.
+      }
+    }
+    try {
+      final cached = prefs.getString(_sportsguruScheduleCacheKey);
+      if (cached != null) {
+        return _parseSportsguruSchedule(jsonDecode(cached), fixtures);
+      }
+    } catch (_) {}
+    return const [];
+  }
+
+  List<MatchoraEvent> _parseSportsguruSchedule(
+    dynamic payload,
+    List<Fixture> fixtures,
+  ) {
+    if (payload is! Map || payload['events'] is! List) return const [];
+    final result = <MatchoraEvent>[];
+    final seenUrls = <String>{};
+    for (final raw in payload['events'] as List) {
+      if (raw is! Map) continue;
+      final home = (raw['home'] ?? '').toString().trim();
+      final away = (raw['away'] ?? '').toString().trim();
+      if (home.isEmpty || away.isEmpty) continue;
+      final startsAt = DateTime.tryParse((raw['startsAt'] ?? '').toString());
+      if (startsAt == null) continue;
+      final kickoff = startsAt.toUtc();
+      final matchesPostedFixture = fixtures.any((fixture) {
+        final sameTeams =
+            (_sameTeam(fixture.home, home) && _sameTeam(fixture.away, away)) ||
+            (_sameTeam(fixture.home, away) && _sameTeam(fixture.away, home));
+        return sameTeams &&
+            kickoff.difference(fixture.kickoff.toUtc()).abs() <=
+                const Duration(hours: 24);
+      });
+      if (!matchesPostedFixture) continue;
+      final sources = raw['sources'] is List
+          ? (raw['sources'] as List).whereType<Map>().toList()
+          : <Map>[];
+      sources.sort((a, b) =>
+          (b['isPrimary'] == true ? 1 : 0).compareTo(a['isPrimary'] == true ? 1 : 0));
+      final channels = <MatchoraChannel>[];
+      for (final source in sources) {
+        final url = (source['url'] ?? '').toString().trim();
+        if (url.isEmpty || !seenUrls.add(url)) continue;
+        final label = (source['name'] ?? 'Stream').toString().trim();
+        channels.add(MatchoraChannel(
+          name: label.isEmpty ? 'Sportsguru' : 'Sportsguru · $label',
+          url: url,
+          referer: ApiEndpoints.instance.sportsguruReferer,
+        ));
+      }
+      if (channels.isEmpty) continue;
+      result.add(MatchoraEvent(
+        id: 'sportsguru:' + (raw['id'] ?? '').toString(),
+        home: home,
+        away: away,
+        league: (raw['league'] ?? '').toString(),
+        status: (raw['status'] ?? '').toString(),
+        minute: '',
+        score: '',
+        kickoff: kickoff.millisecondsSinceEpoch ~/ 1000,
+        channels: channels,
+      ));
+    }
+    return result;
+  }
+
   static const _matchoraCacheKey = 'cache_matchora_channels';
   static const _matchoraCacheAtKey = 'cache_matchora_channels_at';
 
