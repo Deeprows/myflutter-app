@@ -3711,55 +3711,56 @@ async function fanDeleteAccount(request,env,db) {
   await ensureSchema(env);
   const legacyRows=await db.prepare('SELECT legacy_id FROM fan_legacy_claims WHERE account_id=?').bind(id).all();
   const owners=[...new Set([id,...(legacyRows.results||[]).map(r=>String(r.legacy_id||'')).filter(Boolean)])];
-  const postImages=(await db.prepare("SELECT image_key FROM fan_posts WHERE user_id=? AND image_key<>''").bind(id).all()).results||[];
-  const commentImages=(await db.prepare("SELECT c.image_key FROM fan_comments c LEFT JOIN fan_posts p ON p.id=c.post_id WHERE (c.user_id=? OR p.user_id=?) AND c.image_key<>''").bind(id,id).all()).results||[];
-  const media=await db.prepare('SELECT 1 AS found FROM fan_profile_media WHERE user_id=?').bind(id).first();
-  const imageKeys=[...new Set([...postImages,...commentImages].map(r=>String(r.image_key||'')).filter(Boolean))];
-  if(media)imageKeys.push('fan-profile/'+id+'/avatar','fan-profile/'+id+'/cover');
-  if(imageKeys.length && !env.FAN_MEDIA)return fail('Account deletion is temporarily unavailable because profile media storage is not connected. Please try again later.',503);
-  if(env.FAN_MEDIA)await Promise.all([...new Set(imageKeys)].map(key=>env.FAN_MEDIA.delete(key)));
-  const ownPosts='(SELECT id FROM fan_posts WHERE user_id=?)';
-  const ownComments='(SELECT c.id FROM fan_comments c LEFT JOIN fan_posts p ON p.id=c.post_id WHERE c.user_id=? OR p.user_id=?)';
-  const statements=[
-    db.prepare("UPDATE fan_posts SET quote_of='' WHERE quote_of IN "+ownPosts).bind(id),
-    db.prepare("UPDATE fan_comments SET parent_id='',root_id='' WHERE parent_id IN "+ownComments).bind(id,id),
-    db.prepare("DELETE FROM fan_comment_likes WHERE user_id=? OR comment_id IN "+ownComments).bind(id,id,id),
-    db.prepare("DELETE FROM fan_comment_reports WHERE user_id=? OR comment_id IN "+ownComments).bind(id,id,id),
-    db.prepare("DELETE FROM fan_comments WHERE user_id=? OR post_id IN "+ownPosts).bind(id,id),
-    db.prepare("DELETE FROM fan_post_matches WHERE post_id IN "+ownPosts).bind(id),
-    db.prepare("DELETE FROM fan_poll_votes WHERE user_id=? OR post_id IN "+ownPosts).bind(id,id),
-    db.prepare("DELETE FROM fan_polls WHERE post_id IN "+ownPosts).bind(id),
-    db.prepare("DELETE FROM fan_likes WHERE user_id=? OR post_id IN "+ownPosts).bind(id,id),
-    db.prepare("DELETE FROM fan_post_views WHERE user_id=? OR post_id IN "+ownPosts).bind(id,id),
-    db.prepare("DELETE FROM fan_post_reports WHERE user_id=? OR post_id IN "+ownPosts).bind(id,id),
-    db.prepare("DELETE FROM fan_posts WHERE user_id=?").bind(id),
-    db.prepare("DELETE FROM fan_reports WHERE user_id=? OR message_id IN (SELECT id FROM fan_messages WHERE user_id=?)").bind(id,id),
-    db.prepare("DELETE FROM fan_messages WHERE user_id=?").bind(id),
-    db.prepare("DELETE FROM fan_notifications WHERE user_id=? OR actor_id=? OR post_id IN "+ownPosts).bind(id,id,id),
-    db.prepare('DELETE FROM fan_follows WHERE follower_id=? OR following_id=?').bind(id,id),
-    db.prepare('DELETE FROM fan_result_reports WHERE user_id=?').bind(id),
-    db.prepare('DELETE FROM fan_week_winners WHERE user_id=?').bind(id),
-    db.prepare('DELETE FROM fan_picks WHERE user_id=?').bind(id),
-    db.prepare('DELETE FROM fan_ai_quota_requests WHERE user_id=?').bind(id),
-    db.prepare('DELETE FROM fan_ai_extra_credits WHERE user_id=?').bind(id),
-    db.prepare('DELETE FROM fan_clubs WHERE user_id=?').bind(id),
-    db.prepare('DELETE FROM fan_public_profiles WHERE user_id=?').bind(id),
-    db.prepare('DELETE FROM fan_profile_media WHERE user_id=?').bind(id),
-    db.prepare('DELETE FROM fan_handles WHERE user_id=?').bind(id),
-    db.prepare('DELETE FROM fan_handle_holds WHERE user_id=?').bind(id),
-    db.prepare('DELETE FROM fan_notify_read WHERE user_id=?').bind(id),
-    db.prepare('DELETE FROM fan_devices WHERE user_id=?').bind(id),
-    db.prepare('DELETE FROM fan_bans WHERE user_id=?').bind(id),
-    db.prepare("DELETE FROM fan_social_limits WHERE bucket LIKE '%' || ? || '%'").bind(id),
-    db.prepare("DELETE FROM fan_limits WHERE bucket LIKE '%' || ? || '%'").bind(id),
-    db.prepare("DELETE FROM fan_ai_limits WHERE bucket LIKE '%' || ? || '%'").bind(id),
-    db.prepare('DELETE FROM fan_legacy_claims WHERE account_id=? OR legacy_id=?').bind(id,id),
-    db.prepare('DELETE FROM fan_admin_sessions WHERE lower(email)=lower(?)').bind(identity.email),
-    db.prepare('DELETE FROM fan_users WHERE id=?').bind(id),
-    db.prepare('DELETE FROM fan_accounts WHERE id=?').bind(id),
-  ];
   const ownerMarks=owners.map(()=>'?').join(',');
   const ownerArgs=owners;
+  const ownPosts='(SELECT id FROM fan_posts WHERE user_id IN ('+ownerMarks+'))';
+  const ownComments='(SELECT c.id FROM fan_comments c LEFT JOIN fan_posts p ON p.id=c.post_id WHERE c.user_id IN ('+ownerMarks+') OR p.user_id IN ('+ownerMarks+'))';
+  const postImages=(await db.prepare("SELECT image_key FROM fan_posts WHERE user_id IN ("+ownerMarks+") AND image_key<>''").bind(...ownerArgs).all()).results||[];
+  const commentImages=(await db.prepare("SELECT c.image_key FROM fan_comments c LEFT JOIN fan_posts p ON p.id=c.post_id WHERE (c.user_id IN ("+ownerMarks+") OR p.user_id IN ("+ownerMarks+")) AND c.image_key<>''").bind(...ownerArgs,...ownerArgs).all()).results||[];
+  const mediaRows=(await db.prepare('SELECT user_id FROM fan_profile_media WHERE user_id IN ('+ownerMarks+')').bind(...ownerArgs).all()).results||[];
+  const imageKeys=[...new Set([...postImages,...commentImages].map(r=>String(r.image_key||'')).filter(Boolean))];
+  for(const row of mediaRows){imageKeys.push('fan-profile/'+row.user_id+'/avatar','fan-profile/'+row.user_id+'/cover');}
+  if(imageKeys.length && !env.FAN_MEDIA)return fail('Account deletion is temporarily unavailable because profile media storage is not connected. Please try again later.',503);
+  if(env.FAN_MEDIA)await Promise.all([...new Set(imageKeys)].map(key=>env.FAN_MEDIA.delete(key)));
+  const ownerLike=owners.map(()=>"bucket LIKE '%' || ? || '%'").join(' OR ');
+  const statements=[
+    db.prepare("UPDATE fan_posts SET quote_of='' WHERE quote_of IN "+ownPosts).bind(...ownerArgs),
+    db.prepare("UPDATE fan_comments SET parent_id='',root_id='' WHERE parent_id IN "+ownComments+" OR root_id IN "+ownComments).bind(...ownerArgs,...ownerArgs,...ownerArgs,...ownerArgs),
+    db.prepare('DELETE FROM fan_comment_likes WHERE user_id IN ('+ownerMarks+') OR comment_id IN '+ownComments).bind(...ownerArgs,...ownerArgs,...ownerArgs),
+    db.prepare('DELETE FROM fan_comment_reports WHERE user_id IN ('+ownerMarks+') OR comment_id IN '+ownComments).bind(...ownerArgs,...ownerArgs,...ownerArgs),
+    db.prepare('DELETE FROM fan_comments WHERE user_id IN ('+ownerMarks+') OR post_id IN '+ownPosts).bind(...ownerArgs,...ownerArgs),
+    db.prepare('DELETE FROM fan_post_matches WHERE post_id IN '+ownPosts).bind(...ownerArgs),
+    db.prepare('DELETE FROM fan_poll_votes WHERE user_id IN ('+ownerMarks+') OR post_id IN '+ownPosts).bind(...ownerArgs,...ownerArgs),
+    db.prepare('DELETE FROM fan_polls WHERE post_id IN '+ownPosts).bind(...ownerArgs),
+    db.prepare('DELETE FROM fan_likes WHERE user_id IN ('+ownerMarks+') OR post_id IN '+ownPosts).bind(...ownerArgs,...ownerArgs),
+    db.prepare('DELETE FROM fan_post_views WHERE user_id IN ('+ownerMarks+') OR post_id IN '+ownPosts).bind(...ownerArgs,...ownerArgs),
+    db.prepare('DELETE FROM fan_post_reports WHERE user_id IN ('+ownerMarks+') OR post_id IN '+ownPosts).bind(...ownerArgs,...ownerArgs),
+    db.prepare('DELETE FROM fan_posts WHERE user_id IN ('+ownerMarks+')').bind(...ownerArgs),
+    db.prepare('DELETE FROM fan_reports WHERE user_id IN ('+ownerMarks+') OR message_id IN (SELECT id FROM fan_messages WHERE user_id IN ('+ownerMarks+'))').bind(...ownerArgs,...ownerArgs),
+    db.prepare('DELETE FROM fan_messages WHERE user_id IN ('+ownerMarks+')').bind(...ownerArgs),
+    db.prepare('DELETE FROM fan_notifications WHERE user_id IN ('+ownerMarks+') OR actor_id IN ('+ownerMarks+') OR post_id IN '+ownPosts).bind(...ownerArgs,...ownerArgs,...ownerArgs),
+    db.prepare('DELETE FROM fan_follows WHERE follower_id IN ('+ownerMarks+') OR following_id IN ('+ownerMarks+')').bind(...ownerArgs,...ownerArgs),
+    db.prepare('DELETE FROM fan_result_reports WHERE user_id IN ('+ownerMarks+')').bind(...ownerArgs),
+    db.prepare('DELETE FROM fan_week_winners WHERE user_id IN ('+ownerMarks+')').bind(...ownerArgs),
+    db.prepare('DELETE FROM fan_picks WHERE user_id IN ('+ownerMarks+')').bind(...ownerArgs),
+    db.prepare('DELETE FROM fan_ai_quota_requests WHERE user_id IN ('+ownerMarks+')').bind(...ownerArgs),
+    db.prepare('DELETE FROM fan_ai_extra_credits WHERE user_id IN ('+ownerMarks+')').bind(...ownerArgs),
+    db.prepare('DELETE FROM fan_clubs WHERE user_id IN ('+ownerMarks+')').bind(...ownerArgs),
+    db.prepare('DELETE FROM fan_public_profiles WHERE user_id IN ('+ownerMarks+')').bind(...ownerArgs),
+    db.prepare('DELETE FROM fan_profile_media WHERE user_id IN ('+ownerMarks+')').bind(...ownerArgs),
+    db.prepare('DELETE FROM fan_handles WHERE user_id IN ('+ownerMarks+')').bind(...ownerArgs),
+    db.prepare('DELETE FROM fan_handle_holds WHERE user_id IN ('+ownerMarks+')').bind(...ownerArgs),
+    db.prepare('DELETE FROM fan_notify_read WHERE user_id IN ('+ownerMarks+')').bind(...ownerArgs),
+    db.prepare('DELETE FROM fan_devices WHERE user_id IN ('+ownerMarks+')').bind(...ownerArgs),
+    db.prepare('DELETE FROM fan_bans WHERE user_id IN ('+ownerMarks+')').bind(...ownerArgs),
+    db.prepare('DELETE FROM fan_social_limits WHERE '+ownerLike).bind(...ownerArgs),
+    db.prepare('DELETE FROM fan_limits WHERE '+ownerLike).bind(...ownerArgs),
+    db.prepare('DELETE FROM fan_ai_limits WHERE '+ownerLike).bind(...ownerArgs),
+    db.prepare('DELETE FROM fan_legacy_claims WHERE account_id IN ('+ownerMarks+') OR legacy_id IN ('+ownerMarks+')').bind(...ownerArgs,...ownerArgs),
+    db.prepare('DELETE FROM fan_admin_sessions WHERE lower(email)=lower(?)').bind(identity.email),
+    db.prepare('DELETE FROM fan_users WHERE id IN ('+ownerMarks+')').bind(...ownerArgs),
+    db.prepare('DELETE FROM fan_accounts WHERE id IN ('+ownerMarks+')').bind(...ownerArgs),
+  ];
   statements.push(
     db.prepare('DELETE FROM subs WHERE install_id IN ('+ownerMarks+') OR lower(email)=lower(?)').bind(...ownerArgs,identity.email),
     db.prepare('DELETE FROM payments WHERE install_id IN ('+ownerMarks+') OR lower(email)=lower(?)').bind(...ownerArgs,identity.email),
