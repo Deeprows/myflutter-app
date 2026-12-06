@@ -39,4 +39,8 @@ After Play App Signing is configured, register the Play app-signing certificate 
 
 ## Before production release
 
-The AAB build alone does not certify Play policy compliance. Complete the Play Console declarations and checks for content rights, account deletion, user-generated content moderation/reporting/blocking, Data safety, privacy-policy accessibility, target API requirements, media/storage permissions, ads, and age/content ratings. Ensure all streams and media are licensed for distribution.
+The AAB build alone does not certify Play policy compliance. Complete the Play Console declarations and checks for content rights, account deletion, user-generated content moderation/reporting/blocking and explicit terms acceptance, Data safety, privacy-policy accessibility, target API requirements, media/storage permissions, ads, and age/content ratings. Ensure all streams and media are licensed for distribution.
+
+- Public account-deletion URL: `https://deeprowss-feed.deeprows.workers.dev/fan/account-deletion`.
+- The deletion page uses the Worker's `GOOGLE_WEB_CLIENT_ID` with Google Identity Services. Add `https://deeprowss-feed.deeprows.workers.dev` as an authorized JavaScript origin for that OAuth web client in Google Cloud Console before publishing the web deletion URL.
+- In-app deletion is available from the signed-in Fan Profile. It permanently removes Deeprowss account/community data and app-specific subscription/device records linked to the Google account; it does not delete the person's Google Account.
