@@ -20,6 +20,7 @@ import '../services/score_service.dart';
 import '../services/fan_zone_service.dart';
 import '../services/subscription_service.dart';
 import '../services/remote_config.dart';
+import '../config.dart';
 import '../services/feed_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/format.dart';
@@ -205,6 +206,7 @@ class _AiPredictScreenState extends State<AiPredictScreen> {
   }
 
   Widget _extraQuotaCard() {
+    if (AppConfig.isPlayStoreBuild) return const SizedBox.shrink();
     if (!SubscriptionService.instance.isPremium) return const SizedBox.shrink();
     final status = _extraQuotaStatus;
     // Only for Premium users who have used up their included daily analyses.
@@ -2048,6 +2050,7 @@ class _AiPredictScreenState extends State<AiPredictScreen> {
   );
 
   Widget _oddsPanel(Fixture f, Map data) {
+    if (AppConfig.isPlayStoreBuild) return const SizedBox.shrink();
     final extras = data['extras'] is Map ? data['extras'] as Map : null;
     final odds = extras?['odds'] is Map ? extras!['odds'] as Map : null;
     if (odds == null) return const SizedBox.shrink();
@@ -2357,6 +2360,9 @@ class _AiPredictScreenState extends State<AiPredictScreen> {
       }
     }
 
+    // Play edition is informational: do not expose bookmaker odds or AI wager picks.
+    if (AppConfig.isPlayStoreBuild) picks.clear();
+
     // Parse sections.
     final sections = <({String title, String sub, List<String> lines})>[];
     String? title;
@@ -2398,6 +2404,9 @@ class _AiPredictScreenState extends State<AiPredictScreen> {
       lines.add(line);
     }
     flush();
+    if (AppConfig.isPlayStoreBuild) {
+      sections.removeWhere((section) => RegExp(r'ODDS|MARKET VIEW|BETTING|BOOKMAKER|WAGER', caseSensitive: false).hasMatch(section.title));
+    }
 
     if (sections.isEmpty && picks.isEmpty) {
       return SelectableText(cleaned, style: const TextStyle(height: 1.6, fontSize: 13.5));
@@ -3038,11 +3047,11 @@ class _AiPredictScreenState extends State<AiPredictScreen> {
     final cleanSelection = split.pick;
     final matchKey = fixture == null ? 'unknown-match' : FanZoneService.matchKey(fixture);
     final slipKey = '$matchKey|${market.toLowerCase()}|${cleanSelection.toLowerCase()}';
-    final selectedOnSlip = _slipSelections.containsKey(slipKey);
+    final selectedOnSlip = !AppConfig.isPlayStoreBuild && _slipSelections.containsKey(slipKey);
 
     return InkWell(
       borderRadius: BorderRadius.circular(13),
-      onTap: fixture == null ? null : () {
+      onTap: AppConfig.isPlayStoreBuild || fixture == null ? null : () {
         setState(() {
           if (selectedOnSlip) {
             _slipSelections.remove(slipKey);
@@ -3096,8 +3105,10 @@ class _AiPredictScreenState extends State<AiPredictScreen> {
                   ),
                   child: Text(confidence, style: TextStyle(color: confidenceColor, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .5)),
                 ),
-              const SizedBox(width: 7),
-              Icon(selectedOnSlip ? Icons.check_circle_rounded : Icons.add_circle_outline_rounded, color: selectedOnSlip ? const Color(0xFFB39DFF) : const Color(0xFF9EABC0), size: 19),
+              if (!AppConfig.isPlayStoreBuild) ...[
+                const SizedBox(width: 7),
+                Icon(selectedOnSlip ? Icons.check_circle_rounded : Icons.add_circle_outline_rounded, color: selectedOnSlip ? const Color(0xFFB39DFF) : const Color(0xFF9EABC0), size: 19),
+              ],
             ],
           ),
           const SizedBox(height: 9),
@@ -3227,7 +3238,9 @@ class _AiPredictScreenState extends State<AiPredictScreen> {
             subtitle: Padding(
               padding: const EdgeInsets.only(top: 2),
               child: Text(
-                'Form · tactics · team news · lineups · odds · verdict',
+                AppConfig.isPlayStoreBuild
+                    ? 'Form · tactics · team news · lineups · match analysis'
+                    : 'Form · tactics · team news · lineups · odds · verdict',
                 style: TextStyle(color: Ui.muted, fontSize: 11, fontWeight: FontWeight.w300, letterSpacing: .2),
               ),
             ),
@@ -3241,9 +3254,11 @@ class _AiPredictScreenState extends State<AiPredictScreen> {
         ),
         const SizedBox(height: 4),
         Text(
-          data['extras'] is Map
-              ? 'Historical form is a limited sample, not a guaranteed outcome. Injuries, cards, lineups and odds come from the data provider and may be incomplete or change before kick-off.'
-              : 'Historical form is a limited sample, not a guaranteed outcome. Injuries, cards, lineups and odds are not available for this match, so picks use recent form only.',
+          AppConfig.isPlayStoreBuild
+              ? 'Historical form is a limited sample. Team news and match data may be incomplete or change before kick-off. Analysis is informational only.'
+              : data['extras'] is Map
+                  ? 'Historical form is a limited sample, not a guaranteed outcome. Injuries, cards, lineups and odds come from the data provider and may be incomplete or change before kick-off.'
+                  : 'Historical form is a limited sample, not a guaranteed outcome. Injuries, cards, lineups and odds are not available for this match, so picks use recent form only.',
           style: TextStyle(color: Ui.muted, fontSize: 11),
         ),
         const SizedBox(height: 4),
@@ -3287,12 +3302,13 @@ class _AiPredictScreenState extends State<AiPredictScreen> {
                       subtitle: const Text('Post the summary with a match link (photo optional)'),
                       onTap: () => Navigator.pop(ctx, 'post'),
                     ),
-                    ListTile(
-                      leading: const Icon(Icons.receipt_long_rounded),
-                      title: const Text('Printable bet slip'),
-                      subtitle: const Text('PDF of the picks from this analysis'),
-                      onTap: () => Navigator.pop(ctx, 'slip'),
-                    ),
+                    if (!AppConfig.isPlayStoreBuild)
+                      ListTile(
+                        leading: const Icon(Icons.receipt_long_rounded),
+                        title: const Text('Printable bet slip'),
+                        subtitle: const Text('PDF of the picks from this analysis'),
+                        onTap: () => Navigator.pop(ctx, 'slip'),
+                      ),
                     ListTile(
                       leading: const Icon(Icons.ios_share_rounded),
                       title: const Text('Share outside Deeprowss'),
@@ -4018,10 +4034,8 @@ class _AiPredictScreenState extends State<AiPredictScreen> {
                 ),
                 actions: [
                   SupportUsScreen.action(ctx),
-                  // Same Bet Hub shortcut as the AI Predict page: opens the
-                  // browser with its pages still open; minimising it returns
-                  // to this analysis page.
-                  Padding(
+                  // Betting companion features are not part of the Play edition.
+                  if (!AppConfig.isPlayStoreBuild) Padding(
                     padding: const EdgeInsets.symmetric(vertical: 10),
                     child: InkWell(
                       borderRadius: BorderRadius.circular(20),
@@ -4075,13 +4089,13 @@ class _AiPredictScreenState extends State<AiPredictScreen> {
                   : ListView(
                       padding: const EdgeInsets.fromLTRB(14, 0, 14, 28),
                       children: [
-                        _topPick(f, data),
+                        if (!AppConfig.isPlayStoreBuild) _topPick(f, data),
                         if (!_isCustom(f) && !_isWeb(f)) _savePrediction(f),
-                        _picksList(data),
+                        if (!AppConfig.isPlayStoreBuild) _picksList(data),
                         _fullAnalysis(f, data),
                       ],
                     ),
-              bottomNavigationBar: _slipSelections.isNotEmpty ? _betSlipBar() : null,
+              bottomNavigationBar: !AppConfig.isPlayStoreBuild && _slipSelections.isNotEmpty ? _betSlipBar() : null,
             );
           },
         ),
@@ -4091,7 +4105,7 @@ class _AiPredictScreenState extends State<AiPredictScreen> {
   }
 
   void _openBetSlipPreview() {
-    if (_slipSelections.isEmpty) return;
+    if (AppConfig.isPlayStoreBuild || _slipSelections.isEmpty) return;
     Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => BetSlipScreen(
         entries: _slipSelections.entries.toList(),
@@ -4108,7 +4122,9 @@ class _AiPredictScreenState extends State<AiPredictScreen> {
     ));
   }
 
-  Widget _betSlipBar() => SafeArea(
+  Widget _betSlipBar() {
+    if (AppConfig.isPlayStoreBuild) return const SizedBox.shrink();
+    return SafeArea(
     top: false,
     child: Container(
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
@@ -4130,8 +4146,10 @@ class _AiPredictScreenState extends State<AiPredictScreen> {
       ]),
     ),
   );
+  }
 
   Future<void> _printSelectedSlip() async {
+    if (AppConfig.isPlayStoreBuild) return;
     final picks = _slipSelections.values.toList();
     if (picks.isEmpty) return;
     try {
@@ -4510,7 +4528,8 @@ class _AiPredictScreenState extends State<AiPredictScreen> {
       toolbarHeight: 62,
       actions: [
         SupportUsScreen.action(context),
-        Padding(
+        if (!AppConfig.isPlayStoreBuild)
+          Padding(
           padding: const EdgeInsets.symmetric(vertical: 10),
           child: InkWell(
             borderRadius: BorderRadius.circular(20),
@@ -4656,7 +4675,7 @@ class _AiPredictScreenState extends State<AiPredictScreen> {
           ),
         ),
         _actionBar(),
-        if (_slipSelections.isNotEmpty) _betSlipBar(),
+        if (!AppConfig.isPlayStoreBuild && _slipSelections.isNotEmpty) _betSlipBar(),
       ],
     ),
   );
