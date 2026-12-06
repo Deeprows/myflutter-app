@@ -8,6 +8,7 @@ class MatchoraChannel {
   final String quality;
   final bool playing;
   final bool dead;
+  final String? referer;
 
   const MatchoraChannel({
     required this.name,
@@ -17,6 +18,7 @@ class MatchoraChannel {
     this.quality = '',
     this.playing = false,
     this.dead = false,
+    this.referer,
   });
 
   factory MatchoraChannel.fromJson(Map raw) => MatchoraChannel(
@@ -27,6 +29,9 @@ class MatchoraChannel {
     quality: (raw['quality'] ?? '').toString().trim(),
     playing: raw['playing'] == true,
     dead: raw['dead'] == true,
+    referer: (raw['referer'] ?? '').toString().trim().isEmpty
+        ? null
+        : raw['referer'].toString().trim(),
   );
 }
 
