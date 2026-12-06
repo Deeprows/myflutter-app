@@ -5,6 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../services/auth_service.dart';
+import '../config.dart';
 import '../services/fan_zone_service.dart';
 import '../services/content_sync.dart';
 import '../services/subscription_service.dart';
@@ -126,6 +127,41 @@ class _FanProfileScreenState extends State<FanProfileScreen> {
       ),
     );
     if (yes == true) await AuthService.instance.signOut();
+  }
+
+  Future<void> _deleteAccount() async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Permanently delete your Deeprowss account?'),
+        content: const Text(
+          'This permanently deletes your Deeprowss profile, posts, comments, likes, follows, predictions, community messages, uploaded images, notification registrations and app-specific subscription/device records linked to this account. Any active Deeprowss Premium entitlement linked to the account will also be removed. Your Google Account itself is not deleted. This cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Delete my account'),
+          ),
+        ],
+      ),
+    );
+    if (yes != true) return;
+    try {
+      await FanZoneService.deleteAccount();
+      await AuthService.instance.signOut();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Your Deeprowss account has been deleted.')),
+      );
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    } catch (e) {
+      _notice(e);
+    }
   }
 
   Future<void> _follow() async {
@@ -591,19 +627,25 @@ class _FanProfileScreenState extends State<FanProfileScreen> {
         ],
       ),
       actions: [
-        SupportUsScreen.action(context),
+        if (!AppConfig.isPlayStoreBuild) SupportUsScreen.action(context),
         IconButton(
           tooltip: 'Instructions',
           onPressed: () => GuideScreen.open(context),
           icon: const Icon(Icons.menu_book_outlined),
         ),
         if (widget.userId.isNotEmpty &&
-            widget.userId == AuthService.instance.user?.id)
+            widget.userId == AuthService.instance.user?.id) ...[
+          IconButton(
+            tooltip: 'Delete account',
+            onPressed: _deleteAccount,
+            icon: const Icon(Icons.delete_outline_rounded),
+          ),
           IconButton(
             tooltip: 'Log out',
             onPressed: _logout,
             icon: const Icon(Icons.logout_rounded),
           ),
+        ],
       ],
     ),
     body: Column(
