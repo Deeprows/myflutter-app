@@ -152,10 +152,15 @@ class FeedService {
 
     if (remote && (force || !cacheFresh)) {
       try {
-        final response = await _getFresh(
-          ApiEndpoints.instance.embedMeGamesUrl,
-          timeout: const Duration(seconds: 20),
-        );
+        // EmbedMe may validate its documented query parameters strictly.
+        // Unlike GitHub Raw feeds, do not append the generic _refresh parameter.
+        final response = await http
+            .get(Uri.parse(ApiEndpoints.instance.embedMeGamesUrl), headers: const {
+              'Cache-Control': 'no-cache, no-store, max-age=0',
+              'Pragma': 'no-cache',
+              'Accept': 'application/json',
+            })
+            .timeout(const Duration(seconds: 20));
         if (response.statusCode == 200 && response.bodyBytes.isNotEmpty) {
           final decoded = jsonDecode(utf8.decode(response.bodyBytes));
           if (_embedMeItems(decoded) != null) {
@@ -181,15 +186,69 @@ class FeedService {
     return const [];
   }
 
-  List<dynamic>? _embedMeItems(dynamic payload) {
+  List<dynamic>? _embedMeItems(dynamic payload, [int depth = 0]) {
     if (payload is List) return payload;
-    if (payload is Map && payload['data'] is List) {
-      return payload['data'] as List;
-    }
-    if (payload is Map && payload['games'] is List) {
-      return payload['games'] as List;
+    if (payload is! Map || depth > 3) return null;
+    for (final key in const [
+      'games', 'data', 'events', 'matches', 'results', 'items',
+    ]) {
+      final value = payload[key];
+      if (value is List) return value;
+      if (value is Map) {
+        final nested = _embedMeItems(value, depth + 1);
+        if (nested != null) return nested;
+      }
     }
     return null;
+  }
+
+  String _embedMeTeamName(dynamic value) {
+    if (value is String || value is num) return value.toString().trim();
+    if (value is Map) {
+      for (final key in const [
+        'name', 'display_name', 'displayName', 'full_name', 'fullName',
+        'short_name', 'shortName', 'title', 'team',
+      ]) {
+        final candidate = value[key];
+        if (candidate is String && candidate.trim().isNotEmpty) {
+          return candidate.trim();
+        }
+      }
+    }
+    return '';
+  }
+
+  String _embedMeGameTeam(Map game, bool home) {
+    final keys = home
+        ? const ['home', 'home_team', 'homeTeam', 'team_home', 'localteam']
+        : const ['away', 'away_team', 'awayTeam', 'team_away', 'visitorteam'];
+    for (final key in keys) {
+      final name = _embedMeTeamName(game[key]);
+      if (name.isNotEmpty) return name;
+    }
+    return '';
+  }
+
+  DateTime? _embedMeStart(Map game) {
+    dynamic value;
+    for (final key in const [
+      'start_at', 'starts_at', 'startAt', 'startsAt', 'kickoff',
+      'kick_off', 'start_time', 'startTime', 'scheduled_at', 'date',
+    ]) {
+      if (game[key] != null && game[key].toString().trim().isNotEmpty) {
+        value = game[key];
+        break;
+      }
+    }
+    if (value is Map) {
+      value = value['date'] ?? value['datetime'] ?? value['time'] ?? value['timestamp'];
+    }
+    if (value is num) {
+      final millis = value > 100000000000 ? value.toInt() : (value * 1000).round();
+      return DateTime.fromMillisecondsSinceEpoch(millis, isUtc: true);
+    }
+    if (value == null) return null;
+    return DateTime.tryParse(value.toString())?.toUtc();
   }
 
   String _normaliseTeam(String value) {
@@ -236,30 +295,34 @@ class FeedService {
     return left.isNotEmpty && left == right;
   }
 
-  bool _matchesPostedFixture(Map game, List<Fixture> fixtures) {
-    final home = game['home'] is Map
-        ? (game['home']['name'] ?? '').toString()
-        : '';
-    final away = game['away'] is Map
-        ? (game['away']['name'] ?? '').toString()
-        : '';
-    if (home.isEmpty || away.isEmpty) return false;
-
-    DateTime? start;
-    final rawStart = (game['start_at'] ?? '').toString();
-    if (rawStart.isNotEmpty) start = DateTime.tryParse(rawStart)?.toUtc();
-
-    return fixtures.any((fixture) {
+  Fixture? _matchingEmbedMeFixture(Map game, List<Fixture> fixtures) {
+    final home = _embedMeGameTeam(game, true);
+    final away = _embedMeGameTeam(game, false);
+    if (home.isEmpty || away.isEmpty) return null;
+    final start = _embedMeStart(game);
+    final candidates = fixtures.where((fixture) {
       final sameTeams =
           (_sameTeam(fixture.home, home) && _sameTeam(fixture.away, away)) ||
           (_sameTeam(fixture.home, away) && _sameTeam(fixture.away, home));
       if (!sameTeams) return false;
       if (start == null) return true;
-      final difference = start!.difference(fixture.kickoff.toUtc()).abs();
-      // Allow timezone/feed scheduling differences, but not another meeting
-      // between the same clubs on a different date.
-      return difference <= const Duration(hours: 18);
-    });
+      return start.difference(fixture.kickoff.toUtc()).abs() <=
+          const Duration(hours: 18);
+    }).toList();
+    // If the API omits kickoff, only accept an unambiguous team pairing.
+    return candidates.length == 1 ? candidates.single : null;
+  }
+
+  String _embedMeStreamUrl(Map stream) {
+    for (final key in const [
+      'player_url', 'playerUrl', 'embed_url', 'embedUrl', 'iframe_url',
+      'iframeUrl', 'protected_url', 'protectedUrl', 'gateway_url',
+      'gatewayUrl', 'url', 'src', 'href',
+    ]) {
+      final value = stream[key];
+      if (value is String && value.trim().isNotEmpty) return value.trim();
+    }
+    return '';
   }
 
   List<Channel> _parseEmbedMeChannels(dynamic payload, List<Fixture> fixtures) {
@@ -269,47 +332,62 @@ class FeedService {
     final seenUrls = <String>{};
 
     for (final raw in games) {
-      if (raw is! Map || !_matchesPostedFixture(raw, fixtures)) continue;
+      if (raw is! Map) continue;
+      final fixture = _matchingEmbedMeFixture(raw, fixtures);
+      if (fixture == null) continue;
 
-      final home = raw['home'] is Map ? raw['home'] as Map : const {};
-      final away = raw['away'] is Map ? raw['away'] as Map : const {};
-      final homeName = (home['name'] ?? '').toString().trim();
-      final awayName = (away['name'] ?? '').toString().trim();
-      final gameId = (raw['id'] ?? raw['external_id'] ?? '').toString().trim();
+      final homeRaw = raw['home'] ?? raw['home_team'] ?? raw['homeTeam'];
+      final awayRaw = raw['away'] ?? raw['away_team'] ?? raw['awayTeam'];
+      final home = homeRaw is Map ? homeRaw : const {};
+      final away = awayRaw is Map ? awayRaw : const {};
+      final gameId = (raw['id'] ?? raw['external_id'] ?? raw['game_id'] ?? '')
+          .toString().trim();
       final embed = raw['embed'] is Map ? raw['embed'] as Map : const {};
-      if (embed['available'] == false) continue;
+      if (embed['available'] == false || raw['available'] == false) continue;
 
       final streams = <Map>[];
-      if (raw['streams'] is List) {
-        for (final item in raw['streams'] as List) {
-          if (item is Map) streams.add(item);
+      for (final key in const ['streams', 'sources', 'channels']) {
+        final value = raw[key];
+        if (value is List) {
+          for (final item in value) {
+            if (item is Map) {
+              streams.add(item);
+            } else if (item is String && item.trim().isNotEmpty) {
+              streams.add({'url': item.trim()});
+            }
+          }
         }
       }
-      final hasStreamUrl = streams.any((stream) =>
-          (stream['player_url'] ?? stream['url'] ?? '').toString().trim().isNotEmpty);
-      if (!hasStreamUrl && (embed['url'] ?? '').toString().trim().isNotEmpty) {
-        streams
-          ..clear()
-          ..add({'url': embed['url'], 'label': 'Stream'});
+      if (streams.isEmpty && embed.isNotEmpty) streams.add(embed);
+      if (streams.isEmpty) {
+        for (final key in const [
+          'embed_url', 'embedUrl', 'player_url', 'playerUrl', 'stream_url',
+          'streamUrl', 'url',
+        ]) {
+          final value = raw[key];
+          if (value is String && value.trim().isNotEmpty) {
+            streams.add({'url': value.trim(), 'label': 'Stream'});
+            break;
+          }
+        }
       }
 
-      final fixture = fixtures.firstWhere(
-        (f) =>
-            (_sameTeam(f.home, homeName) && _sameTeam(f.away, awayName)) ||
-            (_sameTeam(f.home, awayName) && _sameTeam(f.away, homeName)),
-      );
-      final logo = (home['logo'] ?? '').toString().trim().isNotEmpty
-          ? home['logo'].toString().trim()
-          : ((away['logo'] ?? '').toString().trim().isNotEmpty
-              ? away['logo'].toString().trim()
-              : null);
+      final homeLogo = (home['logo'] ?? home['logo_url'] ?? home['image'] ?? '')
+          .toString().trim();
+      final awayLogo = (away['logo'] ?? away['logo_url'] ?? away['image'] ?? '')
+          .toString().trim();
+      final logo = homeLogo.isNotEmpty
+          ? homeLogo
+          : (awayLogo.isNotEmpty ? awayLogo : null);
 
       var streamIndex = 0;
       for (final stream in streams) {
-        final url = (stream['player_url'] ?? stream['url'] ?? '').toString().trim();
+        final url = _embedMeStreamUrl(stream);
         if (url.isEmpty || !seenUrls.add(url)) continue;
         streamIndex++;
-        final label = (stream['label'] ?? stream['language'] ?? '').toString().trim();
+        final label = (stream['label'] ?? stream['name'] ??
+                stream['language'] ?? stream['quality'] ?? '')
+            .toString().trim();
         final title = label.isEmpty
             ? fixture.title
             : '${fixture.title} · $label';
