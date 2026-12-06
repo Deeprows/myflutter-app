@@ -30,6 +30,22 @@ if "android.permission.REQUEST_INSTALL_PACKAGES" in source:
 if 'android:name="com.deeprows.browser"' in source:
     raise SystemExit("Play manifest still declares the Deeprows Browser package query.")
 
+# Google Play requires new Android apps and updates to target API 36 or newer
+# from 31 August 2026. The normal APK workflow is not changed by this patch.
+gradle_path = "android/app/build.gradle.kts"
+with open(gradle_path, encoding="utf8") as f:
+    gradle = f.read()
+gradle, changed = re.subn(
+    r"(?m)^(\\s*targetSdk\\s*=\\s*).+$",
+    r"\\g<1>36",
+    gradle,
+    count=1,
+)
+if changed != 1 or not re.search(r"(?m)^\\s*targetSdk\\s*=\\s*36\\s*$", gradle):
+    raise SystemExit("Could not set the Play app targetSdk to API 36.")
+with open(gradle_path, "w", encoding="utf8") as f:
+    f.write(gradle)
+
 with open(path, "w", encoding="utf8") as f:
     f.write(source)
 
