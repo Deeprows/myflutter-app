@@ -2409,7 +2409,12 @@ class _AiPredictScreenState extends State<AiPredictScreen> {
     }
 
     if (sections.isEmpty && picks.isEmpty) {
-      return SelectableText(cleaned, style: const TextStyle(height: 1.6, fontSize: 13.5));
+      return SelectableText(
+        AppConfig.isPlayStoreBuild
+            ? 'A detailed match analysis is not available for this fixture yet.'
+            : cleaned,
+        style: const TextStyle(height: 1.6, fontSize: 13.5),
+      );
     }
 
     return Column(
