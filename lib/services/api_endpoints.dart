@@ -244,6 +244,15 @@ class ApiEndpoints {
   bool get iptvNexusHideNsfw =>
       _enabled('iptvNexus', 'hideNsfw', AppConfig.nexusHideNsfw);
 
+  bool get sportsguruEnabled =>
+      _enabled('sportsguru', 'enabled', true) &&
+      (provider('sportsguru_schedule')?.enabled ?? true);
+  String get sportsguruScheduleUrl => providerUrl(
+      'sportsguru_schedule',
+      _url('sportsguru', 'scheduleUrl', 'https://sportsguru.st/api/schedule'));
+  String get sportsguruReferer =>
+      _url('sportsguru', 'referer', 'https://sportsguru.st/');
+
   bool get embedMeEnabled =>
       _enabled('embedMe', 'enabled', true) &&
       (provider('embedme_games')?.enabled ?? true);
