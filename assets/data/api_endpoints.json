@@ -147,6 +147,22 @@
       "enabled": true,
       "priority": 10,
       "refreshMinutes": 5
+    },
+    {
+      "id": "sportsguru_schedule",
+      "name": "Sportsguru Match Channels",
+      "category": "matchStreams",
+      "adapter": "sportsguruSchedule",
+      "responseFormat": "sportsguru-schedule-v1",
+      "url": "https://sportsguru.st/api/schedule",
+      "enabled": true,
+      "priority": 25,
+      "refreshMinutes": 2
     }
-  ]
+  ],
+  "sportsguru": {
+    "enabled": true,
+    "scheduleUrl": "https://sportsguru.st/api/schedule",
+    "referer": "https://sportsguru.st/"
+  }
 }
