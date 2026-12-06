@@ -3691,7 +3691,7 @@ function fanAccountDeletionPage(env) {
     '</script></body></html>'
   ].join('');
   const response=html(page);
-  response.headers.set('content-security-policy',"default-src 'none'; script-src 'unsafe-inline' https://accounts.google.com/gsi/client; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-src https://accounts.google.com; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
+  response.headers.set('content-security-policy',"default-src 'none'; script-src 'unsafe-inline' https://accounts.google.com/gsi/client; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://accounts.google.com; frame-src https://accounts.google.com; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
   response.headers.set('referrer-policy','no-referrer');
   response.headers.set('x-content-type-options','nosniff');
   return response;
