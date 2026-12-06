@@ -56,7 +56,7 @@ class AppUpdater {
   /// same in-app download + install as the menu's Update App button; "Later"
   /// closes it (it appears again the next time the app opens).
   Future<void> checkOnStart(BuildContext context) async {
-    if (_startChecked || !Platform.isAndroid) return;
+    if (AppConfig.isPlayStoreBuild || _startChecked || !Platform.isAndroid) return;
     _startChecked = true;
     try {
       await RemoteConfig.instance.refresh(force: true);
@@ -194,6 +194,7 @@ class AppUpdater {
   }
 
   Future<void> update(BuildContext context) async {
+    if (AppConfig.isPlayStoreBuild) return;
     final messenger = ScaffoldMessenger.of(context);
     final nav = Navigator.of(context, rootNavigator: true);
     void say(String m) => messenger
