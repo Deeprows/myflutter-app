@@ -45,13 +45,13 @@ if target_lines:
     index = target_lines[0]
     indent = lines[index][:len(lines[index]) - len(lines[index].lstrip())]
     lines[index] = indent + "targetSdk = 36"
-    gradle = "\\n".join(lines) + ("\\n" if gradle.endswith("\\n") else "")
+    gradle = "\n".join(lines) + ("\n" if gradle.endswith("\n") else "")
 else:
     marker = "defaultConfig {"
     if marker not in gradle:
         config_lines = [line for line in gradle.splitlines() if "defaultConfig" in line]
         raise SystemExit("Could not find defaultConfig block in Android Gradle file: " + repr(config_lines))
-    gradle = gradle.replace(marker, marker + "\\n        targetSdk = 36", 1)
+    gradle = gradle.replace(marker, marker + "\n        targetSdk = 36", 1)
 
 if not any(line.strip() == "targetSdk = 36" for line in gradle.splitlines()):
     raise SystemExit("Could not set the Play app targetSdk to API 36.")
