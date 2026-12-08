@@ -142,5 +142,21 @@
     "awayLogo": "569",
     "goalPush": true,
     "manualStreams": []
+  },
+  {
+    "id": "10",
+    "home": "Al Gharafa",
+    "away": "Al Nassr",
+    "league": "AFC Champions League Elite - League Phase",
+    "kickoff": "2026-12-08T17:00:00+01:00",
+    "duration": 130,
+    "url": "",
+    "altUrl": "",
+    "altUrl2": "",
+    "altUrl3": "",
+    "homeLogo": "2903",
+    "awayLogo": "2939",
+    "goalPush": true,
+    "manualStreams": []
   }
 ]
