@@ -81,22 +81,6 @@
   },
   {
     "id": "6",
-    "home": "Corum FK",
-    "away": "Amed Sportif",
-    "league": "Süper Lig",
-    "kickoff": "2026-12-11T18:00:00+01:00",
-    "duration": 130,
-    "url": "",
-    "altUrl": "",
-    "altUrl2": "",
-    "altUrl3": "",
-    "homeLogo": "",
-    "awayLogo": "",
-    "goalPush": true,
-    "manualStreams": []
-  },
-  {
-    "id": "7",
     "home": "Levante",
     "away": "Deportivo Alaves",
     "league": "LaLiga",
@@ -112,7 +96,7 @@
     "manualStreams": []
   },
   {
-    "id": "8",
+    "id": "7",
     "home": "Fulham",
     "away": "Brentford",
     "league": "Premier League",
@@ -128,7 +112,7 @@
     "manualStreams": []
   },
   {
-    "id": "9",
+    "id": "8",
     "home": "Ipswich Town",
     "away": "Newcastle United",
     "league": "Premier League",
@@ -144,7 +128,7 @@
     "manualStreams": []
   },
   {
-    "id": "10",
+    "id": "9",
     "home": "Liverpool",
     "away": "Leeds United",
     "league": "Premier League",
@@ -160,7 +144,7 @@
     "manualStreams": []
   },
   {
-    "id": "11",
+    "id": "10",
     "home": "Villarreal",
     "away": "Rayo Vallecano",
     "league": "LaLiga",
@@ -176,7 +160,7 @@
     "manualStreams": []
   },
   {
-    "id": "12",
+    "id": "11",
     "home": "Manchester City",
     "away": "Chelsea",
     "league": "Premier League",
@@ -192,7 +176,7 @@
     "manualStreams": []
   },
   {
-    "id": "13",
+    "id": "12",
     "home": "Malaga",
     "away": "Barcelona",
     "league": "LaLiga",
@@ -208,7 +192,7 @@
     "manualStreams": []
   },
   {
-    "id": "14",
+    "id": "13",
     "home": "Real Betis",
     "away": "Racing Santander",
     "league": "LaLiga",
