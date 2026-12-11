@@ -78,21 +78,5 @@
     "awayLogo": "",
     "goalPush": true,
     "manualStreams": []
-  },
-  {
-    "id": "6",
-    "home": "Corum FK",
-    "away": "Amed Sportif",
-    "league": "Süper Lig",
-    "kickoff": "2026-12-11T18:00:00+01:00",
-    "duration": 130,
-    "url": "",
-    "altUrl": "",
-    "altUrl2": "",
-    "altUrl3": "",
-    "homeLogo": "",
-    "awayLogo": "",
-    "goalPush": true,
-    "manualStreams": []
   }
 ]
