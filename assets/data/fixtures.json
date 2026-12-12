@@ -1,6 +1,6 @@
 [
   {
-    "id": "6",
+    "id": "1",
     "home": "Levante",
     "away": "Deportivo Alaves",
     "league": "LaLiga",
@@ -16,7 +16,7 @@
     "manualStreams": []
   },
   {
-    "id": "7",
+    "id": "2",
     "home": "Fulham",
     "away": "Brentford",
     "league": "Premier League",
@@ -32,7 +32,7 @@
     "manualStreams": []
   },
   {
-    "id": "8",
+    "id": "3",
     "home": "Ipswich Town",
     "away": "Newcastle United",
     "league": "Premier League",
@@ -48,7 +48,7 @@
     "manualStreams": []
   },
   {
-    "id": "9",
+    "id": "4",
     "home": "Liverpool",
     "away": "Leeds United",
     "league": "Premier League",
@@ -64,7 +64,7 @@
     "manualStreams": []
   },
   {
-    "id": "10",
+    "id": "5",
     "home": "Villarreal",
     "away": "Rayo Vallecano",
     "league": "LaLiga",
@@ -80,7 +80,7 @@
     "manualStreams": []
   },
   {
-    "id": "11",
+    "id": "6",
     "home": "Manchester City",
     "away": "Chelsea",
     "league": "Premier League",
@@ -96,7 +96,7 @@
     "manualStreams": []
   },
   {
-    "id": "12",
+    "id": "7",
     "home": "Malaga",
     "away": "Barcelona",
     "league": "LaLiga",
@@ -112,23 +112,7 @@
     "manualStreams": []
   },
   {
-    "id": "13",
-    "home": "Real Betis",
-    "away": "Racing Santander",
-    "league": "LaLiga",
-    "kickoff": "2026-12-12T21:00:00+01:00",
-    "duration": 130,
-    "url": "",
-    "altUrl": "",
-    "altUrl2": "",
-    "altUrl3": "",
-    "homeLogo": "543",
-    "awayLogo": "",
-    "goalPush": true,
-    "manualStreams": []
-  },
-  {
-    "id": "14",
+    "id": "8",
     "home": "Al Shabab",
     "away": "Al Nassr",
     "league": "Saudi Pro League",
@@ -139,6 +123,22 @@
     "altUrl2": "",
     "altUrl3": "",
     "homeLogo": "",
+    "awayLogo": "",
+    "goalPush": true,
+    "manualStreams": []
+  },
+  {
+    "id": "9",
+    "home": "Real Betis",
+    "away": "Racing Santander",
+    "league": "LaLiga",
+    "kickoff": "2026-12-12T21:00:00+01:00",
+    "duration": 130,
+    "url": "",
+    "altUrl": "",
+    "altUrl2": "",
+    "altUrl3": "",
+    "homeLogo": "543",
     "awayLogo": "",
     "goalPush": true,
     "manualStreams": []
