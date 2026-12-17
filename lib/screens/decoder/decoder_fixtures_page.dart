@@ -5,6 +5,9 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import '../../models/fixture.dart';
 import '../../models/cast_target.dart';
+import '../../models/matchora_event.dart';
+import '../../services/feed_service.dart';
+import '../../services/api_endpoints.dart';
 import '../../services/stream_resolver.dart';
 import '../../theme/app_theme.dart';
 import 'decoder_common.dart';
@@ -26,6 +29,8 @@ class _DecoderFixturesPageState extends State<DecoderFixturesPage>
     with SingleTickerProviderStateMixin {
   static const _feedUrl = 'https://raw.githubusercontent.com/Deeprows/myflutter-app/main/assets/data/decoder_fixtures.json';
   List<Fixture> _fixtures = const [];
+  List<MatchoraEvent> _matchoraEvents = const [];
+  List<MatchoraEvent> _sportsguruEvents = const [];
   bool _loading = true;
   String? _error;
   DateTime _now = DateTime.now();
@@ -68,30 +73,80 @@ class _DecoderFixturesPageState extends State<DecoderFixturesPage>
       } catch (_) {}
     }
     final parsed = (raw ?? []).map(Fixture.tryParse).whereType<Fixture>().toList();
+    await ApiEndpoints.instance.init();
+    final apiResults = await Future.wait([
+      feed.loadMatchoraSchedule(remote: true),
+      feed.loadSportsguruSchedule(fixtures: parsed, remote: true),
+    ]);
+    final matchora = apiResults[0] as List<MatchoraEvent>;
+    final sportsguru = apiResults[1] as List<MatchoraEvent>;
     if (!mounted) return;
     setState(() {
       _now = DateTime.now();
       _fixtures = sortFixtures(parsed, _now);
+      _matchoraEvents = matchora;
+      _sportsguruEvents = sportsguru;
       _loading = false;
       if (parsed.isEmpty) _error = 'No live events are available yet.';
     });
   }
 
-  /// Main stream first, then the backup. Both are sent to the screen together.
+  String _teamKey(String value) => value.toLowerCase()
+      .replaceAll(RegExp(r'\b(?:football club|soccer club|fc|cf|afc|sc|ac|as|rcd|cd|club)\b'), '')
+      .replaceAll(RegExp(r'[^a-z0-9]'), '');
+
+  MatchoraEvent? _eventFor(Fixture fixture, List<MatchoraEvent> events) {
+    final home = _teamKey(fixture.home), away = _teamKey(fixture.away);
+    final matches = events.where((event) {
+      final eh = _teamKey(event.home), ea = _teamKey(event.away);
+      final delta = (event.kickoff * 1000 -
+          fixture.kickoff.millisecondsSinceEpoch).abs();
+      return delta <= const Duration(hours: 24).inMilliseconds &&
+          ((eh == home && ea == away) || (eh == away && ea == home));
+    }).toList()
+      ..sort((a, b) => b.channels.length.compareTo(a.channels.length));
+    return matches.isEmpty ? null : matches.first;
+  }
+
+  /// Merge API streams and all manual fixture URLs without a two-channel cap.
   CastTarget? _target(Fixture f) {
+    final apiChannels = <MatchoraChannel>[
+      ...?_eventFor(f, _matchoraEvents)?.channels,
+      ...?_eventFor(f, _sportsguruEvents)?.channels,
+    ];
+    final all = <CastTarget>[];
     final seen = <String>{};
-    final urls = [f.url, f.altUrl, ...f.moreUrls]
-        .map((u) => u.trim())
-        .where((u) => u.isNotEmpty && seen.add(u))
-        .toList();
-    if (urls.isEmpty) return null;
-    CastTarget make(String u, String title) =>
-        CastTarget(title: title, url: u, kind: StreamResolver.kindOfUrl(u));
+    void add(String name, String url, {String? referer, String? userAgent}) {
+      final value = url.trim();
+      if (value.isEmpty || !seen.add(value)) return;
+      all.add(CastTarget(
+        title: name.trim().isEmpty ? 'Alternative channel ' + (all.length + 1).toString() : name.trim(),
+        url: value,
+        kind: StreamResolver.kindOfUrl(value),
+        referer: referer,
+        userAgent: userAgent,
+      ));
+    }
+    for (final channel in apiChannels) {
+      add(channel.name, channel.url, referer: channel.referer);
+    }
+    for (final stream in f.manualStreams) {
+      add(stream.name, stream.url);
+    }
+    add('Primary stream', f.url);
+    add('Alternative stream', f.altUrl);
+    for (var i = 0; i < f.moreUrls.length; i++) {
+      add('Alternative stream ' + (i + 3).toString(), f.moreUrls[i]);
+    }
+    if (all.isEmpty) return null;
     return CastTarget(
       title: f.title,
-      url: urls.first,
-      kind: StreamResolver.kindOfUrl(urls.first),
-      backup: urls.length > 1 ? make(urls[1], '${f.title} · Backup') : null,
+      url: all.first.url,
+      kind: all.first.kind,
+      referer: all.first.referer,
+      userAgent: all.first.userAgent,
+      backup: all.length > 1 ? all[1] : null,
+      streams: all,
     );
   }
 
