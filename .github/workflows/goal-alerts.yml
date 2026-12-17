@@ -1,10 +1,10 @@
 name: Goal alerts (live goal push)
 
-# Sends "GOAL!" pushes for the matches that have  "goalPush": true  in
-# assets/data/fixtures.json (matches without it are ignored).
+# Sends "GOAL!" pushes for every valid match in assets/data/fixtures.json.
+# No manually entered primary/alternative stream URL or goalPush flag is needed.
 #
 #  * Checks fixtures.json 4 times an hour independently of content-save commits.
-#    If a flagged match is on (or about to start) the job STAYS ALIVE and checks ESPN's
+#    If a match is on (or about to start) the job STAYS ALIVE and checks ESPN's
 #    scoreboard every 30 seconds; otherwise it exits at once.
 #  * One real run at a time. The last score of every match is kept in
 #    Firestore ("goal_state"), so a goal is never sent twice.
