@@ -616,74 +616,53 @@ class FeedService {
   static const _abisnewsScheduleCacheKey = 'cache_abisnews_schedule';
   static const _abisnewsScheduleCacheAtKey = 'cache_abisnews_schedule_at';
 
-  /// Adds Abisnews streams only to matching Deeprowss fixtures. The API
-  /// publishes event-specific links plus a channel catalogue for readable names.
+  /// Reads Abisnews event links and attaches them only to matching app fixtures.
   Future<List<MatchoraEvent>> loadAbisnewsSchedule({
     required List<Fixture> fixtures,
     bool remote = false,
   }) async {
-    if (fixtures.isEmpty || !ApiEndpoints.instance.abisnewsEnabled) {
-      return const [];
-    }
+    if (fixtures.isEmpty || !ApiEndpoints.instance.abisnewsEnabled) return const [];
     final prefs = await SharedPreferences.getInstance();
     final cachedAt = prefs.getInt(_abisnewsScheduleCacheAtKey) ?? 0;
-    final fresh = DateTime.now().millisecondsSinceEpoch - cachedAt <
-        const Duration(minutes: 2).inMilliseconds;
+    final fresh = DateTime.now().millisecondsSinceEpoch - cachedAt < const Duration(minutes: 2).inMilliseconds;
     if (remote && !fresh) {
       try {
-        final response = await _getFresh(
-          ApiEndpoints.instance.abisnewsScheduleUrl,
-          timeout: const Duration(seconds: 20),
-        );
+        final response = await _getFresh(ApiEndpoints.instance.abisnewsScheduleUrl, timeout: const Duration(seconds: 20));
         if (response.statusCode == 200 && response.bodyBytes.isNotEmpty) {
           final body = utf8.decode(response.bodyBytes);
           final decoded = jsonDecode(body);
           if (decoded is Map && decoded['events'] is List) {
             await prefs.setString(_abisnewsScheduleCacheKey, body);
-            await prefs.setInt(_abisnewsScheduleCacheAtKey,
-                DateTime.now().millisecondsSinceEpoch);
+            await prefs.setInt(_abisnewsScheduleCacheAtKey, DateTime.now().millisecondsSinceEpoch);
             return _parseAbisnewsSchedule(decoded, fixtures);
           }
         }
-      } catch (_) {
-        // Keep using the last successful API response when offline.
-      }
+      } catch (_) { /* Use the last successful cached response. */ }
     }
     try {
       final cached = prefs.getString(_abisnewsScheduleCacheKey);
-      if (cached != null) {
-        return _parseAbisnewsSchedule(jsonDecode(cached), fixtures);
-      }
+      if (cached != null) return _parseAbisnewsSchedule(jsonDecode(cached), fixtures);
     } catch (_) {}
     return const [];
   }
 
-  List<MatchoraEvent> _parseAbisnewsSchedule(
-    dynamic payload,
-    List<Fixture> fixtures,
-  ) {
+  List<MatchoraEvent> _parseAbisnewsSchedule(dynamic payload, List<Fixture> fixtures) {
     if (payload is! Map || payload['events'] is! List) return const [];
-    final channelNames = <String, String>{};
-    final rawChannels = payload['channels'];
-    if (rawChannels is List) {
-      for (final raw in rawChannels.whereType<Map>()) {
-        final name = (raw['name'] ?? '').toString().trim();
-        final url = (raw['url'] ?? '').toString().trim();
-        final path = Uri.tryParse(url)?.pathSegments;
-        if (name.isNotEmpty && path != null && path.isNotEmpty) {
-          channelNames[path.last.toLowerCase()] = name;
-        }
+    final namesByPath = <String, String>{};
+    final catalogue = payload['channels'];
+    if (catalogue is List) {
+      for (final item in catalogue.whereType<Map>()) {
+        final name = (item['name'] ?? '').toString().trim();
+        final path = Uri.tryParse((item['url'] ?? '').toString())?.pathSegments;
+        if (name.isNotEmpty && path != null && path.isNotEmpty) namesByPath[path.last.toLowerCase()] = name;
       }
     }
-
     final result = <MatchoraEvent>[];
     for (final raw in payload['events'] as List) {
       if (raw is! Map) continue;
-      var eventName = (raw['event'] ?? '').toString().trim();
-      if (eventName.contains(':')) {
-        eventName = eventName.substring(eventName.indexOf(':') + 1).trim();
-      }
-      final teams = RegExp(r'^(.+?)\\s+vs\\.?\\s+(.+)
+      var title = (raw['event'] ?? '').toString().trim();
+      if (title.contains(':')) title = title.substring(title.indexOf(':') + 1).trim();
+      final match = RegExp(r'^(.+?)\s+vs\.?\s+(.+)
   static const _matchoraCacheAtKey = 'cache_matchora_channels_at';
 
   /// Matchora groups may contain several playable feeds. Flatten every feed.
@@ -1098,74 +1077,40 @@ class FeedService {
 }
 
 final feed = FeedService();
-,
-              caseSensitive: false)
-          .firstMatch(eventName);
-      if (teams == null) continue;
-      final home = teams.group(1)!.trim();
-      final away = teams.group(2)!.trim();
-      if (home.isEmpty || away.isEmpty) continue;
-
-      final rawTimestamp = raw['timestamp'];
+, caseSensitive: false).firstMatch(title);
+      if (match == null) continue;
+      final home = match.group(1)!.trim(), away = match.group(2)!.trim();
+      final stamp = raw['timestamp'];
       DateTime? kickoff;
-      if (rawTimestamp is num) {
-        final value = rawTimestamp.toInt();
-        kickoff = DateTime.fromMillisecondsSinceEpoch(
-          value > 100000000000 ? value : value * 1000,
-          isUtc: true,
-        );
+      if (stamp is num) {
+        final value = stamp.toInt();
+        kickoff = DateTime.fromMillisecondsSinceEpoch(value > 100000000000 ? value : value * 1000, isUtc: true);
       } else {
         final date = (raw['date'] ?? '').toString().trim();
         final time = (raw['time'] ?? '').toString().trim();
-        if (date.isNotEmpty && time.isNotEmpty) {
-          kickoff = DateTime.tryParse('${date}T${time}:00Z');
-        }
+        if (date.isNotEmpty && time.isNotEmpty) kickoff = DateTime.tryParse(date + 'T' + time + ':00Z');
       }
       if (kickoff == null) continue;
-
-      final fixtureMatches = fixtures.any((fixture) {
-        final sameTeams =
-            (_sameTeam(fixture.home, home) && _sameTeam(fixture.away, away)) ||
-            (_sameTeam(fixture.home, away) && _sameTeam(fixture.away, home));
-        return sameTeams &&
-            kickoff!.difference(fixture.kickoff.toUtc()).abs() <=
-                const Duration(hours: 24);
+      final matched = fixtures.any((fixture) {
+        final teamsMatch = (_sameTeam(fixture.home, home) && _sameTeam(fixture.away, away)) || (_sameTeam(fixture.home, away) && _sameTeam(fixture.away, home));
+        return teamsMatch && kickoff!.difference(fixture.kickoff.toUtc()).abs() <= const Duration(hours: 24);
       });
-      if (!fixtureMatches) continue;
-
-      final rawLinks = raw['links'];
-      if (rawLinks is! List) continue;
+      if (!matched || raw['links'] is! List) continue;
       final seen = <String>{};
       final channels = <MatchoraChannel>[];
-      for (final value in rawLinks) {
+      for (final value in raw['links'] as List) {
         final url = value.toString().trim();
         if (url.isEmpty || !seen.add(url)) continue;
         final path = Uri.tryParse(url)?.pathSegments;
         final key = path != null && path.isNotEmpty ? path.last.toLowerCase() : '';
-        final channelName = channelNames[key] ??
-            'Stream ${channels.length + 1}';
-        channels.add(MatchoraChannel(
-          name: 'Abisnews · $channelName',
-          url: url,
-          referer: ApiEndpoints.instance.abisnewsReferer,
-        ));
+        final label = namesByPath[key] ?? ('Stream ' + (channels.length + 1).toString());
+        channels.add(MatchoraChannel(name: 'Abisnews · ' + label, url: url, referer: ApiEndpoints.instance.abisnewsReferer));
       }
       if (channels.isEmpty) continue;
-      result.add(MatchoraEvent(
-        id: 'abisnews:${raw['timestamp'] ?? eventName}',
-        home: home,
-        away: away,
-        league: (raw['sport'] ?? 'Sports').toString().toUpperCase(),
-        status: '',
-        minute: '',
-        score: '',
-        kickoff: kickoff.millisecondsSinceEpoch ~/ 1000,
-        channels: channels,
-      ));
+      result.add(MatchoraEvent(id: 'abisnews:' + (raw['timestamp'] ?? title).toString(), home: home, away: away, league: (raw['sport'] ?? 'Sports').toString().toUpperCase(), status: '', minute: '', score: '', kickoff: kickoff.millisecondsSinceEpoch ~/ 1000, channels: channels));
     }
     return result;
   }
-
   static const _matchoraCacheKey = 'cache_matchora_channels';
   static const _matchoraCacheAtKey = 'cache_matchora_channels_at';
 
