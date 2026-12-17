@@ -271,7 +271,8 @@ class _DecoderFixturesPageState extends State<DecoderFixturesPage>
     final phase = f.phaseAt(_now);
     final live = phase == MatchPhase.live;
     final ended = phase == MatchPhase.ended;
-    final hasStream = _target(f) != null;
+    final channelCount = _target(f)?.streams.length ?? 0;
+    final hasStream = channelCount > 0;
     final local = f.kickoff.toLocal();
     final time = TimeOfDay.fromDateTime(local).format(context);
     final date = '${local.day.toString().padLeft(2, '0')}/${local.month.toString().padLeft(2, '0')}';
@@ -334,9 +335,15 @@ class _DecoderFixturesPageState extends State<DecoderFixturesPage>
                       Icon(hasStream ? Icons.cast_rounded : Icons.hourglass_empty_rounded,
                           size: 17, color: hasStream ? Ui.red : Ui.dim),
                       const SizedBox(width: 8),
-                      Text(hasStream ? 'Tap to cast to your screen' : 'Stream coming soon',
+                      Text(
+                          hasStream
+                              ? channelCount.toString() + ' channels available · Tap to cast'
+                              : 'Stream coming soon',
                           style: TextStyle(
-                            color: hasStream ? Ui.text : Ui.dim, fontSize: 12.5, fontWeight: FontWeight.w800)),
+                            color: hasStream ? Ui.text : Ui.dim,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w800,
+                          )),
                       if (hasStream) ...[
                         const SizedBox(width: 4),
                         Icon(Icons.chevron_right_rounded, size: 18, color: Ui.redSoft),
