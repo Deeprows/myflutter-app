@@ -1,9 +1,9 @@
-// Sends a push notification when a club scores, ONLY for the matches that
-// have  "goalPush": true  in assets/data/fixtures.json. Works when the app is
-// closed (it is a normal FCM notification to the "goals" topic).
+// Sends a push notification when a club scores for every valid match in
+// assets/data/fixtures.json. No manual primary/alternative stream URL or
+// goalPush flag is required. Works when the app is closed (FCM topic "goals").
 //
-// Runs from GitHub Actions (.github/workflows/goal-alerts.yml). When a flagged
-// match is on (or about to start) it stays alive and checks ESPN's free
+// Runs from GitHub Actions (.github/workflows/goal-alerts.yml). When a match
+// is on (or about to start) it stays alive and checks ESPN's free
 // scoreboard every ~30 seconds; with nothing flagged it exits at once.
 //
 //   DRY_RUN=1 node scripts/goal_alerts.mjs   -> prints, sends nothing
