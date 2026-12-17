@@ -61,9 +61,11 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
   int _index = 0;
   // Stack slots keep their old numbers so notification targets still work.
   // The Thread entry point hides Live and exposes only its five community tabs.
-  List<int> get _order => widget.liveOnly || widget.threadOnly
+  // Main Live Events navigation: Home, TV channels, Movies, Thread, Search.
+  // Keep the dedicated Thread entry point's community tabs unchanged.
+  List<int> get _order => widget.threadOnly
       ? const [-1, 3, 4, 6, 9, 8]
-      : const [0, 3, 4, 6, 9, 8];
+      : const [0, 2, 7, 3, 8];
   static const _tvTab = 6;
   static const _searchTab = 8;
   static const _profileTab = 9;
@@ -527,19 +529,24 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
 
   List<NavigationDestination> _navDestinations() {
     final items = <(IconData, IconData, String)>[];
-    if (widget.threadOnly || widget.liveOnly) {
+    if (widget.threadOnly) {
       items.add((Icons.home_rounded, Icons.home_rounded, 'Home'));
+      items.addAll([
+        (Icons.forum_rounded, Icons.forum_rounded, 'Thread'.tr),
+        (Icons.auto_awesome_rounded, Icons.auto_awesome_rounded, 'AI Predict'.tr),
+        (Icons.groups_rounded, Icons.groups_rounded, 'Match Room'.tr),
+        (Icons.person_rounded, Icons.person_rounded, 'Profile'.tr),
+        (Icons.search_rounded, Icons.search_rounded, 'Search'.tr),
+      ]);
+    } else {
+      items.addAll([
+        (Icons.home_rounded, Icons.home_rounded, 'Home'),
+        (Icons.live_tv_rounded, Icons.live_tv_rounded, 'TV channels'),
+        (Icons.movie_rounded, Icons.movie_rounded, 'Movies'),
+        (Icons.forum_rounded, Icons.forum_rounded, 'Thread'.tr),
+        (Icons.search_rounded, Icons.search_rounded, 'Search'.tr),
+      ]);
     }
-    if (!widget.threadOnly && !widget.liveOnly) {
-      items.add((Icons.sensors_rounded, Icons.sensors_rounded, 'Live'.tr));
-    }
-    items.addAll([
-      (Icons.forum_rounded, Icons.forum_rounded, 'Thread'.tr),
-      (Icons.auto_awesome_rounded, Icons.auto_awesome_rounded, 'AI Predict'.tr),
-      (Icons.groups_rounded, Icons.groups_rounded, 'Match Room'.tr),
-      (Icons.person_rounded, Icons.person_rounded, 'Profile'.tr),
-      (Icons.search_rounded, Icons.search_rounded, 'Search'.tr),
-    ]);
     return [
       for (final it in items)
         NavigationDestination(
@@ -574,10 +581,11 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
               index: _index,
               children: [
                 const LiveScreen(),
-                // Slots 1, 2 and 5 are no longer tabs; kept so the other
-                // indexes (and notification targets) stay the same.
+                // Slot 1 remains reserved for the Highlights notification route.
                 const SizedBox.shrink(),
-                const SizedBox.shrink(),
+                _visited.contains(2)
+                    ? const TvScreen()
+                    : const SizedBox.shrink(),
                 FanZoneScreen(
                   active: _index == 3,
                   page: FanZonePage.banter,
@@ -593,8 +601,12 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
                         embedded: true,
                       )
                     : const SizedBox.shrink(),
-                // Slot 7 (Movies) is no longer a tab.
-                const SizedBox.shrink(),
+                _visited.contains(7)
+                    ? const ContentShortcutScreen(
+                        title: 'Movies',
+                        child: MoviesScreen(),
+                      )
+                    : const SizedBox.shrink(),
                 _visited.contains(_searchTab)
                     ? SearchScreen(active: _index == _searchTab)
                     : const SizedBox.shrink(),
