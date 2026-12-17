@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config.dart';
 import '../models/channel.dart';
+import '../models/basketball_game.dart';
 import '../models/fixture.dart';
 import '../models/highlight.dart';
 import '../models/movie.dart';
@@ -404,6 +405,65 @@ class FeedService {
       }
     }
     return result;
+  }
+
+  static const _basketballCacheKey = 'cache_matchora_basketball_schedule';
+  static const _basketballCacheAtKey = 'cache_matchora_basketball_schedule_at';
+
+  /// Mirrors the Basketball page on deeprowss.pages.dev: read the shared
+  /// Matchora schedule provider and keep only events whose sport is Basketball.
+  Future<List<BasketballGame>> loadBasketballGames({bool remote = false}) async {
+    if (!ApiEndpoints.instance.matchoraScheduleEnabled) return const [];
+    final prefs = await SharedPreferences.getInstance();
+    final cachedAt = prefs.getInt(_basketballCacheAtKey) ?? 0;
+    final fresh = DateTime.now().millisecondsSinceEpoch - cachedAt <
+        const Duration(seconds: 45).inMilliseconds;
+    if (remote && !fresh) {
+      try {
+        final response = await _getFresh(
+          _matchoraScheduleUrl,
+          timeout: const Duration(seconds: 20),
+        );
+        if (response.statusCode == 200 && response.bodyBytes.isNotEmpty) {
+          final body = utf8.decode(response.bodyBytes);
+          final decoded = jsonDecode(body);
+          final games = _parseBasketballSchedule(decoded);
+          await prefs.setString(_basketballCacheKey, body);
+          await prefs.setInt(
+            _basketballCacheAtKey,
+            DateTime.now().millisecondsSinceEpoch,
+          );
+          return games;
+        }
+      } catch (_) {
+        // Keep the last successful schedule available while offline.
+      }
+    }
+    try {
+      final cached = prefs.getString(_basketballCacheKey);
+      if (cached != null) return _parseBasketballSchedule(jsonDecode(cached));
+    } catch (_) {}
+    return const [];
+  }
+
+  List<BasketballGame> _parseBasketballSchedule(dynamic payload) {
+    final rows = payload is List
+        ? payload
+        : payload is Map && payload['events'] is List
+            ? payload['events'] as List
+            : payload is Map && payload['matches'] is List
+                ? payload['matches'] as List
+                : const [];
+    return rows
+        .whereType<Map>()
+        .where((raw) =>
+            (raw['sport'] ?? '').toString().toLowerCase().contains('basketball') &&
+            (raw['home'] ?? '').toString().trim().isNotEmpty &&
+            (raw['away'] ?? '').toString().trim().isNotEmpty)
+        .map(BasketballGame.fromJson)
+        .where((game) => game.kickoff > 0)
+        .toList()
+      ..sort((a, b) => a.kickoff.compareTo(b.kickoff));
   }
 
   String get _matchoraUrl => ApiEndpoints.instance.matchoraChannelsUrl;
