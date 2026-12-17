@@ -156,6 +156,16 @@
     }
     $('bbPlayerTitle').textContent=g.home+' vs '+g.away;
     const frame=$('bbFrame'),tray=$('bbChannelTray');
+    frame.onload=()=>{
+      try{
+        const doc=frame.contentDocument;
+        if(doc){
+          const wakeFromMedia=()=>showChannelTray();
+          doc.addEventListener('pause',wakeFromMedia,true);
+          doc.querySelectorAll('video,audio').forEach(media=>media.addEventListener('pause',wakeFromMedia));
+        }
+      }catch(_){/* Cross-origin player: rely on its postMessage events and receiver remote/mouse input. */}
+    };
     frame.src=embed;modal.classList.add('open');
     if(channels.length>1){
       tray.hidden=false;tray.classList.remove('bb-tray-hidden');
