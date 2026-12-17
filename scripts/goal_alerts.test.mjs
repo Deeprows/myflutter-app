@@ -22,9 +22,11 @@ const fx = goalFixtures([
 ]);
 assert.equal(fx.length, 2);
 assert.equal(fx[0].goalPush, true);
-assert.equal(fx[1].goalPush, false);
+assert.equal(fx[1].goalPush, true); // missing goalPush and URL still receive alerts
+assert.equal(fx.every((f) => f.goalPush), true);
 
-// only flagged matches, only inside the match window
+// Every valid fixture (including one without manual stream URLs) is active
+// inside the match window.
 assert.equal(activeGoalFixtures(fx, KICK - 20 * MIN).length, 0);
 assert.equal(activeGoalFixtures(fx, KICK - 10 * MIN).length, 1);
 assert.equal(activeGoalFixtures(fx, KICK + 100 * MIN).length, 1);
