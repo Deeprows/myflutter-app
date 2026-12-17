@@ -236,6 +236,8 @@ class _PlayerScreenState extends State<PlayerScreen>
   void _revealLandscapeStreamPicker() {
     if (!_landscape || _sources.length < 2 || !mounted) return;
     ++_landscapePickerEpoch;
+    // Re-open every time the viewer taps the fullscreen surface, including
+    // after dismissing the tray with X or selecting Play.
     if (!_showLandscapeStreamPicker) {
       setState(() => _showLandscapeStreamPicker = true);
     }
@@ -778,7 +780,11 @@ class _PlayerScreenState extends State<PlayerScreen>
               Positioned.fill(
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
-                  onTap: _landscape ? _revealLandscapeStreamPicker : null,
+                  // Use pointer-down so taps are detected consistently
+                  // over WebView video surfaces and after the tray is closed.
+                  onTapDown: _landscape
+                      ? (_) => _revealLandscapeStreamPicker()
+                      : null,
                   child: video,
                 ),
               )
@@ -823,7 +829,9 @@ class _PlayerScreenState extends State<PlayerScreen>
                     ColoredBox(color: Colors.black, child: _fullscreenWidget),
                     GestureDetector(
                       behavior: HitTestBehavior.translucent,
-                      onTap: _revealLandscapeStreamPicker,
+                      // Keep the tap-to-reopen behaviour active for the
+                      // entire native fullscreen player surface.
+                      onTapDown: (_) => _revealLandscapeStreamPicker(),
                       child: const SizedBox.expand(),
                     ),
                   ],
