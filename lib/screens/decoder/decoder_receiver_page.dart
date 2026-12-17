@@ -29,7 +29,8 @@ Future<void> _connectReceiverByQr(BuildContext context, {CastTarget? target}) as
       final sent = await m.sendChannel(url: target.url!, title: target.title,
         kind: target.kind == StreamKind.invalid ? StreamKind.embed : target.kind,
         referer: target.referer, userAgent: target.userAgent,
-        backupUrl: target.backup?.url, backupKind: target.backup?.kind);
+        backupUrl: target.backup?.url, backupKind: target.backup?.kind,
+        streams: target.streams);
       if (!sent) {
         await m.stop();
         if (context.mounted) decoderToast(context, m.error ?? 'Could not send this video.');
