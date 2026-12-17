@@ -189,7 +189,7 @@ class _BasketballScreenState extends State<BasketballScreen> {
               Text('${list.where((g)=>_group(g)==_group(list[i])).length} games',style:TextStyle(color:Ui.muted,fontSize:10,fontWeight:FontWeight.w700))])),
             _card(list[i]),const SizedBox(height:12)]]
         ])))
-      ]))))
+      ])))
     );
   }
 
