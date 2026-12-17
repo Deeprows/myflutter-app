@@ -1,8 +1,9 @@
 // Pure logic for the per-match GOAL push notifications (no Firebase, no
 // network) so it can be unit-tested: scripts/goal_alerts.test.mjs
 //
-// A match only gets goal alerts when its entry in assets/data/fixtures.json
-// has  "goalPush": true  .
+// Every valid fixture in assets/data/fixtures.json gets goal alerts.
+// Stream URLs are deliberately irrelevant: a match can be notified even when
+// its playback links are supplied separately by an API provider.
 //
 // Matching of fixture <-> ESPN event follows the same rules as the app's
 // lib/services/score_service.dart, so the pushed score is always the score
@@ -43,7 +44,9 @@ export function goalFixtures(data) {
       kickoffMs,
       durationMin: Number.isFinite(dur) && dur > 0 ? dur : 130,
       scoreLeague: String(raw.scoreLeague ?? "").trim(),
-      goalPush: isOn(raw.goalPush),
+      // Keep the legacy field for compatibility, but do not make alerts
+      // depend on a manually maintained per-fixture flag or stream URL.
+      goalPush: true,
     });
   }
   return out;
@@ -53,7 +56,6 @@ export function goalFixtures(data) {
 export function activeGoalFixtures(fixtures, nowMs) {
   return fixtures.filter(
     (f) =>
-      f.goalPush &&
       nowMs >= f.kickoffMs - 15 * MIN &&
       nowMs <= f.kickoffMs + (f.durationMin + 45) * MIN,
   );
