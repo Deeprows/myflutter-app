@@ -300,7 +300,8 @@ Future<void> sendToReceiver(BuildContext context, CastTarget target) async {
     final kind = target.kind == StreamKind.invalid ? StreamKind.embed : target.kind;
     final ok = await mirror.sendChannel(url: url, title: target.title, kind: kind,
       referer: target.referer, userAgent: target.userAgent,
-      backupUrl: target.backup?.url, backupKind: target.backup?.kind);
+      backupUrl: target.backup?.url, backupKind: target.backup?.kind,
+      streams: target.streams);
     if (!context.mounted) return;
     if (!ok) { decoderToast(context, mirror.error ?? 'Could not send this video.'); return; }
     if (!await PremiumGate.consumeCast(context) || !context.mounted) return;
