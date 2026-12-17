@@ -873,8 +873,13 @@ class _Header extends StatelessWidget {
                     ),
                     const Spacer(),
                     Material(
-                      color: Ui.text.withValues(alpha: .08),
-                      shape: const StadiumBorder(),
+                      color: const Color(0xFF172638),
+                      shape: StadiumBorder(
+                        side: BorderSide(
+                          color: const Color(0xFFFF5B67).withValues(alpha: .72),
+                          width: 1.1,
+                        ),
+                      ),
                       child: InkWell(
                         customBorder: const StadiumBorder(),
                         onTap: () async {
@@ -891,23 +896,42 @@ class _Header extends StatelessWidget {
                         },
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 6,
+                            horizontal: 13,
+                            vertical: 7,
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(
-                                Icons.play_circle_outline_rounded,
-                                size: 16,
+                              Container(
+                                width: 8,
+                                height: 8,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFF4D5A),
+                                  shape: BoxShape.circle,
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: const Color(0xFFFF4D5A).withValues(alpha: .65),
+                                      blurRadius: 7,
+                                      spreadRadius: 1,
+                                    ),
+                                  ],
+                                ),
                               ),
-                              const SizedBox(width: 5),
+                              const SizedBox(width: 7),
+                              const Icon(
+                                Icons.play_arrow_rounded,
+                                color: Color(0xFFFF7B84),
+                                size: 17,
+                              ),
+                              const SizedBox(width: 3),
                               Text(
-                                'Replays'.tr,
+                                'REPLAYS'.tr,
                                 style: const TextStyle(
-                                  fontSize: 13,
+                                  color: Colors.white,
+                                  fontSize: 11.5,
                                   height: 1.1,
-                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: .7,
+                                  fontWeight: FontWeight.w900,
                                 ),
                               ),
                             ],
