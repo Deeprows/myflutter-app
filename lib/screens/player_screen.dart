@@ -817,7 +817,17 @@ class _PlayerScreenState extends State<PlayerScreen>
             ],
             if (fs)
               Positioned.fill(
-                child: ColoredBox(color: Colors.black, child: _fullscreenWidget),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    ColoredBox(color: Colors.black, child: _fullscreenWidget),
+                    GestureDetector(
+                      behavior: HitTestBehavior.translucent,
+                      onTap: _revealLandscapeStreamPicker,
+                      child: const SizedBox.expand(),
+                    ),
+                  ],
+                ),
               ),
             if (immersive && _landscape && _sources.length > 1 && _showLandscapeStreamPicker)
               Positioned(
