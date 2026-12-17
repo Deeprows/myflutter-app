@@ -6,6 +6,7 @@ import '../services/stream_resolver.dart';
 import '../utils/premium_gate.dart';
 import 'decoder/decoder_flows.dart';
 import 'decoder/decoder_movies_page.dart';
+import 'basketball_screen.dart';
 import '../utils/open_channel.dart';
 
 import 'package:flutter/material.dart';
@@ -69,14 +70,15 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
   int _index = 0;
   // Stack slots keep their old numbers so notification targets still work.
   // The Thread entry point hides Live and exposes only its five community tabs.
-  // Main Live Events navigation: Home, TV channels, Movies, Thread, Search.
+  // Main Live Events navigation: Home, TV channels, Movies, Basketball, Thread, Search.
   // Keep the dedicated Thread entry point's community tabs unchanged.
   List<int> get _order => widget.threadOnly
       ? const [-1, 3, 4, 6, 9, 8]
       : widget.liveOnly
-          ? const [-1, 2, 7, 3, 8]
-          : const [0, 2, 7, 3, 8];
+          ? const [-1, 2, 7, 10, 3, 8]
+          : const [0, 2, 7, 10, 3, 8];
   static const _tvTab = 6;
+  static const _basketballTab = 10;
   static const _searchTab = 8;
   static const _profileTab = 9;
   final Set<int> _visited = {0};
@@ -572,6 +574,7 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
         (Icons.home_rounded, Icons.home_rounded, 'Home'),
         (Icons.live_tv_rounded, Icons.live_tv_rounded, 'TV channels'),
         (Icons.movie_rounded, Icons.movie_rounded, 'Movies'),
+        (Icons.sports_basketball_rounded, Icons.sports_basketball_rounded, 'Basketball'),
         (Icons.forum_rounded, Icons.forum_rounded, 'Thread'.tr),
         (Icons.search_rounded, Icons.search_rounded, 'Search'.tr),
       ]);
@@ -641,6 +644,9 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
                     : const SizedBox.shrink(),
                 _visited.contains(_profileTab)
                     ? _profilePage()
+                    : const SizedBox.shrink(),
+                _visited.contains(_basketballTab)
+                    ? BasketballScreen(active: _index == _basketballTab)
                     : const SizedBox.shrink(),
               ],
             ),
