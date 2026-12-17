@@ -31,6 +31,7 @@ class _DecoderFixturesPageState extends State<DecoderFixturesPage>
   List<Fixture> _fixtures = const [];
   List<MatchoraEvent> _matchoraEvents = const [];
   List<MatchoraEvent> _sportsguruEvents = const [];
+  List<MatchoraEvent> _abisnewsEvents = const [];
   bool _loading = true;
   String? _error;
   DateTime _now = DateTime.now();
@@ -77,15 +78,18 @@ class _DecoderFixturesPageState extends State<DecoderFixturesPage>
     final apiResults = await Future.wait([
       feed.loadMatchoraSchedule(remote: true),
       feed.loadSportsguruSchedule(fixtures: parsed, remote: true),
+      feed.loadAbisnewsSchedule(fixtures: parsed, remote: true),
     ]);
     final matchora = apiResults[0] as List<MatchoraEvent>;
     final sportsguru = apiResults[1] as List<MatchoraEvent>;
+    final abisnews = apiResults[2] as List<MatchoraEvent>;
     if (!mounted) return;
     setState(() {
       _now = DateTime.now();
       _fixtures = sortFixtures(parsed, _now);
       _matchoraEvents = matchora;
       _sportsguruEvents = sportsguru;
+      _abisnewsEvents = abisnews;
       _loading = false;
       if (parsed.isEmpty) _error = 'No live events are available yet.';
     });
@@ -134,6 +138,8 @@ class _DecoderFixturesPageState extends State<DecoderFixturesPage>
         _eventFor(f, _matchoraEvents)?.channels ?? const <MatchoraChannel>[];
     final sportsguruChannels =
         _eventFor(f, _sportsguruEvents)?.channels ?? const <MatchoraChannel>[];
+    final abisnewsChannels =
+        _eventFor(f, _abisnewsEvents)?.channels ?? const <MatchoraChannel>[];
     final all = <CastTarget>[];
     final seen = <String>{};
     void add(String name, String url, {String? referer, String? userAgent}) {
@@ -154,6 +160,10 @@ class _DecoderFixturesPageState extends State<DecoderFixturesPage>
     for (final channel in sportsguruChannels) {
       add(channel.name, channel.url,
           referer: channel.referer ?? ApiEndpoints.instance.sportsguruReferer);
+    }
+    for (final channel in abisnewsChannels) {
+      add(channel.name, channel.url,
+          referer: channel.referer ?? ApiEndpoints.instance.abisnewsReferer);
     }
     for (final stream in f.manualStreams) {
       add(stream.name, stream.url);
