@@ -130,10 +130,10 @@ class _DecoderFixturesPageState extends State<DecoderFixturesPage>
 
   /// Merge API streams and all manual fixture URLs without a two-channel cap.
   CastTarget? _target(Fixture f) {
-    final apiChannels = <MatchoraChannel>[
-      ...?_eventFor(f, _matchoraEvents)?.channels,
-      ...?_eventFor(f, _sportsguruEvents)?.channels,
-    ];
+    final matchoraChannels =
+        _eventFor(f, _matchoraEvents)?.channels ?? const <MatchoraChannel>[];
+    final sportsguruChannels =
+        _eventFor(f, _sportsguruEvents)?.channels ?? const <MatchoraChannel>[];
     final all = <CastTarget>[];
     final seen = <String>{};
     void add(String name, String url, {String? referer, String? userAgent}) {
@@ -147,8 +147,13 @@ class _DecoderFixturesPageState extends State<DecoderFixturesPage>
         userAgent: userAgent,
       ));
     }
-    for (final channel in apiChannels) {
-      add(channel.name, channel.url, referer: channel.referer);
+    for (final channel in matchoraChannels) {
+      add(channel.name, channel.url,
+          referer: channel.referer ?? ApiEndpoints.instance.matchoraReferer);
+    }
+    for (final channel in sportsguruChannels) {
+      add(channel.name, channel.url,
+          referer: channel.referer ?? ApiEndpoints.instance.sportsguruReferer);
     }
     for (final stream in f.manualStreams) {
       add(stream.name, stream.url);
