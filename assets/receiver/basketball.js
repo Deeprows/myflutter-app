@@ -8,7 +8,24 @@
   const DEFAULT_API = 'https://matchora.st/api/v1/schedule?watchable=1';
   let games = [], league = 'All', loading = false, failed = false, lastLoad = 0, timer = null;
   const channelStyle=document.createElement('style');
-  channelStyle.textContent='.bb-channel-tray{margin-top:14px;padding:12px;border:1px solid #ffffff24;border-radius:15px;background:#0b111bd9;color:#fff}.bb-channel-tray[hidden]{display:none!important}.bb-channel-heading{font:900 11px system-ui;letter-spacing:.12em;margin-bottom:10px;color:#a9cbe3}.bb-channel-list{display:flex;gap:9px;overflow-x:auto;scrollbar-width:thin;padding-bottom:3px}.bb-channel-option{flex:0 0 155px;min-height:52px;display:flex;align-items:center;gap:9px;padding:9px;border:1px solid #ffffff2b;border-radius:12px;background:#ffffff10;color:#fff;text-align:left;font:750 12px system-ui;cursor:pointer}.bb-channel-option.active{border:2px solid #69bdf2;background:#16334a}.bb-channel-number{display:grid;place-items:center;flex:none;width:28px;height:28px;border-radius:9px;background:#ffffff18;color:#8bd4ff;font-weight:900}';
+  channelStyle.textContent=`
+    #bbPlayer.sheet{position:fixed;inset:0;z-index:99999;display:none;align-items:stretch;justify-content:stretch;padding:0;margin:0;background:#000}
+    #bbPlayer.sheet.open{display:flex}
+    #bbPlayer .bb-player-card{position:relative;box-sizing:border-box;display:block;width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;min-height:0;margin:0;padding:0;border:0;border-radius:0;overflow:hidden;background:#000}
+    #bbPlayer .bb-player-title{position:absolute;z-index:3;top:12px;left:16px;max-width:calc(100% - 90px);padding:8px 12px;border-radius:10px;background:#0009;color:#fff;font-weight:800;font-size:15px;pointer-events:none}
+    #bbPlayer .sheet-close{position:absolute;z-index:8;top:12px;right:12px;float:none;margin:0;width:42px;height:42px;border:1px solid #ffffff55;border-radius:50%;background:#000b;color:#fff;font-size:20px}
+    #bbPlayer #bbFrame{position:absolute;inset:0;display:block;width:100%;height:100%;min-height:0;max-height:none;aspect-ratio:auto;border:0;border-radius:0;background:#000}
+    #bbPlayer .bb-channel-tray{position:absolute;z-index:7;left:0;right:0;bottom:0;box-sizing:border-box;width:100%;margin:0!important;padding:14px 54px 14px 16px;border:0;border-top:1px solid #ffffff28;border-radius:0;background:linear-gradient(0deg,#05080df2,#101820d9);color:#fff;max-height:132px;opacity:1;transform:translateY(0);transition:opacity .22s ease,transform .22s ease;overflow:visible}
+    #bbPlayer .bb-channel-tray.bb-tray-hidden{opacity:0;transform:translateY(110%);pointer-events:none}
+    #bbPlayer .bb-channel-tray[hidden]{display:none!important}
+    #bbPlayer .bb-channel-heading{font:900 11px system-ui;letter-spacing:.12em;margin:0 0 9px;color:#d9e9f6}
+    #bbPlayer .bb-channel-list{display:flex;gap:9px;width:100%;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;padding:0 0 3px}
+    #bbPlayer .bb-channel-option{flex:0 0 clamp(145px,16vw,210px);min-height:48px;display:flex;align-items:center;gap:9px;padding:8px 10px;border:1px solid #ffffff35;border-radius:11px;background:#ffffff16;color:#fff;text-align:left;font:750 12px system-ui;cursor:pointer}
+    #bbPlayer .bb-channel-option.active{border:2px solid #69bdf2;background:#16334a}
+    #bbPlayer .bb-channel-number{display:grid;place-items:center;flex:none;width:27px;height:27px;border-radius:8px;background:#ffffff18;color:#8bd4ff;font-weight:900}
+    #bbPlayer .bb-channel-dismiss{position:absolute;top:10px;right:10px;width:34px;height:34px;border:1px solid #ffffff55;border-radius:50%;background:#111d;color:#fff;font-size:18px;line-height:1;cursor:pointer}
+    @media(max-width:520px){#bbPlayer .bb-player-title{top:7px;left:7px;font-size:13px}#bbPlayer .sheet-close{top:7px;right:7px;width:36px;height:36px}#bbPlayer .bb-channel-tray{padding:10px 46px 10px 9px;max-height:112px}#bbPlayer .bb-channel-dismiss{top:8px;right:7px;width:30px;height:30px}}
+  `;
   document.head.appendChild(channelStyle);
 
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -102,6 +119,27 @@
     }
     return out;
   }
+  let trayHideTimer=null;
+  function showChannelTray(){
+    const tray=$('bbChannelTray');if(!tray||tray.hidden)return;
+    tray.classList.remove('bb-tray-hidden');clearTimeout(trayHideTimer);
+    trayHideTimer=setTimeout(()=>tray.classList.add('bb-tray-hidden'),6500);
+  }
+  function hideChannelTray(){
+    const tray=$('bbChannelTray');if(!tray||tray.hidden)return;
+    tray.classList.add('bb-tray-hidden');clearTimeout(trayHideTimer);
+  }
+  function bindPlayerWakeEvents(){
+    if(window.__bbWakeBound)return;window.__bbWakeBound=true;
+    const wake=()=>{if($('bbPlayer')?.classList.contains('open'))showChannelTray();};
+    ['pointermove','pointerdown','mousemove','touchstart','keydown','keyup','click'].forEach(type=>window.addEventListener(type,wake,{capture:true,passive:true}));
+    window.addEventListener('message',e=>{
+      const d=e.data;let v='';
+      if(typeof d==='string')v=d.toLowerCase();
+      else if(d&&typeof d==='object')v=String(d.event||d.type||d.action||d.command||'').toLowerCase();
+      if(/pause|paused|playback.?pause/.test(v))wake();
+    });
+  }
   function openGame(id){
     const g=games.find(x=>String(x.id)===String(id));if(!g)return;
     const channels=basketballChannels(g);
@@ -120,16 +158,19 @@
     const frame=$('bbFrame'),tray=$('bbChannelTray');
     frame.src=embed;modal.classList.add('open');
     if(channels.length>1){
-      tray.hidden=false;
-      tray.innerHTML='<div class="bb-channel-heading">ALTERNATIVE CHANNELS · '+channels.length+'</div><div class="bb-channel-list">'+channels.map((c,i)=>'<button type="button" class="bb-channel-option'+(c.url===embed?' active':'')+'" data-bbchannel="'+i+'"><span class="bb-channel-number">'+(i+1)+'</span><span>'+esc(c.title)+'</span></button>').join('')+'</div>';
+      tray.hidden=false;tray.classList.remove('bb-tray-hidden');
+      tray.innerHTML='<div class="bb-channel-heading">ALTERNATIVE CHANNELS · '+channels.length+'</div><button type="button" class="bb-channel-dismiss" aria-label="Hide alternative channels" title="Hide channels">✕</button><div class="bb-channel-list">'+channels.map((c,i)=>'<button type="button" class="bb-channel-option'+(c.url===embed?' active':'')+'" data-bbchannel="'+i+'"><span class="bb-channel-number">'+(i+1)+'</span><span>'+esc(c.title)+'</span></button>').join('')+'</div>';
+      tray.querySelector('.bb-channel-dismiss').addEventListener('click',e=>{e.stopPropagation();hideChannelTray();});
       tray.querySelectorAll('[data-bbchannel]').forEach(btn=>btn.addEventListener('click',()=>{
         const selected=channels[Number(btn.dataset.bbchannel)];if(!selected)return;
         frame.src=selected.url;
         tray.querySelectorAll('.bb-channel-option').forEach(x=>x.classList.toggle('active',x===btn));
+        showChannelTray();
       }));
+      bindPlayerWakeEvents();showChannelTray();
     }else{tray.hidden=true;tray.innerHTML='';}
   }
-  function closePlayer(){const m=$('bbPlayer');if(!m)return;const f=$('bbFrame');if(f)f.src='about:blank';m.classList.remove('open');}
+  function closePlayer(){const m=$('bbPlayer');if(!m)return;clearTimeout(trayHideTimer);const f=$('bbFrame');if(f)f.src='about:blank';m.classList.remove('open');}
   $('bbRefresh')?.addEventListener('click',()=>load(true));
   $('bbLeagues')?.addEventListener('click',e=>{const b=e.target.closest('[data-bbleague]');if(!b)return;league=b.dataset.bbleague;render();});
   $('bbList')?.addEventListener('click',e=>{const b=e.target.closest('[data-bbgame]');if(b)openGame(b.dataset.bbgame);});
