@@ -88,14 +88,18 @@
     const out=[],seen=new Set();
     raw.forEach((item,i)=>{
       if(typeof item==='string')item={url:item};
-      if(!item||typeof item!=='object')return;
+      if(!item||typeof item!=='object'||item.dead===true||item.available===false)return;
       const url=String(item.embed_url||item.url||item.stream_url||item.streamUrl||item.player_url||item.playerUrl||item.href||'').trim();
       if(!/^https:\/\//i.test(url)||seen.has(url))return;
       seen.add(url);
       out.push({url,title:String(item.name||item.title||item.label||item.language||item.quality||('Channel '+(i+1)))});
     });
     const main=String(g.embed_url||'').trim();
-    if(main&&/^https:\/\//i.test(main)&&!seen.has(main))out.unshift({url:main,title:'Main stream'});
+    if(main&&/^https:\/\//i.test(main)){
+      const existing=out.findIndex(x=>x.url===main);
+      if(existing>=0)out.unshift(out.splice(existing,1)[0]);
+      else out.unshift({url:main,title:'Main stream'});
+    }
     return out;
   }
   function openGame(id){
