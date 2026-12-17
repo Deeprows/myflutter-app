@@ -7,6 +7,10 @@
   const DIRECTORY = 'https://raw.githubusercontent.com/Deeprows/myflutter-app/main/assets/data/api_endpoints.json';
   const DEFAULT_API = 'https://matchora.st/api/v1/schedule?watchable=1';
   let games = [], league = 'All', loading = false, failed = false, lastLoad = 0, timer = null;
+  const channelStyle=document.createElement('style');
+  channelStyle.textContent='.bb-channel-tray{margin-top:14px;padding:12px;border:1px solid #ffffff24;border-radius:15px;background:#0b111bd9;color:#fff}.bb-channel-tray[hidden]{display:none!important}.bb-channel-heading{font:900 11px system-ui;letter-spacing:.12em;margin-bottom:10px;color:#a9cbe3}.bb-channel-list{display:flex;gap:9px;overflow-x:auto;scrollbar-width:thin;padding-bottom:3px}.bb-channel-option{flex:0 0 155px;min-height:52px;display:flex;align-items:center;gap:9px;padding:9px;border:1px solid #ffffff2b;border-radius:12px;background:#ffffff10;color:#fff;text-align:left;font:750 12px system-ui;cursor:pointer}.bb-channel-option.active{border:2px solid #69bdf2;background:#16334a}.bb-channel-number{display:grid;place-items:center;flex:none;width:28px;height:28px;border-radius:9px;background:#ffffff18;color:#8bd4ff;font-weight:900}';
+  document.head.appendChild(channelStyle);
+
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const date = ts => new Date(Number(ts) * 1000);
   const fmtTime = ts => date(ts).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
@@ -79,22 +83,47 @@
       }).join('')+'</div>'
     ).join('');
   }
+  function basketballChannels(g){
+    const raw=[...(Array.isArray(g.channels)?g.channels:[]),...(Array.isArray(g.streams)?g.streams:[]),...(Array.isArray(g.sources)?g.sources:[])];
+    const out=[],seen=new Set();
+    raw.forEach((item,i)=>{
+      if(typeof item==='string')item={url:item};
+      if(!item||typeof item!=='object')return;
+      const url=String(item.embed_url||item.url||item.stream_url||item.streamUrl||item.player_url||item.playerUrl||item.href||'').trim();
+      if(!/^https:\/\//i.test(url)||seen.has(url))return;
+      seen.add(url);
+      out.push({url,title:String(item.name||item.title||item.label||item.language||item.quality||('Channel '+(i+1)))});
+    });
+    const main=String(g.embed_url||'').trim();
+    if(main&&/^https:\/\//i.test(main)&&!seen.has(main))out.unshift({url:main,title:'Main stream'});
+    return out;
+  }
   function openGame(id){
     const g=games.find(x=>String(x.id)===String(id));if(!g)return;
-    const raw=String(g.embed_url||'');
-    let embed='';
-    try{const u=new URL(raw||'https://matchora.pro/embed/match/'+encodeURIComponent(g.id));if(u.protocol==='https:'&&/(^|\.)matchora\.(st|pro|link)$/.test(u.hostname))embed=u.href;}catch(_){}
+    const channels=basketballChannels(g);
+    let embed=channels.length?channels[0].url:String(g.embed_url||'');
+    try{const u=new URL(embed||'https://matchora.pro/embed/match/'+encodeURIComponent(g.id));if(u.protocol==='https:'&&/(^|\\.)matchora\\.(st|pro|link)$/.test(u.hostname))embed=u.href;else embed='';}catch(_){embed='';}
     if(!embed)return;
     let modal=$('bbPlayer');
     if(!modal){
       modal=document.createElement('div');modal.id='bbPlayer';modal.className='sheet open';
-      modal.innerHTML='<div class="sheet-card bb-player-card"><button type="button" class="sheet-close" id="bbClose" aria-label="Close">✕</button><div class="bb-player-title" id="bbPlayerTitle"></div><iframe id="bbFrame" title="Basketball match player" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>';
+      modal.innerHTML='<div class="sheet-card bb-player-card"><button type="button" class="sheet-close" id="bbClose" aria-label="Close">✕</button><div class="bb-player-title" id="bbPlayerTitle"></div><iframe id="bbFrame" title="Basketball match player" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe><div id="bbChannelTray" class="bb-channel-tray" hidden></div></div>';
       document.body.appendChild(modal);
       modal.addEventListener('click',e=>{if(e.target===modal)closePlayer();});
       $('bbClose').addEventListener('click',closePlayer);
     }
     $('bbPlayerTitle').textContent=g.home+' vs '+g.away;
-    $('bbFrame').src=embed;modal.classList.add('open');
+    const frame=$('bbFrame'),tray=$('bbChannelTray');
+    frame.src=embed;modal.classList.add('open');
+    if(channels.length>1){
+      tray.hidden=false;
+      tray.innerHTML='<div class="bb-channel-heading">ALTERNATIVE CHANNELS · '+channels.length+'</div><div class="bb-channel-list">'+channels.map((c,i)=>'<button type="button" class="bb-channel-option'+(c.url===embed?' active':'')+'" data-bbchannel="'+i+'"><span class="bb-channel-number">'+(i+1)+'</span><span>'+esc(c.title)+'</span></button>').join('')+'</div>';
+      tray.querySelectorAll('[data-bbchannel]').forEach(btn=>btn.addEventListener('click',()=>{
+        const selected=channels[Number(btn.dataset.bbchannel)];if(!selected)return;
+        frame.src=selected.url;
+        tray.querySelectorAll('.bb-channel-option').forEach(x=>x.classList.toggle('active',x===btn));
+      }));
+    }else{tray.hidden=true;tray.innerHTML='';}
   }
   function closePlayer(){const m=$('bbPlayer');if(!m)return;const f=$('bbFrame');if(f)f.src='about:blank';m.classList.remove('open');}
   $('bbRefresh')?.addEventListener('click',()=>load(true));
