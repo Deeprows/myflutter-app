@@ -1,5 +1,13 @@
 import 'dart:async';
 
+import '../models/channel.dart';
+import '../models/cast_target.dart';
+import '../services/stream_resolver.dart';
+import '../utils/premium_gate.dart';
+import 'decoder/decoder_flows.dart';
+import 'decoder/decoder_movies_page.dart';
+import '../utils/open_channel.dart';
+
 import 'package:flutter/material.dart';
 
 import 'package:flutter/services.dart';
@@ -404,6 +412,25 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
     });
   }
 
+  /// Match Smart Decoder's TV Channels action: offer Watch in App,
+  /// Cast to TV / Kodi, or Send to receiver for every selected channel.
+  Future<void> _decoderChannelTapped(BuildContext ctx, Channel channel) async {
+    final resolved = StreamResolver.resolve(channel.url);
+    final target = CastTarget(
+      title: channel.name,
+      url: resolved.url,
+      kind: resolved.kind,
+      referer: channel.referer,
+      userAgent: channel.userAgent,
+    );
+    if (!await PremiumGate.allowTvChannel(ctx, channel.name) || !ctx.mounted) return;
+    await chooseConnectivity(
+      ctx,
+      target,
+      onWatchInApp: () => openChannelPlayer(ctx, channel),
+    );
+  }
+
   Widget _profilePage() {
     final id = AuthService.instance.user?.id ?? '';
     if (id.isEmpty) {
@@ -586,7 +613,10 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
                 // Slot 1 remains reserved for the Highlights notification route.
                 const SizedBox.shrink(),
                 _visited.contains(2)
-                    ? const TvScreen()
+                    ? ContentShortcutScreen(
+                        title: 'TV Channels',
+                        child: TvScreen(onChannelTap: _decoderChannelTapped),
+                      )
                     : const SizedBox.shrink(),
                 FanZoneScreen(
                   active: _index == 3,
@@ -604,10 +634,7 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
                       )
                     : const SizedBox.shrink(),
                 _visited.contains(7)
-                    ? const ContentShortcutScreen(
-                        title: 'Movies',
-                        child: MoviesScreen(),
-                      )
+                    ? const DecoderMoviesPage()
                     : const SizedBox.shrink(),
                 _visited.contains(_searchTab)
                     ? SearchScreen(active: _index == _searchTab)
