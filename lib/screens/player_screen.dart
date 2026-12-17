@@ -1317,9 +1317,16 @@ class _PlayerScreenState extends State<PlayerScreen>
     );
   }
 
+  int get _effectiveMatchTab {
+    if (widget.matchoraChannels.isEmpty) return 1;
+    if (widget.manualStreams.isEmpty) return 0;
+    return _matchTab;
+  }
+
   Widget _matchBody() {
     final matchora = widget.matchoraChannels;
     final manual = widget.manualStreams;
+    final activeTab = _effectiveMatchTab;
     return Stack(
       children: [
         ListView(
@@ -1328,15 +1335,16 @@ class _PlayerScreenState extends State<PlayerScreen>
             if (matchora.isNotEmpty || manual.isNotEmpty) ...[
               Row(
                 children: [
-                  _matchTabButton('All', matchora.length, 0),
-                  const SizedBox(width: 8),
-                  _matchTabButton('Stream 2', manual.length, 1),
+                  if (matchora.isNotEmpty)
+                    _matchTabButton('All', matchora.length, 0),
+                  if (matchora.isNotEmpty && manual.isNotEmpty)
+                    const SizedBox(width: 8),
+                  if (manual.isNotEmpty)
+                    _matchTabButton('Stream 2', manual.length, 1),
                 ],
               ),
               const SizedBox(height: 12),
-              if (_matchTab == 0 && matchora.isEmpty)
-                _matchEmpty('No channels are available for this match')
-              else if (_matchTab == 0)
+              if (activeTab == 0)
                 ...matchora.map((channel) => _matchChannelTile(
                   name: channel.name,
                   url: channel.url,
@@ -1366,7 +1374,7 @@ class _PlayerScreenState extends State<PlayerScreen>
   }
 
   Widget _matchTabButton(String label, int count, int index) {
-    final selected = _matchTab == index;
+    final selected = _effectiveMatchTab == index;
     return Expanded(
       child: InkWell(
         onTap: () => setState(() => _matchTab = index),
