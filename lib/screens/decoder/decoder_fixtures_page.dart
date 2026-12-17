@@ -91,9 +91,29 @@ class _DecoderFixturesPageState extends State<DecoderFixturesPage>
     });
   }
 
-  String _teamKey(String value) => value.toLowerCase()
-      .replaceAll(RegExp(r'\b(?:football club|soccer club|fc|cf|afc|sc|ac|as|rcd|cd|club)\b'), '')
-      .replaceAll(RegExp(r'[^a-z0-9]'), '');
+  String _teamKey(String value) {
+    var key = value.toLowerCase()
+        .replaceAll(RegExp(r'\b(?:football club|soccer club|fc|cf|afc|sc|ac|as|rcd|cd|club)\b'), '')
+        .replaceAll(RegExp(r'[^a-z0-9]'), '');
+    const aliases = {
+      'parissaintgermain': 'psg',
+      'manchesterunited': 'manutd',
+      'manchesterutd': 'manutd',
+      'manutd': 'manutd',
+      'manchestercity': 'mancity',
+      'bayernmunich': 'bayern',
+      'bayernmunchen': 'bayern',
+      'westhamunited': 'westham',
+      'tottenhamhotspur': 'tottenham',
+      'deportivoalaves': 'alaves',
+      'wolves': 'wolverhampton',
+      'wolverhamptonwanderers': 'wolverhampton',
+      'internazionale': 'inter',
+      'intermilan': 'inter',
+      'athleticclub': 'athleticbilbao',
+    };
+    return aliases[key] ?? key;
+  }
 
   MatchoraEvent? _eventFor(Fixture fixture, List<MatchoraEvent> events) {
     final home = _teamKey(fixture.home), away = _teamKey(fixture.away);
