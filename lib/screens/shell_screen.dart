@@ -70,13 +70,13 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
   int _index = 0;
   // Stack slots keep their old numbers so notification targets still work.
   // The Thread entry point hides Live and exposes only its five community tabs.
-  // Main Live Events navigation: Home, TV channels, Movies, Basketball, Thread, Search.
+  // Main Live Events navigation: Home, Basketball, TV channels, Movies, Thread, Search.
   // Keep the dedicated Thread entry point's community tabs unchanged.
   List<int> get _order => widget.threadOnly
       ? const [-1, 3, 4, 6, 9, 8]
       : widget.liveOnly
           ? const [-1, 2, 7, 10, 3, 8]
-          : const [0, 2, 7, 10, 3, 8];
+          : const [0, 10, 2, 7, 3, 8];
   static const _tvTab = 6;
   static const _basketballTab = 10;
   static const _searchTab = 8;
