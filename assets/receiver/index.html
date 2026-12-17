@@ -1188,6 +1188,7 @@ html.tv .card:focus{transform:scale(1.06);z-index:2}html.tv .card:focus .poster{
         tray.querySelectorAll('.dw-mct-now').forEach(x=>x.remove());
         const name=button.querySelector('.dw-mct-name');if(name){const badge=document.createElement('small');badge.className='dw-mct-now';badge.textContent='NOW PLAYING';name.appendChild(badge);}
       }));
+      __dwRevealMatchChannels();
     }
     let __dwTrayHideTimer = null;
     function __dwRevealMatchChannels(){
