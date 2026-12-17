@@ -253,6 +253,14 @@ class ApiEndpoints {
   String get sportsguruReferer =>
       _url('sportsguru', 'referer', 'https://sportsguru.st/');
 
+  bool get abisnewsEnabled =>
+      _enabled('abisnews', 'enabled', true) &&
+      (provider('abisnews_schedule')?.enabled ?? true);
+  String get abisnewsScheduleUrl => providerUrl(
+      'abisnews_schedule',
+      _url('abisnews', 'scheduleUrl', 'https://abisnews.com/api-central.php'));
+  String get abisnewsReferer => 'https://abisnews.com/';
+
   bool get embedMeEnabled =>
       _enabled('embedMe', 'enabled', true) &&
       (provider('embedme_games')?.enabled ?? true);
