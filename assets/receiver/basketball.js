@@ -106,7 +106,7 @@
     const g=games.find(x=>String(x.id)===String(id));if(!g)return;
     const channels=basketballChannels(g);
     let embed=channels.length?channels[0].url:String(g.embed_url||'');
-    try{const u=new URL(embed||'https://matchora.pro/embed/match/'+encodeURIComponent(g.id));if(u.protocol==='https:'&&/(^|\.)matchora\.(st|pro|link)$/.test(u.hostname))embed=u.href;else embed='';}catch(_){embed='';}
+    try{const u=new URL(embed||'https://matchora.pro/embed/match/'+encodeURIComponent(g.id));if(u.protocol==='https:')embed=u.href;else embed='';}catch(_){embed='';}
     if(!embed)return;
     let modal=$('bbPlayer');
     if(!modal){
