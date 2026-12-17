@@ -676,8 +676,9 @@ class FeedService {
       }
       if (kickoff == null) continue;
       final matched = fixtures.any((fixture) {
-        final teamsMatch = (_sameTeam(fixture.home, home) && _sameTeam(fixture.away, away)) || (_sameTeam(fixture.home, away) && _sameTeam(fixture.away, home));
-        return teamsMatch && kickoff!.difference(fixture.kickoff.toUtc()).abs() <= const Duration(hours: 24);
+        final direct = _sameTeam(fixture.home, home) && _sameTeam(fixture.away, away);
+        final reverse = _sameTeam(fixture.home, away) && _sameTeam(fixture.away, home);
+        return (direct || reverse) && kickoff!.difference(fixture.kickoff.toUtc()).abs() <= const Duration(hours: 24);
       });
       if (!matched || raw['links'] is! List) continue;
       final seen = <String>{};
