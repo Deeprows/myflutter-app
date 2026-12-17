@@ -159,8 +159,38 @@ class _PlayerScreenState extends State<PlayerScreen>
   late final List<String> _sources = [for (final e in _entries) e.url];
   String _sourceName(int i) => _entries[i].name;
   String _sourceLogoUrl(int i) {
-    final host = Uri.tryParse(_sources[i])?.host.replaceFirst('www.', '') ?? '';
-    return host.isEmpty ? '' : 'https://www.google.com/s2/favicons?domain=$host&sz=64';
+    final name = _sourceName(i).toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), ' ').trim();
+    // Prefer the broadcaster's own brand domain over the streaming host:
+    // stream URLs often point to generic embed providers, not channel logos.
+    const brandDomains = <String, String>{
+      'persiana sports': 'persiana.tv',
+      'persiana sports 3': 'persiana.tv',
+      'play sports': 'playsports.be',
+      'play sports 4': 'playsports.be',
+      'sky sport': 'skysports.com',
+      'sky sports': 'skysports.com',
+      'sky sport a': 'skysports.com',
+      'sony sports': 'sonysports.com',
+      'sony sports network': 'sonysports.com',
+      'ten 1': 'ten.com.au',
+      'arena sport': 'arenasport.tv',
+      'bein sports': 'beinsports.com',
+      'super sport': 'supersport.com',
+      'supersport': 'supersport.com',
+      'itv': 'itv.com',
+      'espn': 'espn.com',
+      'fox sports': 'foxsports.com',
+      'tnt sports': 'tntsports.co.uk',
+    };
+    String? brand;
+    for (final entry in brandDomains.entries) {
+      if (name == entry.key || name.startsWith('${entry.key} ')) {
+        brand = entry.value;
+        break;
+      }
+    }
+    final host = brand ?? (Uri.tryParse(_sources[i])?.host.replaceFirst('www.', '') ?? '');
+    return host.isEmpty ? '' : 'https://www.google.com/s2/favicons?domain=$host&sz=128';
   }
   late final List<String?> _referers = [for (final e in _entries) e.ref];
   late final List<String?> _agents = [for (final e in _entries) e.ua];
@@ -841,13 +871,13 @@ class _PlayerScreenState extends State<PlayerScreen>
               Positioned(
                 left: 12, right: 12, bottom: 12,
                 child: Material(
-                  color: const Color(0xE8171B22),
+                  color: const Color(0xB8171B22),
                   borderRadius: BorderRadius.circular(17),
                   child: Container(
                     padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(17),
-                      border: Border.all(color: Colors.white.withValues(alpha: .22)),
+                      border: Border.all(color: Colors.white.withValues(alpha: .28)),
                       boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 18, offset: Offset(0, 5))],
                     ),
                     child: Column(
@@ -887,7 +917,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                                   width: 116,
                                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                                   decoration: BoxDecoration(
-                                    color: selected ? Ui.red.withValues(alpha: .25) : Colors.white.withValues(alpha: .07),
+                                    color: selected ? Ui.red.withValues(alpha: .22) : Colors.white.withValues(alpha: .045),
                                     borderRadius: BorderRadius.circular(12),
                                     border: Border.all(color: selected ? const Color(0xFF79BDEB) : Colors.white.withValues(alpha: .15), width: selected ? 1.5 : 1),
                                   ),
