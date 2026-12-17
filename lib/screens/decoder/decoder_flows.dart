@@ -35,6 +35,7 @@ Future<CastTarget?> prepareTarget(BuildContext context, CastTarget t) async {
         referer: ref ?? t.referer,
         userAgent: ua ?? t.userAgent,
         backup: t.backup,
+        streams: t.streams,
       );
 
   final cached = StreamFinderPage.cache[url];
