@@ -65,7 +65,9 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
   // Keep the dedicated Thread entry point's community tabs unchanged.
   List<int> get _order => widget.threadOnly
       ? const [-1, 3, 4, 6, 9, 8]
-      : const [0, 2, 7, 3, 8];
+      : widget.liveOnly
+          ? const [-1, 2, 7, 3, 8]
+          : const [0, 2, 7, 3, 8];
   static const _tvTab = 6;
   static const _searchTab = 8;
   static const _profileTab = 9;
