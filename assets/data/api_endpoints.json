@@ -158,11 +158,27 @@
       "enabled": true,
       "priority": 25,
       "refreshMinutes": 2
+    },
+    {
+      "id": "abisnews_schedule",
+      "name": "Abisnews Sports Events & Channels",
+      "category": "matchStreams",
+      "adapter": "abisnewsSchedule",
+      "responseFormat": "abisnews-central-v1",
+      "url": "https://abisnews.com/api-central.php",
+      "enabled": true,
+      "priority": 30,
+      "refreshMinutes": 2
     }
   ],
   "sportsguru": {
     "enabled": true,
     "scheduleUrl": "https://sportsguru.st/api/schedule",
     "referer": "https://sportsguru.st/"
+  },
+  "abisnews": {
+    "enabled": true,
+    "scheduleUrl": "https://abisnews.com/api-central.php",
+    "referer": "https://abisnews.com/"
   }
 }
