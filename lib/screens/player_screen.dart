@@ -130,32 +130,38 @@ class _PlayerScreenState extends State<PlayerScreen>
   late final WebViewController _wc;
   final GlobalKey _videoKey = GlobalKey();
 
-  late final List<({String url, String? ref, String? ua})> _entries = () {
-    final out = <({String url, String? ref, String? ua})>[
-      (url: widget.url, ref: widget.referer, ua: widget.userAgent),
+  late final List<({String url, String? ref, String? ua, String name})> _entries = () {
+    final out = <({String url, String? ref, String? ua, String name})>[
+      (url: widget.url, ref: widget.referer, ua: widget.userAgent, name: widget.subtitle?.trim().isNotEmpty == true ? widget.subtitle!.trim() : 'Stream 1'),
     ];
-    void add(String? u, {String? ref, String? ua}) {
+    void add(String? u, {String? ref, String? ua, String? name}) {
       final t = (u ?? '').trim();
       if (t.isEmpty || out.any((e) => e.url.trim() == t)) return;
-      out.add((url: u!, ref: ref, ua: ua));
+      final host = Uri.tryParse(t)?.host.replaceFirst('www.', '') ?? '';
+      out.add((url: u!, ref: ref, ua: ua, name: (name ?? (host.isEmpty ? 'Alternative channel' : host)).trim()));
     }
 
-    add(widget.altUrl, ref: widget.altReferer, ua: widget.altUserAgent);
-    for (final u in widget.moreUrls) {
-      add(u);
+    add(widget.altUrl, ref: widget.altReferer, ua: widget.altUserAgent, name: 'Stream 2');
+    for (var i = 0; i < widget.moreUrls.length; i++) {
+      add(widget.moreUrls[i], name: 'Stream ' + (i + 3).toString());
     }
     for (final source in widget.extraStreams) {
       add(source.url, ref: source.referer, ua: source.userAgent);
     }
     for (final channel in widget.matchoraChannels) {
-      add(channel.url, ref: channel.referer ?? 'https://matchora.pro/');
+      add(channel.url, ref: channel.referer ?? 'https://matchora.pro/', name: channel.name);
     }
     for (final stream in widget.manualStreams) {
-      add(stream.url);
+      add(stream.url, name: stream.name);
     }
     return out;
   }();
   late final List<String> _sources = [for (final e in _entries) e.url];
+  String _sourceName(int i) => _entries[i].name;
+  String _sourceLogoUrl(int i) {
+    final host = Uri.tryParse(_sources[i])?.host.replaceFirst('www.', '') ?? '';
+    return host.isEmpty ? '' : 'https://www.google.com/s2/favicons?domain=$host&sz=64';
+  }
   late final List<String?> _referers = [for (final e in _entries) e.ref];
   late final List<String?> _agents = [for (final e in _entries) e.ua];
   int _srcIdx = 0;
@@ -229,14 +235,19 @@ class _PlayerScreenState extends State<PlayerScreen>
 
   void _revealLandscapeStreamPicker() {
     if (!_landscape || _sources.length < 2 || !mounted) return;
-    final epoch = ++_landscapePickerEpoch;
+    ++_landscapePickerEpoch;
     if (!_showLandscapeStreamPicker) {
       setState(() => _showLandscapeStreamPicker = true);
     }
-    Future.delayed(const Duration(seconds: 3), () {
-      if (!mounted || !_landscape || epoch != _landscapePickerEpoch) return;
+    _wc.runJavaScript(_videosJs('v.pause()')).catchError((_) {});
+  }
+
+  void _dismissLandscapeStreamPicker({bool resume = false}) {
+    ++_landscapePickerEpoch;
+    if (mounted && _showLandscapeStreamPicker) {
       setState(() => _showLandscapeStreamPicker = false);
-    });
+    }
+    if (resume) _wc.runJavaScript(_videosJs('v.play()')).catchError((_) {});
   }
 
   void _resetLandscapeStreamPicker() {
@@ -588,9 +599,9 @@ class _PlayerScreenState extends State<PlayerScreen>
     setState(() {
       _fullscreenWidget = widget;
       _fullscreenHidden = onHidden;
+      _landscape = true;
       _resetLandscapeStreamPicker();
     });
-    if (_landscape) _revealLandscapeStreamPicker();
     _applyOrientation(landscape: true);
   }
 
@@ -623,8 +634,16 @@ class _PlayerScreenState extends State<PlayerScreen>
   }
 
   void _pickSource(int i) {
-    if (i == _srcIdx || i < 0 || i >= _sources.length) return;
-    setState(() => _srcIdx = i);
+    if (i < 0 || i >= _sources.length) return;
+    if (i == _srcIdx) {
+      _dismissLandscapeStreamPicker(resume: true);
+      return;
+    }
+    setState(() {
+      _srcIdx = i;
+      _showLandscapeStreamPicker = false;
+      ++_landscapePickerEpoch;
+    });
     _embedMode = AppConfig.cleanEmbedFirst ? 0 : 1;
     _start();
   }
@@ -800,41 +819,86 @@ class _PlayerScreenState extends State<PlayerScreen>
               Positioned.fill(
                 child: ColoredBox(color: Colors.black, child: _fullscreenWidget),
               ),
-            if (immersive && _sources.length > 1 &&
-                (!_landscape || _showLandscapeStreamPicker))
+            if (immersive && _landscape && _sources.length > 1 && _showLandscapeStreamPicker)
               Positioned(
-                left: 0, right: 0, bottom: 12,
-                child: Center(
+                left: 12, right: 12, bottom: 12,
+                child: Material(
+                  color: const Color(0xE8171B22),
+                  borderRadius: BorderRadius.circular(17),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                    padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
                     decoration: BoxDecoration(
-                      color: const Color(0x66000000),
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: Colors.white.withValues(alpha: .18)),
+                      borderRadius: BorderRadius.circular(17),
+                      border: Border.all(color: Colors.white.withValues(alpha: .22)),
+                      boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 18, offset: Offset(0, 5))],
                     ),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Text('Stream', style: TextStyle(color: Colors.white.withValues(alpha: .85), fontSize: 10, fontWeight: FontWeight.w800)),
-                      const SizedBox(width: 6),
-                      for (var i = 0; i < _sources.length; i++)
-                        Padding(
-                          padding: const EdgeInsets.only(left: 4),
-                          child: InkWell(
-                            onTap: () => _pickSource(i),
-                            borderRadius: BorderRadius.circular(14),
-                            child: Container(
-                              constraints: const BoxConstraints(minWidth: 31, minHeight: 27),
-                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                color: i == _srcIdx ? Ui.red.withValues(alpha: .82) : Colors.white.withValues(alpha: .18),
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(color: Colors.white.withValues(alpha: .2)),
-                              ),
-                              child: Text((i + 1).toString(), style: const TextStyle(color: Colors.white, fontSize: 11, height: 1, fontWeight: FontWeight.w800)),
-                            ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Row(children: [
+                          const Icon(Icons.swap_horiz_rounded, color: Colors.white70, size: 17),
+                          const SizedBox(width: 6),
+                          const Expanded(child: Text('ALTERNATIVE CHANNELS', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1))),
+                          TextButton.icon(
+                            onPressed: () => _dismissLandscapeStreamPicker(resume: true),
+                            style: TextButton.styleFrom(foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5), minimumSize: Size.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                            icon: const Icon(Icons.play_arrow_rounded, size: 17),
+                            label: const Text('Play', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                          ),
+                          const SizedBox(width: 4),
+                          InkWell(
+                            onTap: () => _dismissLandscapeStreamPicker(),
+                            borderRadius: BorderRadius.circular(20),
+                            child: const Padding(padding: EdgeInsets.all(5), child: Icon(Icons.close_rounded, color: Colors.white70, size: 19)),
+                          ),
+                        ]),
+                        const SizedBox(height: 7),
+                        SizedBox(
+                          height: 58,
+                          child: ListView.separated(
+                            scrollDirection: Axis.horizontal,
+                            itemCount: _sources.length,
+                            separatorBuilder: (_, __) => const SizedBox(width: 7),
+                            itemBuilder: (context, i) {
+                              final selected = i == _srcIdx;
+                              final logo = _sourceLogoUrl(i);
+                              return InkWell(
+                                onTap: () => _pickSource(i),
+                                borderRadius: BorderRadius.circular(12),
+                                child: Container(
+                                  width: 116,
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                                  decoration: BoxDecoration(
+                                    color: selected ? Ui.red.withValues(alpha: .25) : Colors.white.withValues(alpha: .07),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(color: selected ? const Color(0xFF79BDEB) : Colors.white.withValues(alpha: .15), width: selected ? 1.5 : 1),
+                                  ),
+                                  child: Row(children: [
+                                    Container(
+                                      width: 30, height: 30,
+                                      padding: const EdgeInsets.all(3),
+                                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8)),
+                                      child: logo.isEmpty
+                                        ? const Icon(Icons.live_tv_rounded, color: Colors.black87, size: 21)
+                                        : Image.network(logo, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.live_tv_rounded, color: Colors.black87, size: 21)),
+                                    ),
+                                    const SizedBox(width: 7),
+                                    Expanded(child: Column(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(_sourceName(i), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 10.5, height: 1.1, fontWeight: FontWeight.w800)),
+                                        if (selected) const Text('NOW PLAYING', maxLines: 1, style: TextStyle(color: Color(0xFF91D1FF), fontSize: 7, fontWeight: FontWeight.w900)),
+                                      ],
+                                    )),
+                                  ]),
+                                ),
+                              );
+                            },
                           ),
                         ),
-                    ]),
+                      ],
+                    ),
                   ),
                 ),
               ),
