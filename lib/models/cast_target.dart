@@ -23,6 +23,10 @@ class CastTarget {
   /// Optional backup stream (live events): plays when the main one stops.
   final CastTarget? backup;
 
+  /// Full match channel list. Receivers can show a channel picker so viewers
+  /// can switch between every API/manual source, not only the first backup.
+  final List<CastTarget> streams;
+
   const CastTarget({
     required this.title,
     this.url,
@@ -31,6 +35,7 @@ class CastTarget {
     this.userAgent,
     this.file,
     this.backup,
+    this.streams = const [],
   });
 
   /// True when there is something a TV can actually be sent.
