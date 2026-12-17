@@ -453,6 +453,7 @@ class DeeprowssMirrorService extends ChangeNotifier {
     String? userAgent,
     String? backupUrl,
     StreamKind? backupKind,
+    List<CastTarget> streams = const [],
   }) async {
     if (url.trim().isEmpty || kind == StreamKind.invalid) return false;
     // A link with no stated type used to be sent as a video file, so web pages
@@ -473,6 +474,17 @@ class DeeprowssMirrorService extends ChangeNotifier {
         'backupKind': bKind!.name,
         'backupMode': bKind == StreamKind.embed ? 'iframe' : 'media',
       },
+      if (streams.isNotEmpty)
+        'channels': streams
+            .where((s) => (s.url ?? '').trim().isNotEmpty)
+            .map((s) => <String, dynamic>{
+                  'title': s.title,
+                  'url': s.url,
+                  'kind': (s.kind ?? StreamResolver.kindOfUrl(s.url!)).name,
+                  if ((s.referer ?? '').trim().isNotEmpty) 'referer': s.referer,
+                  if ((s.userAgent ?? '').trim().isNotEmpty) 'userAgent': s.userAgent,
+                })
+            .toList(),
       if ((referer ?? '').trim().isNotEmpty) 'referer': referer!.trim(),
       if ((userAgent ?? '').trim().isNotEmpty) 'userAgent': userAgent!.trim(),
       'mode': kind == StreamKind.embed ? 'iframe' : 'media',
