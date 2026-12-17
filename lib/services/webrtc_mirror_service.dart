@@ -12,6 +12,7 @@ import 'package:screen_share_plugin/screen_share_plugin.dart' show ScreenSharePl
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'background_playback.dart';
+import '../models/cast_target.dart';
 import 'stream_resolver.dart' show StreamKind, StreamResolver;
 
 /// Streams the Android display to a browser / Deeprowss TV Receiver over a
