@@ -10,6 +10,7 @@ import '../models/push_target.dart';
 import '../models/ticker.dart';
 import '../services/app_memory.dart';
 import '../services/feed_service.dart';
+import '../services/api_endpoints.dart';
 import '../services/push_service.dart';
 import '../services/remote_config.dart';
 import '../services/score_service.dart';
@@ -379,7 +380,7 @@ class _LiveScreenState extends State<LiveScreen> {
       };
       accents.forEach((from, to) => name = name.replaceAll(from, to));
       name = name
-          .replaceAll(RegExp(r'\\b(?:football club|soccer club|fc|cf|afc|sc|ac|as|rcd|cd|club)\\b'), ' ')
+          .replaceAll(RegExp(r'\b(?:football club|soccer club|fc|cf|afc|sc|ac|as|rcd|cd|club)\b'), ' ')
           .replaceAll(RegExp(r'[^a-z0-9]'), '');
       const aliases = {
         'intermilan':'inter',
