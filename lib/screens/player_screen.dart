@@ -171,7 +171,7 @@ class _PlayerScreenState extends State<PlayerScreen>
     return out;
   }();
   late final List<String> _sources = [for (final e in _entries) e.url];
-  String _sourceName(int i) => _entries[i].name;
+  String _sourceName(int i) => _displayChannelName(_entries[i].name);
   String _sourceLogoUrl(int i) {
     final name = _sourceName(i).toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), ' ').trim();
     // Prefer the broadcaster's own brand domain over the streaming host:
@@ -1412,7 +1412,7 @@ class _PlayerScreenState extends State<PlayerScreen>
               const SizedBox(height: 12),
               if (activeTab == 0)
                 ...matchora.map((channel) => _matchChannelTile(
-                  name: channel.name,
+                  name: _displayChannelName(channel.name),
                   url: channel.url,
                   quality: channel.quality,
                   detail: [channel.country, channel.language]
@@ -1421,7 +1421,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                 ))
               else
                 ...manual.map((stream) => _matchChannelTile(
-                  name: stream.name,
+                  name: _displayChannelName(stream.name),
                   url: stream.url,
                   quality: '',
                   detail: '',
