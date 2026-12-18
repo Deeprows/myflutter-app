@@ -2,6 +2,8 @@ import 'dart:convert' show HtmlEscape, HtmlEscapeMode, utf8;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show Factory;
+import 'package:flutter/gestures.dart' show EagerGestureRecognizer, OneSequenceGestureRecognizer;
 import '../services/pip_service.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
@@ -132,6 +134,16 @@ class _PlayerScreenState extends State<PlayerScreen>
   late final WebViewController _wc;
   final GlobalKey _videoKey = GlobalKey();
 
+  String _displayChannelName(String value) {
+    var name = value.trim();
+    final providerPrefix = RegExp(
+      r'^\\s*(?:(?:abisnews|sportsguru)\\s*[·|:–—-]*\\s*)+',
+      caseSensitive: false,
+    );
+    name = name.replaceFirst(providerPrefix, '').trim();
+    return name.isEmpty ? 'Alternative channel' : name;
+  }
+
   late final List<({String url, String? ref, String? ua, String name})> _entries = () {
     final out = <({String url, String? ref, String? ua, String name})>[
       (url: widget.url, ref: widget.referer, ua: widget.userAgent, name: widget.subtitle?.trim().isNotEmpty == true ? widget.subtitle!.trim() : 'Stream 1'),
@@ -140,7 +152,7 @@ class _PlayerScreenState extends State<PlayerScreen>
       final t = (u ?? '').trim();
       if (t.isEmpty || out.any((e) => e.url.trim() == t)) return;
       final host = Uri.tryParse(t)?.host.replaceFirst('www.', '') ?? '';
-      out.add((url: u!, ref: ref, ua: ua, name: (name ?? (host.isEmpty ? 'Alternative channel' : host)).trim()));
+      out.add((url: u!, ref: ref, ua: ua, name: _displayChannelName((name ?? (host.isEmpty ? 'Alternative channel' : host)).trim())));
     }
 
     add(widget.altUrl, ref: widget.altReferer, ua: widget.altUserAgent, name: 'Stream 2');
@@ -802,7 +814,16 @@ class _PlayerScreenState extends State<PlayerScreen>
       child: Stack(
         fit: StackFit.expand,
         children: [
-          WebViewWidget(controller: _wc),
+          WebViewWidget(
+            controller: _wc,
+            // Keep video-control taps inside the WebView instead of allowing
+            // surrounding Flutter gesture recognizers to intercept them.
+            gestureRecognizers: <Factory<OneSequenceGestureRecognizer>>{
+              Factory<OneSequenceGestureRecognizer>(
+                () => EagerGestureRecognizer(),
+              ),
+            },
+          ),
           if (_error) _ErrorOverlay(
             hasAlt: _sources.length > 1,
             invalid: _stream.kind == StreamKind.invalid,
@@ -824,11 +845,10 @@ class _PlayerScreenState extends State<PlayerScreen>
           children: [
             if (immersive)
               Positioned.fill(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  // Use pointer-down so taps are detected consistently
-                  // over WebView video surfaces and after the tray is closed.
-                  onTapDown: _landscape
+                child: Listener(
+                  behavior: HitTestBehavior.translucent,
+                  // Observe input without competing with WebView controls.
+                  onPointerDown: _landscape
                       ? (_) => _revealLandscapeStreamPicker()
                       : null,
                   child: video,
@@ -873,11 +893,11 @@ class _PlayerScreenState extends State<PlayerScreen>
                   fit: StackFit.expand,
                   children: [
                     ColoredBox(color: Colors.black, child: _fullscreenWidget),
-                    GestureDetector(
+                    Listener(
                       behavior: HitTestBehavior.translucent,
-                      // Keep the tap-to-reopen behaviour active for the
-                      // entire native fullscreen player surface.
-                      onTapDown: (_) => _revealLandscapeStreamPicker(),
+                      // Observe input without intercepting native fullscreen
+                      // video controls or their mute button.
+                      onPointerDown: (_) => _revealLandscapeStreamPicker(),
                       child: const SizedBox.expand(),
                     ),
                   ],
