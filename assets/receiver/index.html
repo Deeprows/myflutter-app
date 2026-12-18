@@ -1079,6 +1079,7 @@ html.tv .card:focus{transform:scale(1.06);z-index:2}html.tv .card:focus .poster{
       if(dbl){fire('dblclick','MouseEvent');if(el===video||el===frame)enterFullscreen();}   // double click on the picture = full screen
     }
     function remote(command,value,text){
+      if(['pause','playpause','up','down','left','right','enter','select','ok'].includes(command))__dwRevealMatchChannels();
       const mode=mediaMode();
       if(desktop&&desktop.focus&&command!=='hello'&&command!=='state')desktop.focus(false); // restore the window if it is minimised
       if(command==='backupstream'&&backupReady()){switchToBackup('Switched to backup');reportState();showControls();return;}
