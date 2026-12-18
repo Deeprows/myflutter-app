@@ -895,6 +895,9 @@ html.tv .card:focus{transform:scale(1.06);z-index:2}html.tv .card:focus .poster{
       say('Tapped the player. If an ad opened instead, press OK / Play again.');return true;
     }
     function setPlaying(p){
+      // Explicit pause from the Windows EXE, phone app remote, TV remote,
+      // keyboard media key, or receiver controls reveals the stream picker.
+      if(!p)__dwRevealMatchChannels();
       if(iframePlaying&&embedNeedsTap()){
         // Unknown provider: it has no remote API, so Play / Pause is a tap on the player.
         if(!embedStarted){if(!p)return;embedStarted=true;iframePaused=false;embedTap();return;}
@@ -1140,8 +1143,8 @@ html.tv .card:focus{transform:scale(1.06);z-index:2}html.tv .card:focus .poster{
       }
       switch(command){
         case 'play':setPlaying(true);break;
-        case 'pause':setPlaying(false);break;
-        case 'playpause':case 'toggle':setPlaying(!isPlayingNow());break;
+        case 'pause':__dwRevealMatchChannels();setPlaying(false);break;
+        case 'playpause':case 'toggle':{const wasPlaying=isPlayingNow();if(wasPlaying)__dwRevealMatchChannels();setPlaying(!wasPlaying);break;}
         case 'rewind':case 'forward':{
           const sign=command==='rewind'?-1:1;
           if(urlPlaying)video.currentTime=Math.max(0,Math.min(video.duration||Infinity,video.currentTime+sign*10));
