@@ -89,6 +89,7 @@ class PlayerScreen extends StatefulWidget {
   /// Set for football matches ("Home vs Away"): the stream page then shows
   /// the compact controls and the live chat instead of the info panel.
   final String? chatMatch;
+  final bool matchPlayer;
 
   /// Event-specific Matchora feeds and manually configured fixture streams.
   final List<MatchoraChannel> matchoraChannels;
@@ -115,6 +116,7 @@ class PlayerScreen extends StatefulWidget {
     this.altUserAgent,
     this.isLive = false,
     this.chatMatch,
+    this.matchPlayer = false,
     this.matchoraChannels = const [],
     this.manualStreams = const [],
     this.movie,
@@ -1243,7 +1245,7 @@ class _PlayerScreenState extends State<PlayerScreen>
   Widget _portraitBody(Widget video) {
     // Match prediction cards explicitly pass chatMatch. Keep comments available
     // on that match page even if a stale remote config disables global chat.
-    final match = widget.chatMatch != null;
+    final match = widget.matchPlayer || widget.chatMatch != null;
     return SafeArea(
       child: Column(
         children: [
@@ -1390,15 +1392,17 @@ class _PlayerScreenState extends State<PlayerScreen>
                   quality: '',
                   detail: '',
                 )),
-            ],
+            ] else
+              _matchEmpty('No alternative streams are currently available for this match.'),
           ],
         ),
-        Positioned(
-          left: 14,
-          right: 14,
-          bottom: 8,
-          child: MatchChat(matchName: widget.chatMatch!),
-        ),
+        if (widget.chatMatch != null)
+          Positioned(
+            left: 14,
+            right: 14,
+            bottom: 8,
+            child: MatchChat(matchName: widget.chatMatch!),
+          ),
       ],
     );
   }
