@@ -1092,7 +1092,7 @@ html.tv .card:focus{transform:scale(1.06);z-index:2}html.tv .card:focus .poster{
         // ---- navigation (works on the landing page, movie browser, details sheet and player) ----
         case 'up':case 'down':case 'left':case 'right':navKey(command);reportState();return;
         case 'cursor':cursorMove(text);return;   // touchpad movement must not cover the video controls
-        case 'pause':__dwRevealMatchChannels();setPlaying(false);showControls();reportState();return;
+        case 'pause':setPlaying(false);showControls();requestAnimationFrame(()=>__dwRevealMatchChannels());setTimeout(__dwRevealMatchChannels,120);reportState();return;
         case 'playpause':{const wasPlaying=isPlayingNow();if(wasPlaying)__dwRevealMatchChannels();setPlaying(!wasPlaying);showControls();reportState();return;}
         case 'enter':case 'select':case 'ok':
           if(cur.on){cursorClick();reportState();return;}   // cursor visible: OK clicks where the cursor is
@@ -1189,7 +1189,7 @@ html.tv .card:focus{transform:scale(1.06);z-index:2}html.tv .card:focus .poster{
     function showMatchChannels(items,activeUrl){
       __dwMatchChannels=Array.isArray(items)?items.filter(x=>x&&typeof x.url==='string'&&x.url.trim()):[];
       let tray=document.getElementById('dw-match-channel-tray');
-      if(__dwMatchChannels.length<2){clearMatchChannels();return;}
+      if(__dwMatchChannels.length<1){clearMatchChannels();return;}
       if(!document.getElementById('dw-match-channel-style')){
         const style=document.createElement('style');style.id='dw-match-channel-style';
         style.textContent='#dw-match-channel-tray{position:fixed;z-index:10020;left:16px;right:16px;bottom:max(16px,env(safe-area-inset-bottom));padding:12px 14px 14px;border:1px solid #ffffff35;border-radius:22px;background:rgba(8,13,20,.82);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 14px 48px #0009;color:#fff;opacity:1;transform:translateY(0);transition:opacity .22s ease,transform .22s ease}#dw-match-channel-tray.dw-mct-hidden{opacity:0;transform:translateY(14px);pointer-events:none}#dw-match-channel-tray .dw-mct-head{display:flex;align-items:center;gap:12px;margin-bottom:10px;font:800 13px system-ui;letter-spacing:.09em}#dw-match-channel-tray .dw-mct-head span{flex:1}#dw-match-channel-tray .dw-mct-head button{border:0;background:transparent;color:#dce5ef;font-size:23px;padding:0 4px}#dw-match-channel-tray .dw-mct-list{display:flex;gap:9px;overflow-x:auto;scrollbar-width:none}#dw-match-channel-tray .dw-mct-list::-webkit-scrollbar{display:none}#dw-match-channel-tray .dw-mct-card{flex:0 0 164px;min-width:0;display:flex;align-items:center;gap:9px;padding:10px;border-radius:14px;background:#ffffff12;border:1px solid #ffffff25;color:#fff;text-align:left;font:750 13px system-ui;cursor:pointer}#dw-match-channel-tray .dw-mct-card.active{border:2px solid #69bdf2;background:#16334a}#dw-match-channel-tray .dw-mct-card img{width:34px;height:34px;flex:none;object-fit:contain;border-radius:9px;background:#fff;padding:4px}#dw-match-channel-tray .dw-mct-name{overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}#dw-match-channel-tray .dw-mct-now{display:block;color:#78c7ff;font-size:9px;letter-spacing:.08em;margin-top:3px}@media(max-width:600px){#dw-match-channel-tray{left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));padding:10px}#dw-match-channel-tray .dw-mct-card{flex-basis:142px}}@media(max-height:480px){#dw-match-channel-tray{left:12px;right:12px;bottom:8px;padding:8px 10px}#dw-match-channel-tray .dw-mct-head{margin-bottom:6px}#dw-match-channel-tray .dw-mct-card{flex-basis:150px;padding:7px}}';
@@ -1212,14 +1212,21 @@ html.tv .card:focus{transform:scale(1.06);z-index:2}html.tv .card:focus .poster{
     function __dwRevealMatchChannels(){
       const tray=document.getElementById('dw-match-channel-tray');
       const player=document.getElementById('playerPanel');
-      if(!tray||__dwMatchChannels.length<2||!player||player.style.display!=='block')return;
+      // Electron/WebView may report the panel's display via CSS rather than
+      // its inline style. Only reject a genuinely hidden/closed player.
+      if(!tray||__dwMatchChannels.length<1||!player||
+         getComputedStyle(player).display==='none'||
+         player.getBoundingClientRect().height<=0)return false;
       tray.classList.remove('dw-mct-hidden');
       if(__dwTrayHideTimer)clearTimeout(__dwTrayHideTimer);
       __dwTrayHideTimer=setTimeout(()=>{
         const current=document.getElementById('dw-match-channel-tray');
         if(current)current.classList.add('dw-mct-hidden');
       },7000);
+      return true;
     }
+    // Expose a stable hook for the Windows EXE and remote-control bridge.
+    window.deeprowssRevealMatchChannels=__dwRevealMatchChannels;
     // Do not bind channel visibility to global mouse, touch, or keyboard
     // activity. The strip is opened only by an explicit pause action.
     async function processSignal(msg){try{if(msg.type==='play'&&typeof msg.url==='string'){if(desktop&&desktop.focus)desktop.focus(true);if(peer){peer.close();peer=null;}window.__dpBackup=(typeof msg.backupUrl==='string'&&msg.backupUrl.trim())?{url:msg.backupUrl.trim(),kind:msg.backupKind||'embed',title:(msg.title||'Media')+' · Backup',forTitle:msg.title||'Deeprowss media'}:null;window.__dpUsedBackup=false;playUrl(msg.url,msg.kind||'video',msg.title||'Deeprowss media');showMatchChannels(msg.channels,msg.url);syncBackupBtn();}
@@ -1232,7 +1239,7 @@ html.tv .card:focus{transform:scale(1.06);z-index:2}html.tv .card:focus .poster{
     $('newPair').addEventListener('click',createPairing);
     /* connect page: swap "Connect your phone" -> "Now you're connected" the moment the phone links up */
     (()=>{const badge=$('connectionBadge'),jn=$('join');const apply=()=>{const ok=badge.textContent.trim().toUpperCase()==='CONNECTED';if((jn.dataset.state==='connected')!==ok)jn.dataset.state=ok?'connected':'waiting';badge.classList.toggle('ok',ok);};new MutationObserver(apply).observe(badge,{childList:true,characterData:true,subtree:true});apply();})();
-    $('play').onclick=()=>{const tray=document.getElementById('dw-match-channel-tray');if(tray)tray.classList.add('dw-mct-hidden');remote('play');};$('pause').onclick=()=>remote('pause');$('stop').onclick=()=>remote('stop');$('rewind').onclick=()=>remote('rewind');$('forward').onclick=()=>remote('forward');$('mute').onclick=()=>remote('togglemute');$('fullscreen').onclick=()=>remote('fullscreen');
+    $('play').onclick=()=>{const tray=document.getElementById('dw-match-channel-tray');if(tray)tray.classList.add('dw-mct-hidden');remote('play');};$('pause').onclick=()=>{remote('pause');requestAnimationFrame(()=>__dwRevealMatchChannels());setTimeout(__dwRevealMatchChannels,120);};$('stop').onclick=()=>remote('stop');$('rewind').onclick=()=>remote('rewind');$('forward').onclick=()=>remote('forward');$('mute').onclick=()=>remote('togglemute');$('fullscreen').onclick=()=>remote('fullscreen');
     document.addEventListener('keydown',e=>{if(!urlPlaying&&!iframePlaying)return;const key=e.key.toLowerCase();const map={space:'enter',' ':'enter',enter:'enter',k:'enter',p:'pause',arrowleft:'rewind',arrowright:'forward',m:'togglemute',f:'fullscreen',escape:'controls',mediaplaypause:'playpause',mediaplay:'enter',mediapause:'pause',mediafastforward:'forward',mediarewind:'rewind',mediatracknext:'forward',mediatrackprevious:'rewind',audiovolumemute:'togglemute','1':'mainstream','2':'backupstream'};const action=map[key];if(action){e.preventDefault();if(action==='controls')showControls();else remote(action);}});
     document.addEventListener('fullscreenchange',()=>{if(document.fullscreenElement){showControls();if(screen.orientation&&screen.orientation.lock)screen.orientation.lock('landscape').catch(()=>{});}else if(screen.orientation&&screen.orientation.unlock)screen.orientation.unlock();});
 
