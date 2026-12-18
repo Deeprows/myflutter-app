@@ -1,10 +1,10 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../models/basketball_game.dart';
-import '../../models/channel.dart';
+import '../../models/matchora_event.dart';
 import '../../services/feed_service.dart';
 import '../../theme/app_theme.dart';
-import '../../utils/open_channel.dart';
+import 'player_screen.dart';
 
 enum _BasketballFilter { all, live, upcoming, finished }
 
@@ -80,15 +80,37 @@ class _BasketballScreenState extends State<BasketballScreen> {
 
   Future<void> _watch(BasketballGame g) async {
     var url = g.embedUrl.trim();
-    if (url.isEmpty) url = 'https://matchora.pro/embed/match/${Uri.encodeComponent(g.id)}';
+    if (url.isEmpty && g.channels.isNotEmpty) url = g.channels.first.url.trim();
+    if (url.isEmpty) {
+      url = 'https://matchora.pro/embed/match/${Uri.encodeComponent(g.id)}';
+    }
     final uri = Uri.tryParse(url);
-    if (uri == null || uri.scheme != 'https' || !RegExp(r'(^|\.)matchora\.(st|pro|link)$').hasMatch(uri.host)) {
+    if (uri == null || uri.scheme != 'https') {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('The stream for this game is not available yet.')));
       return;
     }
-    await openChannelPlayer(context, Channel(
-      name: '${g.home} vs ${g.away}', url: uri.toString(),
-      category: ChannelCategory.sports, referer: 'https://matchora.st/',
+
+    // Use only streams attached to this exact basketball event. The generic
+    // TV-channel opener adds unrelated Sports catalogue recommendations.
+    final channels = <MatchoraChannel>[];
+    final seen = <String>{};
+    for (final channel in g.channels) {
+      final channelUri = Uri.tryParse(channel.url);
+      if (channelUri != null && channelUri.scheme == 'https' &&
+          seen.add(channel.url.trim())) {
+        channels.add(channel);
+      }
+    }
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => PlayerScreen(
+        title: '${g.home} vs ${g.away}',
+        subtitle: 'Live Basketball · ${g.league}',
+        url: uri.toString(),
+        referer: 'https://matchora.st/',
+        isLive: true,
+        matchPlayer: true,
+        matchoraChannels: channels,
+      ),
     ));
   }
 
