@@ -700,6 +700,7 @@ html.tv .card:focus{transform:scale(1.06);z-index:2}html.tv .card:focus .poster{
   }
   function minimise(){
     const p=$('playerPanel'); if(!p||p.style.display!=='block')return;
+    clearMatchChannels();
     const item=current(); if(!item)return;
     item.id=Date.now()+Math.floor(Math.random()*1000);
     sessions.push(item); while(sessions.length>8)sessions.shift();
@@ -756,7 +757,7 @@ html.tv .card:focus{transform:scale(1.06);z-index:2}html.tv .card:focus .poster{
     async function createPairing(){relayActive=false;relayRoom='';relayToken='';relayCursor=0;$('pairQr').innerHTML='';$('pairCode').textContent='Preparing…';say('Creating a secure connection…');try{const r=await fetch(RELAY+'/cast/create',{method:'POST',headers:{'content-type':'application/json'},body:'{}'});const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.error||'Pairing service unavailable');relayRoom=d.room;relayToken=d.token;const payload=JSON.stringify({app:'deeprowss',v:1,room:relayRoom,token:relayToken});new QRCode($('pairQr'),{text:payload,width:190,height:190,colorDark:'#080b10',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M});$('pairCode').textContent=relayRoom.match(/.{1,4}/g).join(' ');relayActive=true;try{sessionStorage.setItem('dp_relay',JSON.stringify({room:relayRoom,token:relayToken,cur:0}));}catch(_){}$('connectionBadge').textContent='READY TO PAIR';say('Ready. Scan this QR code with Smart Decoder.');}catch(e){$('pairCode').textContent='Unavailable';say(e.message||'Could not create pairing code.');}}
     const report=value=>send({type:'receiver-status',message:value});
     const clock=v=>{if(!Number.isFinite(v))return '00:00';const n=Math.floor(v);return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');};
-    function clearMedia(){if(!window.__tvKeep){try{if(window.DeeprowssTv&&window.DeeprowssTv.setStream)window.DeeprowssTv.setStream('','',false);}catch(_){}}urlPlaying=false;iframePlaying=false;iframePaused=false;iframeMuted=false;document.body.classList.remove('playing');clearTimeout(hideControlsTimer);panel.classList.remove('controls-hidden');if(hls){try{hls.destroy();}catch(_){}hls=null;}if(dash){try{dash.reset();}catch(_){}dash=null;}video.pause();video.removeAttribute('src');video.srcObject=null;movieFrame.src='about:blank';tvFrame.src='about:blank';video.style.display='none';movieFrame.style.display='none';tvFrame.style.display='none';$('seek').value=0;$('currentTime').textContent='00:00';$('totalTime').textContent='LIVE';}
+    function clearMedia(){clearMatchChannels();if(!window.__tvKeep){try{if(window.DeeprowssTv&&window.DeeprowssTv.setStream)window.DeeprowssTv.setStream('','',false);}catch(_){}}urlPlaying=false;iframePlaying=false;iframePaused=false;iframeMuted=false;document.body.classList.remove('playing');clearTimeout(hideControlsTimer);panel.classList.remove('controls-hidden');if(hls){try{hls.destroy();}catch(_){}hls=null;}if(dash){try{dash.reset();}catch(_){}dash=null;}video.pause();video.removeAttribute('src');video.srcObject=null;movieFrame.src='about:blank';tvFrame.src='about:blank';video.style.display='none';movieFrame.style.display='none';tvFrame.style.display='none';$('seek').value=0;$('currentTime').textContent='00:00';$('totalTime').textContent='LIVE';}
     function showJoin(msg){clearMedia();panel.style.display='none';join.style.display='block';say(msg);}
     function safeUrl(raw){try{const u=new URL(raw);if(!['http:','https:'].includes(u.protocol))return null;if(u.hostname.toLowerCase()==='vsembed.ru')u.hostname='vsembed.su';return u.href;}catch(_){return null;}}
     function playEmbed(raw,title){const url=safeUrl(raw);if(!url){say('This movie embed URL is invalid.');return;}window.deeprowssCurrentMedia={url,kind:'embed',title:title||'Movie'};clearMedia();frame=movieFrame;tvNative('','','');embedStarted=false;iframePlaying=true;currentTitle=title||'Movie';$('mediaTitle').textContent=currentTitle;$('playState').textContent='EMBED';panel.style.display='block';join.style.display='none';markMode();
@@ -1087,7 +1088,9 @@ html.tv .card:focus{transform:scale(1.06);z-index:2}html.tv .card:focus .poster{
         case 'stop':window.__dpBackup=null;syncBackupBtn();clearMedia();iframePaused=false;iframeMuted=false;say('Playback stopped.');report('Playback stopped.');send({type:'stop-complete'});reportState();return;
         // ---- navigation (works on the landing page, movie browser, details sheet and player) ----
         case 'up':case 'down':case 'left':case 'right':navKey(command);reportState();return;
-        case 'cursor':cursorMove(text);return;   // touchpad movement from the OK button (no state report per move)
+        case 'cursor':cursorMove(text);return;   // touchpad movement must not cover the video controls
+        case 'pause':__dwRevealMatchChannels();setPlaying(false);showControls();reportState();return;
+        case 'playpause':__dwRevealMatchChannels();setPlaying(!isPlayingNow());showControls();reportState();return;
         case 'enter':case 'select':case 'ok':
           if(cur.on){cursorClick();reportState();return;}   // cursor visible: OK clicks where the cursor is
           if(panel.style.display==='block'&&mode==='iframe'&&embedClickable()){embedTap();iframePaused=embedStarted?!iframePaused:false;embedStarted=true;showControls();} // OK = a click on the player
@@ -1173,10 +1176,16 @@ html.tv .card:focus{transform:scale(1.06);z-index:2}html.tv .card:focus .poster{
       if(!host){try{host=new URL(item.url).hostname.replace(/^www\./,'');}catch(_){}}
       return host?'https://www.google.com/s2/favicons?domain='+encodeURIComponent(host)+'&sz=128':'';
     }
+    function clearMatchChannels(){
+      __dwMatchChannels=[];
+      if(__dwTrayHideTimer){clearTimeout(__dwTrayHideTimer);__dwTrayHideTimer=null;}
+      const tray=document.getElementById('dw-match-channel-tray');
+      if(tray)tray.remove();
+    }
     function showMatchChannels(items,activeUrl){
       __dwMatchChannels=Array.isArray(items)?items.filter(x=>x&&typeof x.url==='string'&&x.url.trim()):[];
       let tray=document.getElementById('dw-match-channel-tray');
-      if(__dwMatchChannels.length<2){if(tray)tray.remove();return;}
+      if(__dwMatchChannels.length<2){clearMatchChannels();return;}
       if(!document.getElementById('dw-match-channel-style')){
         const style=document.createElement('style');style.id='dw-match-channel-style';
         style.textContent='#dw-match-channel-tray{position:fixed;z-index:10020;left:16px;right:16px;bottom:max(16px,env(safe-area-inset-bottom));padding:12px 14px 14px;border:1px solid #ffffff35;border-radius:22px;background:rgba(8,13,20,.82);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 14px 48px #0009;color:#fff;opacity:1;transform:translateY(0);transition:opacity .22s ease,transform .22s ease}#dw-match-channel-tray.dw-mct-hidden{opacity:0;transform:translateY(14px);pointer-events:none}#dw-match-channel-tray .dw-mct-head{display:flex;align-items:center;gap:12px;margin-bottom:10px;font:800 13px system-ui;letter-spacing:.09em}#dw-match-channel-tray .dw-mct-head span{flex:1}#dw-match-channel-tray .dw-mct-head button{border:0;background:transparent;color:#dce5ef;font-size:23px;padding:0 4px}#dw-match-channel-tray .dw-mct-list{display:flex;gap:9px;overflow-x:auto;scrollbar-width:none}#dw-match-channel-tray .dw-mct-list::-webkit-scrollbar{display:none}#dw-match-channel-tray .dw-mct-card{flex:0 0 164px;min-width:0;display:flex;align-items:center;gap:9px;padding:10px;border-radius:14px;background:#ffffff12;border:1px solid #ffffff25;color:#fff;text-align:left;font:750 13px system-ui;cursor:pointer}#dw-match-channel-tray .dw-mct-card.active{border:2px solid #69bdf2;background:#16334a}#dw-match-channel-tray .dw-mct-card img{width:34px;height:34px;flex:none;object-fit:contain;border-radius:9px;background:#fff;padding:4px}#dw-match-channel-tray .dw-mct-name{overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}#dw-match-channel-tray .dw-mct-now{display:block;color:#78c7ff;font-size:9px;letter-spacing:.08em;margin-top:3px}@media(max-width:600px){#dw-match-channel-tray{left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));padding:10px}#dw-match-channel-tray .dw-mct-card{flex-basis:142px}}@media(max-height:480px){#dw-match-channel-tray{left:12px;right:12px;bottom:8px;padding:8px 10px}#dw-match-channel-tray .dw-mct-head{margin-bottom:6px}#dw-match-channel-tray .dw-mct-card{flex-basis:150px;padding:7px}}';
@@ -1198,23 +1207,27 @@ html.tv .card:focus{transform:scale(1.06);z-index:2}html.tv .card:focus .poster{
     let __dwTrayHideTimer = null;
     function __dwRevealMatchChannels(){
       const tray=document.getElementById('dw-match-channel-tray');
-      if(!tray||__dwMatchChannels.length<2)return;
+      const player=document.getElementById('playerPanel');
+      if(!tray||__dwMatchChannels.length<2||!player||player.style.display!=='block')return;
       tray.classList.remove('dw-mct-hidden');
       if(__dwTrayHideTimer)clearTimeout(__dwTrayHideTimer);
       __dwTrayHideTimer=setTimeout(()=>{
         const current=document.getElementById('dw-match-channel-tray');
         if(current)current.classList.add('dw-mct-hidden');
-      },9000);
+      },2600);
     }
-    // Re-open the channel strip on every meaningful remote, touch, keyboard,
-    // or mouse interaction, including after the user has dismissed it.
+    // Keep the stream controls usable: movement over the player itself must
+    // never summon the channel strip on top of pause/fullscreen controls.
     ['pointerdown','touchstart','keydown'].forEach(type=>{
       document.addEventListener(type,event=>{
-        if(event.target&&event.target.closest&&event.target.closest('#dw-match-channel-tray'))return;
+        if(event.target&&event.target.closest&&event.target.closest('#dw-match-channel-tray,#playerPanel'))return;
         __dwRevealMatchChannels();
       },{passive:true,capture:true});
     });
-    document.addEventListener('mousemove',()=>__dwRevealMatchChannels(),{passive:true});
+    document.addEventListener('mousemove',event=>{
+      if(event.target&&event.target.closest&&event.target.closest('#playerPanel,#dw-match-channel-tray'))return;
+      __dwRevealMatchChannels();
+    },{passive:true});
     async function processSignal(msg){try{if(msg.type==='play'&&typeof msg.url==='string'){if(desktop&&desktop.focus)desktop.focus(true);if(peer){peer.close();peer=null;}window.__dpBackup=(typeof msg.backupUrl==='string'&&msg.backupUrl.trim())?{url:msg.backupUrl.trim(),kind:msg.backupKind||'embed',title:(msg.title||'Media')+' · Backup',forTitle:msg.title||'Deeprowss media'}:null;window.__dpUsedBackup=false;playUrl(msg.url,msg.kind||'video',msg.title||'Deeprowss media');showMatchChannels(msg.channels,msg.url);syncBackupBtn();}
       else if(msg.type==='remote'){window.__dpPhonePaired=true;__dwRevealMatchChannels();remote(msg.command,msg.value,msg.text);}
       else if(msg.type==='hello'||msg.type==='ready'){window.__dpPhonePaired=true;reportState();}
