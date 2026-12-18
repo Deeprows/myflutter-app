@@ -1231,7 +1231,7 @@ html.tv .card:focus{transform:scale(1.06);z-index:2}html.tv .card:focus .poster{
       __dwRevealMatchChannels();
     },{passive:true});
     async function processSignal(msg){try{if(msg.type==='play'&&typeof msg.url==='string'){if(desktop&&desktop.focus)desktop.focus(true);if(peer){peer.close();peer=null;}window.__dpBackup=(typeof msg.backupUrl==='string'&&msg.backupUrl.trim())?{url:msg.backupUrl.trim(),kind:msg.backupKind||'embed',title:(msg.title||'Media')+' · Backup',forTitle:msg.title||'Deeprowss media'}:null;window.__dpUsedBackup=false;playUrl(msg.url,msg.kind||'video',msg.title||'Deeprowss media');showMatchChannels(msg.channels,msg.url);syncBackupBtn();}
-      else if(msg.type==='remote'){window.__dpPhonePaired=true;__dwRevealMatchChannels();remote(msg.command,msg.value,msg.text);}
+      else if(msg.type==='remote'){window.__dpPhonePaired=true;remote(msg.command,msg.value,msg.text);}
       else if(msg.type==='hello'||msg.type==='ready'){window.__dpPhonePaired=true;reportState();}
       else if(msg.type==='offer'){clearMedia();peer=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]});peer.ontrack=e=>{video.srcObject=e.streams[0];video.muted=false;video.defaultMuted=false;video.volume=1;video.style.display='block';frame.style.display='none';panel.style.display='block';join.style.display='none';markMode();video.play().catch(()=>say('Mirroring video. Press Play once on the receiver to enable audio autoplay.'));showControls();};peer.onicecandidate=e=>{if(e.candidate)send({type:'candidate',candidate:e.candidate.toJSON()});};peer.onconnectionstatechange=()=>{if(peer.connectionState==='connected'){say('Screen mirroring connected');report('Screen mirroring connected');}if(['failed','disconnected'].includes(peer.connectionState))say('Video connection interrupted');};await peer.setRemoteDescription({type:msg.sdpType||'offer',sdp:msg.sdp});while(pendingCandidates.length)await peer.addIceCandidate(pendingCandidates.shift());const answer=await peer.createAnswer();await peer.setLocalDescription(answer);send({type:'answer',sdp:answer.sdp,sdpType:answer.type});}
       else if(msg.type==='candidate'){if(peer&&peer.remoteDescription)await peer.addIceCandidate(msg.candidate);else pendingCandidates.push(msg.candidate);}}
@@ -1256,8 +1256,8 @@ html.tv .card:focus{transform:scale(1.06);z-index:2}html.tv .card:focus .poster{
     const routeName=()=>{const h=location.hash.replace('#','');return views[h]?h:'landing';};
     let pairingBusy=false;
     async function ensurePairing(){if(pairingBusy||relayActive||(socket&&socket.readyState===WebSocket.OPEN))return;pairingBusy=true;try{await createPairing();}finally{pairingBusy=false;}}
-    function closePlayer(){if(panel.style.display!=='block')return;const m=document.body.dataset.mode;if(m==='connect')remote('stop');else clearMedia();document.body.classList.remove('fixture-streaming');panel.style.display='none';join.style.display='block';}
-    function route(){closePlayer();const n=routeName();setView(n);window.dispatchEvent(new CustomEvent('deeprowss:view',{detail:{name:n}}));if(n==='connect')ensurePairing();}
+    function closePlayer(){clearMatchChannels();if(panel.style.display!=='block')return;const m=document.body.dataset.mode;if(m==='connect')remote('stop');else clearMedia();document.body.classList.remove('fixture-streaming');panel.style.display='none';join.style.display='block';}
+    function route(){clearMatchChannels();closePlayer();const n=routeName();setView(n);window.dispatchEvent(new CustomEvent('deeprowss:view',{detail:{name:n}}));if(n==='connect')ensurePairing();}
     function go(n){if(routeName()===n){route();return;}location.hash=n;}
     window.addEventListener('hashchange',route);
     document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.go)));
