@@ -22,13 +22,14 @@ class MatchoraChannel {
   });
 
   factory MatchoraChannel.fromJson(Map raw) => MatchoraChannel(
-    name: (raw['name'] ?? 'Unnamed channel').toString().trim(),
-    url: (raw['embed_url'] ?? '').toString().trim(),
+    name: (raw['name'] ?? raw['label'] ?? raw['title'] ?? 'Unnamed channel').toString().trim(),
+    url: (raw['embed_url'] ?? raw['embedUrl'] ?? raw['url'] ??
+        raw['stream_url'] ?? raw['player_url'] ?? '').toString().trim(),
     country: (raw['country'] ?? '').toString().trim(),
-    language: (raw['lang'] ?? '').toString().trim(),
+    language: (raw['lang'] ?? raw['language'] ?? '').toString().trim(),
     quality: (raw['quality'] ?? '').toString().trim(),
-    playing: raw['playing'] == true,
-    dead: raw['dead'] == true,
+    playing: raw['playing'] == true || raw['isPrimary'] == true,
+    dead: raw['dead'] == true || raw['available'] == false,
     referer: (raw['referer'] ?? '').toString().trim().isEmpty
         ? null
         : raw['referer'].toString().trim(),
