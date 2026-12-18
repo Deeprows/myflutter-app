@@ -137,7 +137,7 @@ class _PlayerScreenState extends State<PlayerScreen>
   String _displayChannelName(String value) {
     var name = value.trim();
     final providerPrefix = RegExp(
-      r'^\\s*(?:(?:abisnews|sportsguru)\\s*[·|:–—-]*\\s*)+',
+      r'^\s*(?:(?:abisnews|sportsguru)\s*[·|:–—-]*\s*)+',
       caseSensitive: false,
     );
     name = name.replaceFirst(providerPrefix, '').trim();
