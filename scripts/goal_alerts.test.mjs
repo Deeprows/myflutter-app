@@ -28,8 +28,8 @@ assert.equal(fx.every((f) => f.goalPush), true);
 // Every valid fixture (including one without manual stream URLs) is active
 // inside the match window.
 assert.equal(activeGoalFixtures(fx, KICK - 20 * MIN).length, 0);
-assert.equal(activeGoalFixtures(fx, KICK - 10 * MIN).length, 1);
-assert.equal(activeGoalFixtures(fx, KICK + 100 * MIN).length, 1);
+assert.equal(activeGoalFixtures(fx, KICK - 10 * MIN).length, 2);
+assert.equal(activeGoalFixtures(fx, KICK + 100 * MIN).length, 2);
 assert.equal(activeGoalFixtures(fx, KICK + 200 * MIN).length, 0);
 
 // ESPN parsing + matching (home/away flipped in the feed)
