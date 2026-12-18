@@ -1,3 +1,5 @@
+import 'matchora_event.dart';
+
 class BasketballGame {
   final String id;
   final String home;
@@ -11,6 +13,7 @@ class BasketballGame {
   final String awayBadge;
   final String embedUrl;
   final int channelCount;
+  final List<MatchoraChannel> channels;
   final bool live;
   final bool finished;
 
@@ -27,6 +30,7 @@ class BasketballGame {
     required this.awayBadge,
     required this.embedUrl,
     required this.channelCount,
+    this.channels = const [],
     required this.live,
     required this.finished,
   });
@@ -44,6 +48,30 @@ class BasketballGame {
     final kickoff = kickoffRaw is num
         ? kickoffRaw.toInt()
         : (DateTime.tryParse(value('kickoff'))?.millisecondsSinceEpoch ?? 0) ~/ 1000;
+    final channelRows = raw['channels'] is List
+        ? raw['channels'] as List
+        : raw['streams'] is List
+            ? raw['streams'] as List
+            : raw['sources'] is List
+                ? raw['sources'] as List
+                : const [];
+    final channels = <MatchoraChannel>[];
+    final seen = <String>{};
+    for (final item in channelRows) {
+      final channel = item is Map
+          ? MatchoraChannel.fromJson(item)
+          : item is String
+              ? MatchoraChannel(name: 'Alternative channel ${channels.length + 1}', url: item.trim())
+              : null;
+      if (channel != null && channel.url.isNotEmpty &&
+          !channel.dead && seen.add(channel.url)) {
+        channels.add(channel);
+      }
+    }
+    final countRaw = raw['channel_count'];
+    final channelCount = countRaw is num
+        ? countRaw.toInt()
+        : int.tryParse(value('channel_count')) ?? channels.length;
     return BasketballGame(
       id: value('id'),
       home: value('home'),
@@ -56,11 +84,9 @@ class BasketballGame {
       homeBadge: value('home_badge'),
       awayBadge: value('away_badge'),
       embedUrl: value('embed_url'),
-      channelCount: raw['channel_count'] is num
-          ? (raw['channel_count'] as num).toInt()
-          : int.tryParse(value('channel_count')) ?? 0,
+      channelCount: channelCount,
+      channels: channels,
       live: live,
       finished: finished,
     );
-  }
-}
+  }}
