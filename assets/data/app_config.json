@@ -19,9 +19,9 @@
     ]
   },
   "update": {
-    "apkUrl": "https://github.com/Deeprows/myflutter-app/releases/download/v1.3.13/Deeprowss-v1.3.13.apk",
-    "version": "v1.3.13",
-    "notes": "Update to the latest Deeprowss version to enjoy the newest features and keep live football working. Older versions will no longer display live football matches, so download the update now."
+    "apkUrl": "https://github.com/Deeprows/myflutter-app/releases/download/v1.3.15/Deeprowss-v1.3.15.apk",
+    "version": "v1.3.15",
+    "notes": "Deeprowss v1.3.15 is available. Update now to get the latest features and improvements."
   },
   "chat": {
     "enabled": false,
@@ -48,11 +48,11 @@
   },
   "downloads": {
     "_help": "Download Apps page. auto = newest GitHub release file (mobile uses update.apkUrl). Set a key to a full https link to override it, or to off to show Coming soon.",
-    "mobile": "https://github.com/Deeprows/myflutter-app/releases/download/v1.3.13/Deeprowss-v1.3.13.apk",
-    "androidTv": "https://github.com/Deeprows/myflutter-app/releases/download/v1.3.11/Deeprowss-Android-TV.apk",
-    "webos": "https://github.com/Deeprows/myflutter-app/releases/download/v1.3.11/Deeprowss-LG-webOS.ipk",
+    "mobile": "https://github.com/Deeprows/myflutter-app/releases/download/v1.3.15/Deeprowss-v1.3.15.apk",
+    "androidTv": "https://github.com/Deeprows/myflutter-app/releases/download/v1.3.15/Deeprowss-Android-TV.apk",
+    "webos": "https://github.com/Deeprows/myflutter-app/releases/download/v1.3.15/Deeprowss-LG-webOS.ipk",
     "tizen": "off",
-    "windows": "https://github.com/Deeprows/myflutter-app/releases/download/v1.3.11/Deeprowss-Windows-Setup.exe",
+    "windows": "https://github.com/Deeprows/myflutter-app/releases/download/v1.3.15/Deeprowss-Windows-Setup.exe",
     "windowsPortable": "off"
   },
   "tmdb": {
