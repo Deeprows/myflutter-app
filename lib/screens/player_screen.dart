@@ -724,12 +724,26 @@ class _PlayerScreenState extends State<PlayerScreen>
   /// Web embeds cannot be sent as a link (the sheet then offers mirroring).
   CastTarget _castTarget() {
     final st = _stream;
+    final alternatives = <CastTarget>[];
+    final seen = <String>{(st.url ?? '').trim()};
+    for (final entry in _entries) {
+      final candidate = entry.url.trim();
+      if (candidate.isEmpty || !seen.add(candidate)) continue;
+      alternatives.add(CastTarget(
+        title: entry.name,
+        url: candidate,
+        kind: StreamResolver.kindOfUrl(candidate),
+        referer: entry.ref,
+        userAgent: entry.ua,
+      ));
+    }
     return CastTarget(
       title: widget.title,
       url: st.kind == StreamKind.invalid ? null : st.url,
       kind: st.kind,
       referer: _referers[_srcIdx],
       userAgent: _agents[_srcIdx],
+      streams: alternatives,
     );
   }
 
