@@ -1,11 +1,11 @@
 {
   "enabled": true,
   "id": "App Update",
-  "title": "Deeprowss v1.3.13 Update",
-  "message": "Update to the latest Deeprowss version to enjoy the newest features and keep live football working. Older versions will no longer display live football matches, so download the update now.",
+  "title": "Deeprowss v1.3.15 Update",
+  "message": "Deeprowss v1.3.15 is available. Update now to get the latest features and improvements.",
   "popup": true,
   "button_text": "Download Now",
-  "button_url": "https://github.com/Deeprows/myflutter-app/releases/download/v1.3.13/Deeprowss-v1.3.13.apk",
+  "button_url": "https://github.com/Deeprows/myflutter-app/releases/download/v1.3.15/Deeprowss-v1.3.15.apk",
   "ok_text": "Later",
   "expires": ""
 }
