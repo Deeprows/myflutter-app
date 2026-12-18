@@ -1079,7 +1079,6 @@ html.tv .card:focus{transform:scale(1.06);z-index:2}html.tv .card:focus .poster{
       if(dbl){fire('dblclick','MouseEvent');if(el===video||el===frame)enterFullscreen();}   // double click on the picture = full screen
     }
     function remote(command,value,text){
-      if(['pause','playpause','up','down','left','right','enter','select','ok'].includes(command))__dwRevealMatchChannels();
       const mode=mediaMode();
       if(desktop&&desktop.focus&&command!=='hello'&&command!=='state')desktop.focus(false); // restore the window if it is minimised
       if(command==='backupstream'&&backupReady()){switchToBackup('Switched to backup');reportState();showControls();return;}
@@ -1091,7 +1090,7 @@ html.tv .card:focus{transform:scale(1.06);z-index:2}html.tv .card:focus .poster{
         case 'up':case 'down':case 'left':case 'right':navKey(command);reportState();return;
         case 'cursor':cursorMove(text);return;   // touchpad movement must not cover the video controls
         case 'pause':__dwRevealMatchChannels();setPlaying(false);showControls();reportState();return;
-        case 'playpause':__dwRevealMatchChannels();setPlaying(!isPlayingNow());showControls();reportState();return;
+        case 'playpause':{const wasPlaying=isPlayingNow();if(wasPlaying)__dwRevealMatchChannels();setPlaying(!wasPlaying);showControls();reportState();return;}
         case 'enter':case 'select':case 'ok':
           if(cur.on){cursorClick();reportState();return;}   // cursor visible: OK clicks where the cursor is
           if(panel.style.display==='block'&&mode==='iframe'&&embedClickable()){embedTap();iframePaused=embedStarted?!iframePaused:false;embedStarted=true;showControls();} // OK = a click on the player
@@ -1204,7 +1203,7 @@ html.tv .card:focus{transform:scale(1.06);z-index:2}html.tv .card:focus .poster{
         tray.querySelectorAll('.dw-mct-now').forEach(x=>x.remove());
         const name=button.querySelector('.dw-mct-name');if(name){const badge=document.createElement('small');badge.className='dw-mct-now';badge.textContent='NOW PLAYING';name.appendChild(badge);}
       }));
-      __dwRevealMatchChannels();
+      tray.classList.add('dw-mct-hidden');
     }
     let __dwTrayHideTimer = null;
     function __dwRevealMatchChannels(){
@@ -1216,20 +1215,10 @@ html.tv .card:focus{transform:scale(1.06);z-index:2}html.tv .card:focus .poster{
       __dwTrayHideTimer=setTimeout(()=>{
         const current=document.getElementById('dw-match-channel-tray');
         if(current)current.classList.add('dw-mct-hidden');
-      },2600);
+      },7000);
     }
-    // Keep the stream controls usable: movement over the player itself must
-    // never summon the channel strip on top of pause/fullscreen controls.
-    ['pointerdown','touchstart','keydown'].forEach(type=>{
-      document.addEventListener(type,event=>{
-        if(event.target&&event.target.closest&&event.target.closest('#dw-match-channel-tray,#playerPanel'))return;
-        __dwRevealMatchChannels();
-      },{passive:true,capture:true});
-    });
-    document.addEventListener('mousemove',event=>{
-      if(event.target&&event.target.closest&&event.target.closest('#playerPanel,#dw-match-channel-tray'))return;
-      __dwRevealMatchChannels();
-    },{passive:true});
+    // Do not bind channel visibility to global mouse, touch, or keyboard
+    // activity. The strip is opened only by an explicit pause action.
     async function processSignal(msg){try{if(msg.type==='play'&&typeof msg.url==='string'){if(desktop&&desktop.focus)desktop.focus(true);if(peer){peer.close();peer=null;}window.__dpBackup=(typeof msg.backupUrl==='string'&&msg.backupUrl.trim())?{url:msg.backupUrl.trim(),kind:msg.backupKind||'embed',title:(msg.title||'Media')+' · Backup',forTitle:msg.title||'Deeprowss media'}:null;window.__dpUsedBackup=false;playUrl(msg.url,msg.kind||'video',msg.title||'Deeprowss media');showMatchChannels(msg.channels,msg.url);syncBackupBtn();}
       else if(msg.type==='remote'){window.__dpPhonePaired=true;remote(msg.command,msg.value,msg.text);}
       else if(msg.type==='hello'||msg.type==='ready'){window.__dpPhonePaired=true;reportState();}
