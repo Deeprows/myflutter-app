@@ -89,4 +89,5 @@ class BasketballGame {
       live: live,
       finished: finished,
     );
-  }}
+  }
+}
