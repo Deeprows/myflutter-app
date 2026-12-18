@@ -47,6 +47,7 @@ class _LiveScreenState extends State<LiveScreen> {
   List<Fixture> _fixtures = const [];
   List<MatchoraEvent> _matchoraEvents = const [];
   List<MatchoraEvent> _sportsguruEvents = const [];
+  List<MatchoraEvent> _abisnewsEvents = const [];
   bool _loading = true;
   _Filter _filter = _Filter.all;
   TickerData _ticker = TickerData.empty;
@@ -215,12 +216,15 @@ class _LiveScreenState extends State<LiveScreen> {
     final id = remote ? ++_reqId : 0;
 
     final list = await feed.loadFixtures(remote: remote);
+    await ApiEndpoints.instance.init();
     final results = await Future.wait([
       feed.loadMatchoraSchedule(remote: true),
       feed.loadSportsguruSchedule(fixtures: list, remote: true),
+      feed.loadAbisnewsSchedule(fixtures: list, remote: true),
     ]);
     final matchoraEvents = results[0] as List<MatchoraEvent>;
     final sportsguruEvents = results[1] as List<MatchoraEvent>;
+    final abisnewsEvents = results[2] as List<MatchoraEvent>;
 
     if (!mounted) return;
     if (!remote && _fresh) return;
@@ -249,6 +253,7 @@ class _LiveScreenState extends State<LiveScreen> {
       _fixtures = list;
       _matchoraEvents = matchoraEvents;
       _sportsguruEvents = sportsguruEvents;
+      _abisnewsEvents = abisnewsEvents;
       _loading = false;
       _sig = _signature(DateTime.now());
     });
@@ -363,14 +368,58 @@ class _LiveScreenState extends State<LiveScreen> {
     return candidates.first;
   }
 
+  MatchoraEvent? _abisnewsFor(Fixture fixture) {
+    String norm(String value) {
+      var name = value.toLowerCase().trim();
+      const accents = {
+        'á':'a','à':'a','â':'a','ä':'a','ã':'a','é':'e','è':'e','ê':'e',
+        'ë':'e','í':'i','ì':'i','î':'i','ï':'i','ó':'o','ò':'o','ô':'o',
+        'ö':'o','õ':'o','ú':'u','ù':'u','û':'u','ü':'u','ñ':'n','ç':'c',
+        'ý':'y','ÿ':'y',
+      };
+      accents.forEach((from, to) => name = name.replaceAll(from, to));
+      name = name
+          .replaceAll(RegExp(r'\\b(?:football club|soccer club|fc|cf|afc|sc|ac|as|rcd|cd|club)\\b'), ' ')
+          .replaceAll(RegExp(r'[^a-z0-9]'), '');
+      const aliases = {
+        'intermilan':'inter',
+        'internazionale':'inter',
+        'bayernmunchen':'bayernmunich',
+        'bayernmunich':'bayernmunich',
+        'manchesterunited':'manutd',
+        'manchesterutd':'manutd',
+        'manutd':'manutd',
+        'manchestercity':'mancity',
+        'parissaintgermain':'psg',
+        'tottenhamhotspur':'tottenham',
+        'wolves':'wolverhampton',
+        'wolverhamptonwanderers':'wolverhampton',
+      };
+      return aliases[name] ?? name;
+    }
+    final home = norm(fixture.home), away = norm(fixture.away);
+    final candidates = _abisnewsEvents.where((event) {
+      final eh = norm(event.home), ea = norm(event.away);
+      final delta = (event.kickoff * 1000 -
+          fixture.kickoff.millisecondsSinceEpoch).abs();
+      return delta <= const Duration(hours: 24).inMilliseconds &&
+          ((eh == home && ea == away) || (eh == away && ea == home));
+    }).toList()
+      ..sort((a, b) => b.channels.length.compareTo(a.channels.length));
+    return candidates.isEmpty ? null : candidates.first;
+  }
+
   void _open(Fixture f) {
     final matchora = _matchoraFor(f);
     final sportsguru = _sportsguruFor(f);
+    final abisnews = _abisnewsFor(f);
     final matchoraChannels = matchora?.channels ?? const <MatchoraChannel>[];
     final sportsguruChannels = sportsguru?.channels ?? const <MatchoraChannel>[];
+    final abisnewsChannels = abisnews?.channels ?? const <MatchoraChannel>[];
     final allMatchChannels = <MatchoraChannel>[
       ...matchoraChannels,
       ...sportsguruChannels,
+      ...abisnewsChannels,
     ];
     final manualStreams = f.manualStreams;
     final firstUrl = allMatchChannels.isNotEmpty
@@ -460,7 +509,8 @@ class _LiveScreenState extends State<LiveScreen> {
                 now: n,
                 score: scores[f.id],
                 matchoraCount: (_matchoraFor(f)?.channels.length ?? 0) +
-                    (_sportsguruFor(f)?.channels.length ?? 0),
+                    (_sportsguruFor(f)?.channels.length ?? 0) +
+                    (_abisnewsFor(f)?.channels.length ?? 0),
                 manualCount: f.manualStreams.length,
                 showSourcePills: false,
                 onTap: () => _open(f),
