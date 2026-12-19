@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/widgets.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -64,7 +66,7 @@ class ApiProviderConfig {
 /// Remote API directory. Edit assets/data/api_endpoints.json to change URLs,
 /// switch providers, and add providers using an adapter already supported by
 /// the installed app. The last valid file is cached for offline use.
-class ApiEndpoints {
+class ApiEndpoints with WidgetsBindingObserver {
   ApiEndpoints._();
   static final ApiEndpoints instance = ApiEndpoints._();
 
@@ -75,8 +77,20 @@ class ApiEndpoints {
   Map<String, dynamic> _data = const {};
   bool _loading = false;
   DateTime? _lastFetch;
+  bool _observing = false;
+
+  /// Re-fetch the provider directory when the app returns to the foreground.
+  /// The cached directory remains available immediately while the refresh runs.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(init());
+  }
 
   Future<void> init({bool force = false}) async {
+    if (!_observing) {
+      _observing = true;
+      WidgetsBinding.instance.addObserver(this);
+    }
     if (_loading) return;
     _loading = true;
     try {
