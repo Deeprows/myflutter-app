@@ -79,11 +79,14 @@ class ApiEndpoints with WidgetsBindingObserver {
   DateTime? _lastFetch;
   bool _observing = false;
 
+  /// Notifies screens/services after a new valid cloud directory is applied.
+  final ValueNotifier<int> changed = ValueNotifier<int>(0);
+
   /// Re-fetch the provider directory when the app returns to the foreground.
   /// The cached directory remains available immediately while the refresh runs.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) unawaited(init());
+    if (state == AppLifecycleState.resumed) unawaited(init(force: true));
   }
 
   Future<void> init({bool force = false}) async {
@@ -100,7 +103,7 @@ class ApiEndpoints with WidgetsBindingObserver {
       final last = _lastFetch;
       if (!force &&
           last != null &&
-          DateTime.now().difference(last) < const Duration(minutes: 5)) {
+          DateTime.now().difference(last) < const Duration(minutes: 1)) {
         return;
       }
       _lastFetch = DateTime.now();
@@ -127,6 +130,7 @@ class ApiEndpoints with WidgetsBindingObserver {
       final value = jsonDecode(source);
       if (value is! Map) return false;
       _data = Map<String, dynamic>.from(value);
+      changed.value++;
       return true;
     } catch (_) {
       return false;
