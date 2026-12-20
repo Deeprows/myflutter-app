@@ -270,5 +270,21 @@
     "awayLogo": "492",
     "goalPush": true,
     "manualStreams": []
+  },
+  {
+    "id": "18",
+    "home": "Al Nassr",
+    "away": "Al Kholood",
+    "league": "Saudi Super Cup",
+    "kickoff": "2026-12-20T17:00:00+01:00",
+    "duration": 130,
+    "url": "https://filemoon.org/en/E1x3AEa63yk6/embed",
+    "altUrl": "",
+    "altUrl2": "",
+    "altUrl3": "",
+    "homeLogo": "",
+    "awayLogo": "",
+    "goalPush": true,
+    "manualStreams": []
   }
 ]
