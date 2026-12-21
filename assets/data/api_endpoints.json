@@ -145,7 +145,7 @@
       "adapter": "matchoraReplays",
       "responseFormat": "matchora-replays-v1",
       "url": "https://matchora.st/api/v1/replays",
-      "enabled": true,
+      "enabled": false,
       "priority": 10,
       "refreshMinutes": 5
     },
