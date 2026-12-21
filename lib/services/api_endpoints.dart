@@ -241,6 +241,9 @@ class ApiEndpoints with WidgetsBindingObserver {
   String get matchoraScheduleUrl => providerUrl('matchora_schedule',
       _url('matchora', 'scheduleUrl',
           'https://matchora.st/api/v1/schedule?watchable=1'));
+  String get matchoraBasketballScheduleUrl =>
+      _url('matchora', 'basketballScheduleUrl',
+          'https://matchora.st/api/v1/schedule?watchable=1');
   String get matchoraReplaysBase =>
       _url('matchora', 'replaysBase', 'https://matchora.st')
           .replaceAll(RegExp(r'/+$'), '');
