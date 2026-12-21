@@ -173,19 +173,19 @@
       "refreshMinutes": 2
     },
     {
-      "id": "cdnlivetv_channels",
-      "name": "CDN Live TV Channels",
-      "category": "tv",
-      "adapter": "matchoraChannels",
-      "responseFormat": "cdnlivetv-channels-v1",
-      "url": "https://api.cdnlivetv.is/api/v1/events/sports/?user=cdnlivetv&plan=free",
-      "enabled": true,
-      "priority": 15,
-      "refreshMinutes": 30
-    }
+  "id": "cdnlivetv_channels",
+  "name": "CDN Live TV Channels",
+  "category": "tv",
+  "adapter": "matchoraChannels",
+  "responseFormat": "cdnlivetv-channels-v1",
+  "url": "https://api.cdnlivetv.is/api/v1/events/sports/?user=cdnlivetv&plan=free",
+  "enabled": true,
+  "priority": 15,
+  "refreshMinutes": 30
+}
   ],
   "sportsguru": {
-    "enabled": true,
+    "enabled": false,
     "scheduleUrl": "https://sportsguru.st/api/schedule",
     "referer": "https://sportsguru.st/"
   },
