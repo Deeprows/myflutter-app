@@ -100,7 +100,7 @@
       "adapter": "matchoraSchedule",
       "responseFormat": "matchora-schedule-v1",
       "url": "https://matchora.st/api/v1/schedule?watchable=1",
-      "enabled": true,
+      "enabled": false,
       "priority": 10,
       "refreshMinutes": 2
     },
