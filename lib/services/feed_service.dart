@@ -413,7 +413,7 @@ class FeedService {
   /// Mirrors the Basketball page on deeprowss.pages.dev: read the shared
   /// Matchora schedule provider and keep only events whose sport is Basketball.
   Future<List<BasketballGame>> loadBasketballGames({bool remote = false}) async {
-    if (!ApiEndpoints.instance.matchoraScheduleEnabled) return const [];
+    if (!ApiEndpoints.instance.matchoraBasketballEnabled) return const [];
     final prefs = await SharedPreferences.getInstance();
     final cachedAt = prefs.getInt(_basketballCacheAtKey) ?? 0;
     final fresh = DateTime.now().millisecondsSinceEpoch - cachedAt <
