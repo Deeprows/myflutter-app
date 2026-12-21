@@ -421,7 +421,7 @@ class FeedService {
     if (remote && !fresh) {
       try {
         final response = await _getFresh(
-          _matchoraScheduleUrl,
+          ApiEndpoints.instance.matchoraBasketballScheduleUrl,
           timeout: const Duration(seconds: 20),
         );
         if (response.statusCode == 200 && response.bodyBytes.isNotEmpty) {
@@ -505,12 +505,18 @@ class FeedService {
   }
 
   List<MatchoraEvent> _parseMatchoraSchedule(dynamic payload) {
-    if (payload is! Map || payload['events'] is! List) return const [];
-    return (payload['events'] as List)
+    // Matchora schedule/live endpoints return {events:[...]}; the
+    // /events/{id} endpoint returns one event object directly.
+    final rows = payload is Map && payload['events'] is List
+        ? payload['events'] as List
+        : payload is Map && payload['home'] != null
+            ? <dynamic>[payload]
+            : const <dynamic>[];
+    return rows
         .whereType<Map>()
         .map(MatchoraEvent.fromJson)
-        .where((event) => event.home.isNotEmpty &&
-            event.channels.isNotEmpty)
+        .where((event) =>
+            event.home.isNotEmpty && event.channels.isNotEmpty)
         .toList();
   }
   static const _sportsguruScheduleCacheKey = 'cache_sportsguru_schedule';
