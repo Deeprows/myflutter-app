@@ -167,7 +167,7 @@
       "adapter": "abisnewsSchedule",
       "responseFormat": "abisnews-central-v1",
       "url": "https://abisnews.com/api-central.php",
-      "enabled": false,
+      "enabled": true,
       "priority": 30,
       "refreshMinutes": 2
     }
@@ -178,7 +178,7 @@
     "referer": "https://sportsguru.st/"
   },
   "abisnews": {
-    "enabled": false,
+    "enabled": true,
     "scheduleUrl": "https://abisnews.com/api-central.php",
     "referer": "https://abisnews.com/"
   }
