@@ -170,6 +170,17 @@
       "enabled": true,
       "priority": 30,
       "refreshMinutes": 2
+    },
+    {
+      "id": "cdnlivetv_channels",
+      "name": "CDN Live TV Channels",
+      "category": "tv",
+      "adapter": "matchoraChannels",
+      "responseFormat": "cdnlivetv-channels-v1",
+      "url": "https://api.cdnlivetv.is/api/v1/channels/?user=cdnlivetv&plan=free",
+      "enabled": true,
+      "priority": 15,
+      "refreshMinutes": 30
     }
   ],
   "sportsguru": {
