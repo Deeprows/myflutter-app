@@ -569,12 +569,23 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
         (Icons.person_rounded, Icons.person_rounded, 'Profile'.tr),
         (Icons.search_rounded, Icons.search_rounded, 'Search'.tr),
       ]);
-    } else {
+    } else if (widget.liveOnly) {
+      // Dedicated Live Events entry point keeps its existing tab order.
       items.addAll([
         (Icons.home_rounded, Icons.home_rounded, 'Home'),
         (Icons.live_tv_rounded, Icons.live_tv_rounded, 'TV channels'),
         (Icons.movie_rounded, Icons.movie_rounded, 'Movies'),
         (Icons.sports_basketball_rounded, Icons.sports_basketball_rounded, 'Basketball'),
+        (Icons.forum_rounded, Icons.forum_rounded, 'Thread'.tr),
+        (Icons.search_rounded, Icons.search_rounded, 'Search'.tr),
+      ]);
+    } else {
+      // Main app tab order must match _order: Home, Basketball, TV, Movies, Thread, Search.
+      items.addAll([
+        (Icons.home_rounded, Icons.home_rounded, 'Home'),
+        (Icons.sports_basketball_rounded, Icons.sports_basketball_rounded, 'Basketball'),
+        (Icons.live_tv_rounded, Icons.live_tv_rounded, 'TV channels'),
+        (Icons.movie_rounded, Icons.movie_rounded, 'Movies'),
         (Icons.forum_rounded, Icons.forum_rounded, 'Thread'.tr),
         (Icons.search_rounded, Icons.search_rounded, 'Search'.tr),
       ]);
