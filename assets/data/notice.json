@@ -2,10 +2,10 @@
   "enabled": true,
   "id": "App Update",
   "title": "Deeprowss v1.3.15 Update",
-  "message": "Deeprowss v1.3.15 is available. Update now to get the latest features and improvements.",
+  "message": "Basketball is temporarily unavailable and will return in the next app update. You can still watch them on the PC & Android tv versions. Thank you for your patience!",
   "popup": true,
-  "button_text": "Download Now",
-  "button_url": "https://github.com/Deeprows/myflutter-app/releases/download/v1.3.15/Deeprowss-v1.3.15.apk",
-  "ok_text": "Later",
+  "button_text": "",
+  "button_url": "",
+  "ok_text": "I understand",
   "expires": ""
 }
