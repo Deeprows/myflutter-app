@@ -234,6 +234,10 @@ class ApiEndpoints with WidgetsBindingObserver {
   bool get matchoraScheduleEnabled =>
       _enabled('matchora', 'scheduleEnabled', true) &&
       (provider('matchora_schedule')?.enabled ?? true);
+
+  /// Basketball reads the shared Matchora schedule independently of football fixtures.
+  bool get matchoraBasketballEnabled =>
+      _enabled('matchora', 'basketballEnabled', true);
   String get matchoraScheduleUrl => providerUrl('matchora_schedule',
       _url('matchora', 'scheduleUrl',
           'https://matchora.st/api/v1/schedule?watchable=1'));
