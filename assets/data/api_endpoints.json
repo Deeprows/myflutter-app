@@ -15,8 +15,8 @@
   "matchora": {
     "channelsEnabled": true,
     "channelsUrl": "https://matchora.st/api/v1/channels",
-    "scheduleEnabled": false,
-    "scheduleUrl": "https://matchora.st/api/v1/schedule?watchable=1",
+    "scheduleEnabled": true,
+    "scheduleUrl": "https://matchora.st/api/v1/live",
     "replaysBase": "https://matchora.st",
     "referer": "https://matchora.st/",
     "basketballEnabled": true
@@ -100,7 +100,7 @@
       "category": "fixtures",
       "adapter": "matchoraSchedule",
       "responseFormat": "matchora-schedule-v1",
-      "url": "https://matchora.st/api/v1/schedule?watchable=1",
+      "url": "https://matchora.st/api/v1/live",
       "enabled": false,
       "priority": 10,
       "refreshMinutes": 2
