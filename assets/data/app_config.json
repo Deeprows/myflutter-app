@@ -33,7 +33,7 @@
     "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard"
   },
   "player": {
-    "origin": "https://www.footballlive.online/"
+    "origin": "https://footbolive.online"
   },
   "share": {
     "message": "Get Deeprowss - live football, highlights, TV and movies",
