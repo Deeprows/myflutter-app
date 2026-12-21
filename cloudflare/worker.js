@@ -112,6 +112,7 @@ export default {
       return res;
     }
 
+    if (url.pathname === "/flyembed/matches" && request.method === "GET") return flyembedMatches(request, env, ctx);
     if(url.pathname.startsWith('/public/data/'))return publicRepoData(request,env,url);
     if(url.pathname.startsWith('/public/releases/'))return publicReleaseAsset(request,env,url);
     if(url.pathname.startsWith('/receiver/'))return receiverAccess(request,env,url,ctx);
@@ -180,6 +181,54 @@ export default {
     }, 404);
   },
 };
+
+
+// ------------------------------------------------------------- FlyEmbed NBA feed
+// Converts FlyEmbed's matches schema to the BasketballGame schema used by
+// the installed app. This keeps the app binary unchanged.
+async function flyembedMatches(request, env, ctx) {
+  const upstreamUrl = "https://flyembed-panel.pages.dev/flyembed/matches";
+  try {
+    const upstream = await fetch(upstreamUrl, {
+      headers: { "accept": "application/json", "user-agent": "deeprowss-feed-worker" },
+      cf: { cacheTtl: 30 },
+    });
+    if (!upstream.ok) return json({ error: "FlyEmbed upstream unavailable", upstream: upstream.status }, 502);
+    const payload = await upstream.json();
+    const rows = Array.isArray(payload) ? payload : (Array.isArray(payload?.matches) ? payload.matches : []);
+    const matches = rows.map((raw) => {
+      if (!raw || typeof raw !== "object") return null;
+      const home = String(raw.teamOne || "").trim();
+      const away = String(raw.teamTwo || "").trim();
+      const date = String(raw.date || "").trim();
+      const time = String(raw.time || "").trim();
+      const embedUrl = String(raw.iframeUrl || "").trim();
+      if (!home || !away || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time) || !/^https?:\/\//i.test(embedUrl)) return null;
+      return {
+        id: String(raw.id || ""),
+        sport: "Basketball",
+        league: String(raw.league || "NBA"),
+        home,
+        away,
+        kickoff: date + "T" + time + ":00",
+        home_badge: String(raw.teamOneLogo || ""),
+        away_badge: String(raw.teamTwoLogo || ""),
+        embed_url: embedUrl,
+        channel_count: 1,
+        channels: [{ name: "FlyEmbed", url: embedUrl }],
+        status: "",
+        live: false,
+        finished: false,
+      };
+    }).filter(Boolean);
+    const headers = new Headers(CORS);
+    headers.set("content-type", "application/json; charset=utf-8");
+    headers.set("cache-control", "public, max-age=30, s-maxage=30");
+    return new Response(JSON.stringify({ matches }), { status: 200, headers });
+  } catch (e) {
+    return json({ error: "FlyEmbed feed proxy failed", detail: String(e?.message || e).slice(0, 160) }, 502);
+  }
+}
 
 // ------------------------------------------------------------- QR cast relay
 // D1-backed signalling only. Video/audio stays peer-to-peer via WebRTC.
