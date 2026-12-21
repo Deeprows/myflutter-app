@@ -13,9 +13,9 @@
     "url": "https://raw.githubusercontent.com/Deeprows/myflutter-app/main/assets/data/tv.json"
   },
   "matchora": {
-    "channelsEnabled": true,
+    "channelsEnabled": false,
     "channelsUrl": "https://matchora.st/api/v1/channels",
-    "scheduleEnabled": true,
+    "scheduleEnabled": false,
     "scheduleUrl": "https://matchora.st/api/v1/events/2494153",
     "replaysBase": "https://matchora.st",
     "referer": "https://matchora.st/",
@@ -30,7 +30,7 @@
     "hideNsfw": true
   },
   "embedMe": {
-    "enabled": true,
+    "enabled": false,
     "gamesUrl": "https://embedme.st/api/v1/games.php?limit=100",
     "referer": "https://embedme.st/"
   },
@@ -91,7 +91,7 @@
       "adapter": "matchoraChannels",
       "responseFormat": "matchora-channels-v1",
       "url": "https://matchora.st/api/v1/channels",
-      "enabled": true,
+      "enabled": false,
       "priority": 10,
       "refreshMinutes": 30
     },
@@ -102,7 +102,7 @@
       "adapter": "matchoraSchedule",
       "responseFormat": "matchora-schedule-v1",
       "url": "https://matchora.st/api/v1/events/2494153",
-      "enabled": true,
+      "enabled": false,
       "priority": 10,
       "refreshMinutes": 2
     },
@@ -146,7 +146,7 @@
       "adapter": "matchoraReplays",
       "responseFormat": "matchora-replays-v1",
       "url": "https://matchora.st/api/v1/replays",
-      "enabled": false,
+      "enabled": true,
       "priority": 10,
       "refreshMinutes": 5
     },
@@ -168,7 +168,7 @@
       "adapter": "abisnewsSchedule",
       "responseFormat": "abisnews-central-v1",
       "url": "https://abisnews.com/api-central.php",
-      "enabled": true,
+      "enabled": false,
       "priority": 30,
       "refreshMinutes": 2
     },
@@ -190,7 +190,7 @@
     "referer": "https://sportsguru.st/"
   },
   "abisnews": {
-    "enabled": true,
+    "enabled": false,
     "scheduleUrl": "https://abisnews.com/api-central.php",
     "referer": "https://abisnews.com/"
   }
