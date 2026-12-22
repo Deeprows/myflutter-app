@@ -30,7 +30,7 @@
     "hideNsfw": true
   },
   "embedMe": {
-    "enabled": false,
+    "enabled": true,
     "gamesUrl": "https://embedme.st/api/v1/games.php?limit=100",
     "referer": "https://embedme.st/"
   },
@@ -124,7 +124,7 @@
       "adapter": "embedMeGames",
       "responseFormat": "embedme-games-v1",
       "url": "https://embedme.st/api/v1/games.php?limit=100",
-      "enabled": false,
+      "enabled": true,
       "priority": 20,
       "refreshMinutes": 2
     },
@@ -185,7 +185,7 @@
     }
   ],
   "sportsguru": {
-    "enabled": false,
+    "enabled": true,
     "scheduleUrl": "https://sportsguru.st/api/schedule",
     "referer": "https://sportsguru.st/"
   },
