@@ -20,7 +20,7 @@
     "replaysBase": "https://matchora.st",
     "referer": "https://matchora.st/",
     "basketballEnabled": true,
-    "basketballScheduleUrl": "https://deeprowss-feed.deeprows.workers.dev/flyembed/matches"
+    "basketballScheduleUrl": "https://matchora.st/api/v1/schedule?watchable=1"
   },
   "iptvNexus": {
     "enabled": true,
