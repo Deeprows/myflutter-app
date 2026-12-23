@@ -6,6 +6,10 @@ import 'package:webview_flutter/webview_flutter.dart';
 
 import '../config.dart';
 import '../services/auth_service.dart';
+import '../services/feed_service.dart';
+import '../services/api_endpoints.dart';
+import '../models/fixture.dart';
+import '../models/matchora_event.dart';
 import '../theme/app_theme.dart';
 
 const String _adminEmail = 'deeprows@gmail.com';
@@ -17,16 +21,26 @@ class _AdminSection {
   final IconData icon;
   final Color tint;
   final String Function(String base, String token) url;
+  final bool native;
   const _AdminSection({
     required this.title,
     required this.subtitle,
     required this.icon,
     required this.tint,
     required this.url,
+    this.native = false,
   });
 }
 
 final List<_AdminSection> _sections = [
+  _AdminSection(
+    title: 'Manage match channels',
+    subtitle: 'Review API streams and hide or restore channels for every Deeprowss APK user.',
+    icon: Icons.playlist_remove_rounded,
+    tint: const Color(0xFFB48CFF),
+    native: true,
+    url: (b, t) => '',
+  ),
   _AdminSection(
     title: 'User management',
     subtitle: 'Find fans, ban or unban, review reports and publish weekly winners.',
@@ -310,6 +324,213 @@ class _AdminPageScreenState extends State<AdminPageScreen> {
           : (_web == null || (_loading && _progress == 0))
               ? const Center(child: CircularProgressIndicator())
               : SafeArea(top: false, child: WebViewWidget(controller: _web!)),
+    );
+  }
+}
+
+
+class _AdminChannel {
+  final Fixture fixture;
+  final MatchoraChannel channel;
+  const _AdminChannel(this.fixture, this.channel);
+}
+
+class AdminMatchChannelsScreen extends StatefulWidget {
+  const AdminMatchChannelsScreen({super.key});
+  @override
+  State<AdminMatchChannelsScreen> createState() => _AdminMatchChannelsScreenState();
+}
+
+class _AdminMatchChannelsScreenState extends State<AdminMatchChannelsScreen> {
+  final FeedService _feed = FeedService();
+  final Map<String, Set<String>> _hidden = {};
+  List<Fixture> _fixtures = const [];
+  List<_AdminChannel> _channels = const [];
+  String? _token, _error;
+  bool _loading = true;
+  String _query = '';
+
+  String _norm(String s) => s.toLowerCase()
+      .replaceAll(RegExp(r'\\b(?:football club|soccer club|fc|cf|afc|sc|ac|club)\\b'), '')
+      .replaceAll(RegExp(r'[^a-z0-9]'), '');
+
+  MatchoraEvent? _eventFor(Fixture f, List<MatchoraEvent> events) {
+    final h = _norm(f.home), a = _norm(f.away);
+    final candidates = events.where((e) {
+      final eh = _norm(e.home), ea = _norm(e.away);
+      final t = e.kickoff > 1000000000000 ? e.kickoff : e.kickoff * 1000;
+      return eh.isNotEmpty && ea.isNotEmpty &&
+          ((eh == h && ea == a) || (eh == a && ea == h)) &&
+          (t - f.kickoff.millisecondsSinceEpoch).abs() < const Duration(hours: 24).inMilliseconds;
+    }).toList()..sort((x,y) => y.channels.length.compareTo(x.channels.length));
+    return candidates.isEmpty ? null : candidates.first;
+  }
+
+  Future<void> _load() async {
+    setState(() { _loading = true; _error = null; });
+    try {
+      final token = await _createAdminSession();
+      await ApiEndpoints.instance.init();
+      final fixtures = await _feed.loadFixtures(remote: true);
+      final results = await Future.wait([
+        _feed.loadMatchoraSchedule(remote: true),
+        _feed.loadSportsguruSchedule(fixtures: fixtures, remote: true),
+        _feed.loadAbisnewsSchedule(fixtures: fixtures, remote: true),
+      ]);
+      final events = <MatchoraEvent>[
+        ...(results[0] as List<MatchoraEvent>),
+        ...(results[1] as List<MatchoraEvent>),
+        ...(results[2] as List<MatchoraEvent>),
+      ];
+      final rows = <_AdminChannel>[];
+      for (final f in fixtures) {
+        final event = _eventFor(f, events);
+        if (event == null) continue;
+        final seen = <String>{};
+        for (final c in event.channels) {
+          if (seen.add(c.url)) rows.add(_AdminChannel(f, c));
+        }
+      }
+      if (!mounted) return;
+      setState(() { _token = token; _fixtures = fixtures; _channels = rows; _loading = false; });
+      await _loadHidden();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() { _error = e.toString().replaceFirst('Exception: ', ''); _loading = false; });
+    }
+  }
+
+  Future<void> _loadHidden() async {
+    final token = _token;
+    if (token == null) return;
+    final map = <String, Set<String>>{};
+    for (final f in _fixtures) {
+      try {
+        final uri = Uri.parse('${AppConfig.feedBase}/fan/match-hidden-channels')
+            .replace(queryParameters: {'match_key': f.id});
+        final response = await http.get(uri, headers: {'authorization': 'Bearer $token'})
+            .timeout(const Duration(seconds: 12));
+        if (response.statusCode == 200) {
+          final data = jsonDecode(response.body);
+          if (data is Map && data['hidden_urls'] is List) {
+            map[f.id] = (data['hidden_urls'] as List).map((e) => e.toString()).toSet();
+          }
+        }
+      } catch (_) {}
+    }
+    if (mounted) setState(() { _hidden
+      ..clear()
+      ..addAll(map); });
+  }
+
+  Future<void> _setHidden(_AdminChannel row, bool hide) async {
+    final token = _token;
+    if (token == null) return;
+    final response = await http.post(
+      Uri.parse('${AppConfig.feedBase}/fan/admin/match-channel'),
+      headers: {'content-type':'application/json','authorization':'Bearer $token'},
+      body: jsonEncode({
+        'match_key': row.fixture.id,
+        'channel_url': row.channel.url,
+        'channel_name': row.channel.name,
+        'action': hide ? 'hide' : 'restore',
+      }),
+    ).timeout(const Duration(seconds: 15));
+    final data = jsonDecode(response.body);
+    if (response.statusCode != 200 || data is! Map || data['ok'] != true) {
+      throw Exception(data is Map ? data['error'] ?? 'Could not update channel' : 'Could not update channel');
+    }
+    if (!mounted) return;
+    setState(() {
+      final set = _hidden.putIfAbsent(row.fixture.id, () => <String>{});
+      if (hide) { set.add(row.channel.url); } else { set.remove(row.channel.url); }
+    });
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(hide ? 'Channel hidden for all Deeprowss APK users.' : 'Channel restored for all Deeprowss APK users.'),
+    ));
+  }
+
+  @override
+  void initState() { super.initState(); _load(); }
+
+  @override
+  Widget build(BuildContext context) {
+    final filtered = _channels.where((r) =>
+      ('${r.fixture.title} ${r.fixture.league} ${r.channel.name}')
+        .toLowerCase().contains(_query.toLowerCase())).toList();
+    final grouped = <String, List<_AdminChannel>>{};
+    for (final r in filtered) { grouped.putIfAbsent(r.fixture.id, () => []).add(r); }
+    return Scaffold(
+      backgroundColor: Ui.bg,
+      appBar: AppBar(
+        backgroundColor: Ui.panel,
+        title: const Text('Manage match channels'),
+        actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh_rounded))],
+      ),
+      body: _loading ? const Center(child: CircularProgressIndicator())
+        : _error != null ? Center(child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text(_error!, textAlign: TextAlign.center, style: TextStyle(color: Ui.text)),
+              const SizedBox(height: 12),
+              FilledButton.icon(onPressed: _load, icon: const Icon(Icons.refresh), label: const Text('Try again')),
+            ]),
+          ))
+        : Column(children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+              child: TextField(
+                onChanged: (v) => setState(() => _query = v),
+                style: TextStyle(color: Ui.text),
+                decoration: InputDecoration(
+                  hintText: 'Search matches or channels',
+                  prefixIcon: const Icon(Icons.search),
+                  filled: true, fillColor: Ui.card,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
+              child: Text('All API channels are visible by default. Hiding affects only this match in the Deeprowss APK.',
+                style: TextStyle(color: Ui.muted, fontSize: 12)),
+            ),
+            Expanded(child: filtered.isEmpty
+              ? Center(child: Text('No API channels found for the loaded fixtures.', style: TextStyle(color: Ui.muted)))
+              : ListView(
+                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
+                  children: grouped.entries.map((entry) {
+                    final match = entry.value.first.fixture;
+                    final hiddenCount = entry.value.where((r) => _hidden[match.id]?.contains(r.channel.url) == true).length;
+                    return Card(
+                      color: Ui.card,
+                      margin: const EdgeInsets.only(bottom: 10),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: Ui.line)),
+                      child: ExpansionTile(
+                        initiallyExpanded: grouped.length == 1,
+                        iconColor: Ui.text, collapsedIconColor: Ui.muted,
+                        title: Text(match.title, style: TextStyle(color: Ui.text, fontWeight: FontWeight.w800)),
+                        subtitle: Text('${entry.value.length} channels • $hiddenCount hidden', style: TextStyle(color: Ui.muted, fontSize: 12)),
+                        children: entry.value.map((r) {
+                          final hidden = _hidden[match.id]?.contains(r.channel.url) == true;
+                          return ListTile(
+                            dense: true,
+                            title: Text(r.channel.name, style: TextStyle(color: Ui.text, fontWeight: FontWeight.w700)),
+                            subtitle: Text(Uri.tryParse(r.channel.url)?.host ?? '', style: TextStyle(color: Ui.muted, fontSize: 11)),
+                            trailing: TextButton(
+                              onPressed: () async {
+                                try { await _setHidden(r, !hidden); }
+                                catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()))); }
+                              },
+                              child: Text(hidden ? 'RESTORE' : 'HIDE', style: TextStyle(color: hidden ? Ui.green : Ui.red, fontWeight: FontWeight.w900)),
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                    );
+                  }).toList(),
+                )),
+          ]),
     );
   }
 }
