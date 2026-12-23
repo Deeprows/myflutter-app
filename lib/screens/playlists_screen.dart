@@ -198,7 +198,15 @@ class _PlaylistEntriesScreenState extends State<PlaylistEntriesScreen> {
                             onTap: () =>
                                 Navigator.of(context).push(MaterialPageRoute<void>(
                               builder: (_) => PlayerScreen(
-                                  title: e.name, url: e.url, isLive: true),
+                                title: e.name,
+                                url: e.url,
+                                isLive: true,
+                                // Use per-entry M3U options when present. Otherwise
+                                // use the playlist host as the stream referer.
+                                referer: e.referer ??
+                                    Uri.parse(widget.playlist.url).origin,
+                                userAgent: e.userAgent,
+                              ),
                             )),
                           );
                         },
