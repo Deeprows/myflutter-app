@@ -558,7 +558,7 @@ class _PlayerScreenState extends State<PlayerScreen>
   /// Opens the current source in Mozilla GeckoView. Android only; all other
   /// Deeprowss clients continue using their existing playback engine.
   Future<void> _openInGeckoView({bool automatic = false}) async {
-    if (!defaultTargetPlatform == TargetPlatform.android || _openingGeckoView) return;
+    if (defaultTargetPlatform != TargetPlatform.android || _openingGeckoView) return;
     _openingGeckoView = true;
     _usingGeckoView = true;
     _wc.runJavaScript(_videosJs('v.pause()')).catchError((_) {});
@@ -587,7 +587,7 @@ class _PlayerScreenState extends State<PlayerScreen>
   }
 
   void _autoOpenGeckoView() {
-    if (!Platform.isAndroid ||
+    if (defaultTargetPlatform != TargetPlatform.android ||
         _geckoFallbackAttempted ||
         _openingGeckoView ||
         _stream.kind == StreamKind.invalid) return;
@@ -928,7 +928,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (Platform.isAndroid)
+                    if (defaultTargetPlatform == TargetPlatform.android)
                       _RoundButton(
                         icon: Icons.public_rounded,
                         onTap: () => _openInGeckoView(),
@@ -1363,7 +1363,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                   ),
                 ),
                 if (widget.movie != null) _watchLaterButton(widget.movie!),
-                if (Platform.isAndroid)
+                if (defaultTargetPlatform == TargetPlatform.android)
                   IconButton(
                     tooltip: 'Open in GeckoView',
                     onPressed: () => _openInGeckoView(),
