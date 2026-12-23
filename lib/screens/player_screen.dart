@@ -285,6 +285,7 @@ class _PlayerScreenState extends State<PlayerScreen>
   bool _usingGeckoView = false;
   bool _settled = false;
   bool _pageLoading = true;
+  bool _waitingForEmbedFrame = false;
   bool _streamReady = false;
   bool _landscape = false;
   bool _showLandscapeStreamPicker = true;
@@ -362,6 +363,12 @@ class _PlayerScreenState extends State<PlayerScreen>
       ..setBackgroundColor(Colors.black)
       ..setUserAgent(AppConfig.userAgent)
       ..addJavaScriptChannel('DwPlayer', onMessageReceived: (m) {
+        if (m.message == 'embed-loaded' && mounted) {
+          setState(() {
+            _waitingForEmbedFrame = false;
+            _pageLoading = false;
+          });
+        }
         if (m.message == 'playing' && mounted) {
           setState(() {
             _streamReady = true;
@@ -530,6 +537,7 @@ class _PlayerScreenState extends State<PlayerScreen>
         // Cross-origin / inaccessible pages remain covered during navigation.
       }
     }
+    if (_waitingForEmbedFrame) return;
     if (mounted) setState(() => _pageLoading = false);
   }
 
@@ -553,6 +561,7 @@ class _PlayerScreenState extends State<PlayerScreen>
       _error = false;
       _settled = false;
       _pageLoading = true;
+      _waitingForEmbedFrame = false;
       _streamReady = false;
     });
     if (s.kind == StreamKind.invalid) {
@@ -586,13 +595,34 @@ class _PlayerScreenState extends State<PlayerScreen>
           'allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen></iframe></body></html>',
           baseUrl: AppConfig.embedOrigin,
         );
-      } else if (_embedMode == 0 && await _loadCleanEmbed(s.url)) {
-        // Shown as a cleaned top-level page; nothing else to do.
+      } else if (_embedMode == 0) {
+        final loaded = await _loadCleanEmbed(s.url);
+        if (!loaded && _isMatchoraSource(_srcIdx)) {
+          if (mounted) {
+            setState(() {
+              _error = true;
+              _pageLoading = false;
+              _streamReady = false;
+            });
+          }
+          return; // Do not fall back to Matchora's promotional landing page.
+        }
+        if (!loaded) {
+          final src = const HtmlEscape(HtmlEscapeMode.attribute).convert(s.url);
+          _waitingForEmbedFrame = true;
+          await _wc.loadHtmlString(
+            '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"></head>'
+            '<body style="margin:0;background:#000"><iframe src="$src" onload="DwPlayer.postMessage(\'embed-loaded\')" style="position:fixed;inset:0;width:100%;height:100%;border:0" '
+            'allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen></iframe></body></html>',
+            baseUrl: _embedBase(s.url, RemoteConfig.instance.embedPageOrigin),
+          );
+        }
       } else if (_embedMode <= 2) {
         final src = const HtmlEscape(HtmlEscapeMode.attribute).convert(s.url);
+        _waitingForEmbedFrame = true;
         await _wc.loadHtmlString(
           '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"></head>'
-          '<body style="margin:0;background:#000"><iframe src="$src" style="position:fixed;inset:0;width:100%;height:100%;border:0" '
+          '<body style="margin:0;background:#000"><iframe src="$src" onload="DwPlayer.postMessage(\'embed-loaded\')" style="position:fixed;inset:0;width:100%;height:100%;border:0" '
           'allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen></iframe></body></html>',
           baseUrl: _embedBase(
               s.url,
