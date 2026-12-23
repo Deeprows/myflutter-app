@@ -59,5 +59,34 @@
     "enabled": true,
     "apiKey": "",
     "language": "en-US"
+  },
+  "bottomBar": {
+    "_help": "Bottom navigation items. Set enabled=false to hide an item without rebuilding the app. The array order controls the visible order. IDs: home, basketball, tv, movies, thread, search.",
+    "items": [
+      {
+        "id": "home",
+        "enabled": true
+      },
+      {
+        "id": "basketball",
+        "enabled": true
+      },
+      {
+        "id": "tv",
+        "enabled": true
+      },
+      {
+        "id": "movies",
+        "enabled": true
+      },
+      {
+        "id": "thread",
+        "enabled": true
+      },
+      {
+        "id": "search",
+        "enabled": true
+      }
+    ]
   }
 }
