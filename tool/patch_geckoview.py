@@ -28,9 +28,12 @@ root_gradle.write_text(s, encoding="utf-8")
 g = app_gradle.read_text(encoding="utf-8")
 dependency = 'implementation("org.mozilla.geckoview:geckoview:162.0.20261214154921")'
 if dependency not in g:
-    if "dependencies {" not in g:
-        sys.exit("Could not find dependencies block in app/build.gradle.kts")
-    g = g.replace("dependencies {", "dependencies {\n    " + dependency, 1)
+    if "dependencies {" in g:
+        g = g.replace("dependencies {", "dependencies {\n    " + dependency, 1)
+    else:
+        # Flutter 3.50+ templates may omit an explicit dependencies block.
+        # Add one rather than aborting the entire Android APK build.
+        g = g.rstrip() + "\n\ndependencies {\n    " + dependency + "\n}\n"
 g = re.sub(r"JavaVersion\.VERSION_(?:1_8|11)", "JavaVersion.VERSION_17", g)
 app_gradle.write_text(g, encoding="utf-8")
 
