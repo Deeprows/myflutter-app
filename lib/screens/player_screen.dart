@@ -727,8 +727,26 @@ class _PlayerScreenState extends State<PlayerScreen>
 
   // ---------------------------------------------------------------- actions
 
+  bool _isMatchoraSource(int index) {
+    if (index < 0 || index >= _sources.length) return false;
+    final url = _sources[index].trim();
+    return widget.matchoraChannels.any((channel) => channel.url.trim() == url);
+  }
+
   void _switchSource() {
-    setState(() => _srcIdx = (_srcIdx + 1) % _sources.length);
+    // Failure recovery should try the fixture's own/other configured sources
+    // first. Matchora channels remain available in the channel list, but are
+    // never pulled in automatically as the next source after a playback error.
+    final candidates = <int>[
+      for (var i = 0; i < _sources.length; i++)
+        if (i != _srcIdx && !_isMatchoraSource(i)) i,
+    ];
+    if (candidates.isEmpty) return;
+    final next = candidates.firstWhere(
+      (i) => i > _srcIdx,
+      orElse: () => candidates.first,
+    );
+    setState(() => _srcIdx = next);
     _embedMode = AppConfig.cleanEmbedFirst ? 0 : 1;
     _start();
   }
