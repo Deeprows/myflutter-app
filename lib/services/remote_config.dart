@@ -146,6 +146,24 @@ class RemoteConfig with WidgetsBindingObserver {
 
   String _base(String v) => v.replaceAll(RegExp(r'/+$'), '');
 
+  // --------------------------------------------------------- bottom bar
+
+  /// IDs enabled in the remotely editable bottom navigation. Order in the
+  /// JSON is the visible order. Unknown IDs are ignored by the shell.
+  List<String> get bottomBarItems {
+    final raw = _section('bottomBar')['items'];
+    if (raw is! List) {
+      return const ['home', 'basketball', 'tv', 'movies', 'thread', 'search'];
+    }
+    return raw.whereType<Map>()
+        .where((item) => item['enabled'] != false)
+        .map((item) => (item['id'] ?? '').toString().trim().toLowerCase())
+        .where((id) => const {
+          'home', 'basketball', 'tv', 'movies', 'thread', 'search'
+        }.contains(id))
+        .toList();
+  }
+
   // ----------------------------------------------------------------- ads
 
   bool get adsEnabled => _bool('ads', 'enabled', true);
