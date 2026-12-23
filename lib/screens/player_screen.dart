@@ -1023,9 +1023,6 @@ class _PlayerScreenState extends State<PlayerScreen>
         ),
         const SizedBox(width: 8),
         _IconAction(
-            icon: Icons.refresh_rounded, tooltip: 'Reload', onTap: _reload),
-        const SizedBox(width: 8),
-        _IconAction(
             icon: Icons.screen_rotation_rounded,
             tooltip: 'Rotate',
             onTap: _toggleLandscape),
@@ -1368,12 +1365,6 @@ class _PlayerScreenState extends State<PlayerScreen>
           ),
           const SizedBox(width: 6),
           _IconAction(
-            icon: Icons.refresh_rounded,
-            tooltip: 'Reload player',
-            onTap: _reload,
-          ),
-          const SizedBox(width: 6),
-          _IconAction(
             icon: Icons.fullscreen_rounded,
             tooltip: 'Full screen',
             onTap: _toggleLandscape,
@@ -1694,7 +1685,6 @@ class _ErrorOverlay extends StatelessWidget {
               FilledButton.icon(
                 onPressed: onRetry,
                 style: FilledButton.styleFrom(backgroundColor: Ui.red),
-                icon: const Icon(Icons.refresh_rounded, size: 18),
                 label: const Text('Retry'),
               ),
               if (hasAlt)
