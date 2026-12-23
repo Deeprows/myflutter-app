@@ -24,7 +24,7 @@ class ReplayService {
       if (query != null && query.trim().isNotEmpty) 'q': query.trim(),
       if (before != null && before.isNotEmpty) 'before': before,
     };
-    return Uri.parse('$base/api/v1/replays')
+    return Uri.parse(endpoint)
         .replace(queryParameters: q.isEmpty ? null : q);
   }
 
