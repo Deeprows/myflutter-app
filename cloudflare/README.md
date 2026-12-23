@@ -126,6 +126,23 @@ The receiver-only subscription flow is tied to that
 receiver's stored device ID; include this ID in manual WhatsApp payment
 messages so the admin can activate the correct EXE / Android TV.
 
+## Android APK match-channel moderation
+
+The Deeprowss Android APK reads `GET /fan/match-hidden-channels?match_key=<fixture-id>`
+when opening a match. By default the endpoint returns no hidden channels, so all
+provider channels remain visible. The in-app Admin Hub adds **Manage match
+channels**, available only in the Android APK and only to the verified
+`deeprows@gmail.com` Google account. Hide/restore actions use the existing
+15-minute admin session and are stored in the Worker D1 database.
+
+The Worker creates `fan_hidden_match_channels` automatically when
+`fanInit` runs; no manual SQL migration is needed. After updating
+`cloudflare/worker.js` in GitHub, deploy that file to the existing
+`deeprowss-feed.deeprows.workers.dev` Worker in Cloudflare (Workers & Pages
+→ Deeprowss Worker → Edit code → paste the current file → Deploy). The APK
+build contains the matching Android-only client filter. Windows and browser
+receiver clients do not call this endpoint and are unaffected.
+
 ## Telegram access notifications
 
 The Worker can send private Telegram alerts when someone:
