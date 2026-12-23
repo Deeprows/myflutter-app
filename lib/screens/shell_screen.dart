@@ -25,6 +25,7 @@ import '../services/notice_service.dart';
 import '../services/manual_ad_service.dart';
 import '../services/subscription_service.dart';
 import '../services/push_service.dart';
+import '../services/remote_config.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_drawer.dart';
 import '../widgets/brand_tag.dart';
