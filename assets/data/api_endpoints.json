@@ -15,11 +15,11 @@
   "matchora": {
     "channelsEnabled": false,
     "channelsUrl": "https://matchora.st/api/v1/channels",
-    "scheduleEnabled": false,
+    "scheduleEnabled": true,
     "scheduleUrl": "https://matchora.st/api/v1/live",
     "replaysBase": "https://matchora.st",
     "referer": "https://matchora.st/",
-    "basketballEnabled": false,
+    "basketballEnabled": true,
     "basketballScheduleUrl": "https://matchora.st/api/v1/schedule?watchable=1"
   },
   "iptvNexus": {
@@ -102,7 +102,7 @@
       "adapter": "matchoraSchedule",
       "responseFormat": "matchora-schedule-v1",
       "url": "https://matchora.st/api/v1/live",
-      "enabled": false,
+      "enabled": true,
       "priority": 10,
       "refreshMinutes": 2
     },
@@ -146,7 +146,7 @@
       "adapter": "matchoraReplays",
       "responseFormat": "matchora-replays-v1",
       "url": "https://matchora.st/api/v1/replays",
-      "enabled": false,
+      "enabled": true,
       "priority": 10,
       "refreshMinutes": 5
     },
