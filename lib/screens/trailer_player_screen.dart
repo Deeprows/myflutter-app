@@ -283,10 +283,6 @@ function nudge() {
                   CastButton(
                     target: () => CastTarget(title: widget.title),
                   ),
-                  IconButton(
-                      tooltip: 'Reload trailer',
-                      onPressed: _reload,
-                      icon: Icon(Icons.refresh_rounded)),
                 ],
               ),
         body: Stack(
@@ -335,7 +331,6 @@ function nudge() {
                                   SizedBox(height: 10),
                                   FilledButton.icon(
                                     onPressed: _loadTrailer,
-                                    icon: Icon(Icons.refresh_rounded),
                                     label: Text('Try again'.tr),
                                   ),
                                 ],
