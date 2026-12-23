@@ -10,8 +10,8 @@
     "altUrl": "https://abisnews.com/hls-embed.php?url=https%3A%2F%2Fhls.st%2Findia%2F492b97b610ca71b81758cf922c2909cf&title=Al-Ahli%20vs%20Al%20Nassr&channel=DAZN%20DE%20DE",
     "altUrl2": "https://abisnews.com/abc82.php?p=3",
     "altUrl3": "",
-    "homeLogo": "",
-    "awayLogo": "",
+    "homeLogo": "https://media.api-sports.io/football/teams/293.png",
+    "awayLogo": "https://media.api-sports.io/football/teams/292.png",
     "goalPush": true,
     "manualStreams": []
   }
