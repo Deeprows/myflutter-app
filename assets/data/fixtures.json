@@ -1,21 +1,5 @@
 [
   {
-    "id": "4",
-    "home": "Inter",
-    "away": "Lazio",
-    "league": "Super Cup",
-    "kickoff": "2026-12-22T21:00:00+01:00",
-    "duration": 130,
-    "url": "",
-    "altUrl": "",
-    "altUrl2": "",
-    "altUrl3": "",
-    "homeLogo": "505",
-    "awayLogo": "487",
-    "goalPush": true,
-    "manualStreams": []
-  },
-  {
     "id": "5",
     "home": "Al Nassr",
     "away": "Al Ahli",
