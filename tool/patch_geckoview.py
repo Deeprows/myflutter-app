@@ -17,10 +17,12 @@ if not main_files:
 repo_url = "https://maven.mozilla.org/maven2/"
 s = settings.read_text(encoding="utf-8")
 if repo_url not in s:
-    marker = "repositories {"
-    if marker not in s:
+    scope = s.find("dependencyResolutionManagement")
+    marker_at = s.find("repositories {", scope)
+    if scope < 0 or marker_at < 0:
         sys.exit("Could not find dependencyResolutionManagement repositories in settings.gradle.kts")
-    s = s.replace(marker, marker + f'\n        maven {{ url = uri("{repo_url}") }}', 1)
+    marker_end = marker_at + len("repositories {")
+    s = s[:marker_end] + f'\n        maven {{ url = uri("{repo_url}") }}' + s[marker_end:]
 settings.write_text(s, encoding="utf-8")
 
 g = app_gradle.read_text(encoding="utf-8")
