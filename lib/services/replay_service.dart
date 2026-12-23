@@ -15,10 +15,10 @@ class ReplayService {
   static const _cacheKey = 'cache_replays';
   static const _timeout = Duration(seconds: 12);
 
-  bool get enabled => AppConfig.replaysBase.trim().isNotEmpty;
+  bool get enabled => ApiEndpoints.instance.matchoraReplaysEnabled;
 
   Uri _uri({String? date, String? query, String? before}) {
-    final base = AppConfig.replaysBase.replaceFirst(RegExp(r'/+$'), '');
+    final endpoint = ApiEndpoints.instance.matchoraReplaysUrl;
     final q = <String, String>{
       if (date != null && date.isNotEmpty) 'date': date,
       if (query != null && query.trim().isNotEmpty) 'q': query.trim(),
