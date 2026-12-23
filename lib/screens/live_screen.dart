@@ -479,6 +479,8 @@ class _LiveScreenState extends State<LiveScreen> {
       ...matchoraChannels,
       ...sportsguruChannels,
       ...abisnewsChannels,
+      if (f.id.startsWith('flyembed:') && f.url.trim().isNotEmpty)
+        MatchoraChannel(name: 'FlyEmbed', url: f.url),
     ];
     var visibleMatchChannels = allMatchChannels;
     // The moderation contract is intentionally consumed by the Android Deeprowss
