@@ -85,6 +85,9 @@ jobs:
       - name: Patch MainActivity
         run: python3 tool/patch_main_activity.py
 
+      - name: Add GeckoView fallback engine
+        run: python3 tool/patch_geckoview.py
+
       - name: Patch background playback
         run: python3 tool/patch_background_playback.py
 
