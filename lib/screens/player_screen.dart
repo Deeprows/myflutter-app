@@ -357,7 +357,6 @@ class _PlayerScreenState extends State<PlayerScreen>
           if (_attempt < 2) {
             _start(attempt: _attempt + 1);
           } else {
-            _autoOpenGeckoView();
           }
         }
       })
@@ -375,7 +374,6 @@ class _PlayerScreenState extends State<PlayerScreen>
         onWebResourceError: (e) {
           if (e.isForMainFrame == true && mounted) {
             setState(() => _error = true);
-            _autoOpenGeckoView();
           }
         },
         onNavigationRequest: _onNavigation,
@@ -397,7 +395,13 @@ class _PlayerScreenState extends State<PlayerScreen>
     Settings.floatingPlayer().then((v) {
       if (mounted) setState(() => _pipEnabled = v);
     });
-    _start();
+    // Android uses GeckoView as the primary engine. The Flutter WebView stays
+    // configured as the fallback when GeckoView exits or reports a load error.
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      _openInGeckoView(automatic: true);
+    } else {
+      _start();
+    }
 
     final movie = widget.movie;
     if (movie != null) MovieLibrary.instance.addToHistory(movie);
@@ -439,9 +443,10 @@ class _PlayerScreenState extends State<PlayerScreen>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (_usingGeckoView) {
       if (state == AppLifecycleState.resumed) {
+        // GeckoView closed (load failure, crash, or user selected WebView).
         _usingGeckoView = false;
-        _start();
         _geckoFallbackAttempted = true;
+        _start();
       }
       return;
     }
@@ -482,7 +487,6 @@ class _PlayerScreenState extends State<PlayerScreen>
 
   Future<void> _start({int attempt = 0}) async {
     _attempt = attempt;
-    if (attempt == 0) _geckoFallbackAttempted = false;
     if (attempt == 0 &&
         StreamResolver.resolve(_sources[_srcIdx]).kind == StreamKind.embed &&
         !_sniffed.containsKey(StreamResolver.resolve(_sources[_srcIdx]).url)) {
@@ -550,7 +554,6 @@ class _PlayerScreenState extends State<PlayerScreen>
     } catch (_) {
       if (mounted) {
         setState(() => _error = true);
-        _autoOpenGeckoView();
       }
     }
   }
@@ -568,33 +571,26 @@ class _PlayerScreenState extends State<PlayerScreen>
         _sources[_srcIdx],
         title: widget.title,
       );
-      if (!opened) _usingGeckoView = false;
-      if (!opened && mounted && !automatic) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('GeckoView could not be opened.')),
-        );
+      if (!opened) {
+        _usingGeckoView = false;
+        if (mounted) _start();
+        if (mounted && !automatic) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('GeckoView could not be opened. Using WebView instead.')),
+          );
+        }
       }
     } catch (_) {
       _usingGeckoView = false;
+      if (mounted) _start();
       if (mounted && !automatic) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('GeckoView is unavailable on this device.')),
+          const SnackBar(content: Text('GeckoView is unavailable. Using WebView instead.')),
         );
       }
     } finally {
       _openingGeckoView = false;
     }
-  }
-
-  void _autoOpenGeckoView() {
-    if (defaultTargetPlatform != TargetPlatform.android ||
-        _geckoFallbackAttempted ||
-        _openingGeckoView ||
-        _stream.kind == StreamKind.invalid) return;
-    _geckoFallbackAttempted = true;
-    Future<void>.delayed(const Duration(milliseconds: 350), () {
-      if (mounted) _openInGeckoView(automatic: true);
-    });
   }
 
   /// Method 0. Downloads the embed page, removes ad-network scripts / frames
