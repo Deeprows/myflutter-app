@@ -1,10 +1,12 @@
 import 'dart:convert' show HtmlEscape, HtmlEscapeMode, utf8;
+import 'dart:io' show Platform;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show Factory;
 import 'package:flutter/gestures.dart' show EagerGestureRecognizer, OneSequenceGestureRecognizer;
 import '../services/pip_service.dart';
+import '../services/geckoview_service.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:wakelock_plus/wakelock_plus.dart';
@@ -271,6 +273,8 @@ class _PlayerScreenState extends State<PlayerScreen>
   }
 
   bool _error = false;
+  bool _geckoFallbackAttempted = false;
+  bool _openingGeckoView = false;
   bool _settled = false;
   bool _landscape = false;
   bool _showLandscapeStreamPicker = true;
@@ -349,11 +353,12 @@ class _PlayerScreenState extends State<PlayerScreen>
       ..setBackgroundColor(Colors.black)
       ..setUserAgent(AppConfig.userAgent)
       ..addJavaScriptChannel('DwPlayer', onMessageReceived: (m) {
-        if (m.message == 'fail' &&
-            _attempt < 2 &&
-            mounted &&
-            _stream.usesHtmlPlayer) {
-          _start(attempt: _attempt + 1);
+        if (m.message == 'fail' && mounted && _stream.usesHtmlPlayer) {
+          if (_attempt < 2) {
+            _start(attempt: _attempt + 1);
+          } else {
+            _autoOpenGeckoView();
+          }
         }
       })
       ..setNavigationDelegate(NavigationDelegate(
@@ -370,6 +375,7 @@ class _PlayerScreenState extends State<PlayerScreen>
         onWebResourceError: (e) {
           if (e.isForMainFrame == true && mounted) {
             setState(() => _error = true);
+            _autoOpenGeckoView();
           }
         },
         onNavigationRequest: _onNavigation,
@@ -468,6 +474,7 @@ class _PlayerScreenState extends State<PlayerScreen>
 
   Future<void> _start({int attempt = 0}) async {
     _attempt = attempt;
+    if (attempt == 0) _geckoFallbackAttempted = false;
     if (attempt == 0 &&
         StreamResolver.resolve(_sources[_srcIdx]).kind == StreamKind.embed &&
         !_sniffed.containsKey(StreamResolver.resolve(_sources[_srcIdx]).url)) {
@@ -533,8 +540,49 @@ class _PlayerScreenState extends State<PlayerScreen>
         await _wc.loadRequest(Uri.parse(s.url));
       }
     } catch (_) {
-      if (mounted) setState(() => _error = true);
+      if (mounted) {
+        setState(() => _error = true);
+        _autoOpenGeckoView();
+      }
     }
+  }
+
+  /// Opens the current source in Mozilla GeckoView. Android only; all other
+  /// Deeprowss clients continue using their existing playback engine.
+  Future<void> _openInGeckoView({bool automatic = false}) async {
+    if (!Platform.isAndroid || _openingGeckoView) return;
+    _openingGeckoView = true;
+    if (automatic) _geckoFallbackAttempted = true;
+    try {
+      final opened = await GeckoViewService.open(
+        _sources[_srcIdx],
+        title: widget.title,
+      );
+      if (!opened && mounted && !automatic) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('GeckoView could not be opened.')),
+        );
+      }
+    } catch (_) {
+      if (mounted && !automatic) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('GeckoView is unavailable on this device.')),
+        );
+      }
+    } finally {
+      _openingGeckoView = false;
+    }
+  }
+
+  void _autoOpenGeckoView() {
+    if (!Platform.isAndroid ||
+        _geckoFallbackAttempted ||
+        _openingGeckoView ||
+        _stream.kind == StreamKind.invalid) return;
+    _geckoFallbackAttempted = true;
+    Future<void>.delayed(const Duration(milliseconds: 350), () {
+      if (mounted) _openInGeckoView(automatic: true);
+    });
   }
 
   /// Method 0. Downloads the embed page, removes ad-network scripts / frames
@@ -868,6 +916,12 @@ class _PlayerScreenState extends State<PlayerScreen>
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    if (Platform.isAndroid)
+                      _RoundButton(
+                        icon: Icons.public_rounded,
+                        onTap: () => _openInGeckoView(),
+                      ),
+                    const SizedBox(width: 8),
                     Container(
                       margin: const EdgeInsets.only(right: 8),
                       decoration: const BoxDecoration(
@@ -1297,6 +1351,12 @@ class _PlayerScreenState extends State<PlayerScreen>
                   ),
                 ),
                 if (widget.movie != null) _watchLaterButton(widget.movie!),
+                if (Platform.isAndroid)
+                  IconButton(
+                    tooltip: 'Open in GeckoView',
+                    onPressed: () => _openInGeckoView(),
+                    icon: const Icon(Icons.public_rounded),
+                  ),
                 CastButton(
                   target: _castTarget,
                   onCastStarted: _onCastStarted,
