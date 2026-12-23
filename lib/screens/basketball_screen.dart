@@ -176,7 +176,7 @@ class _BasketballScreenState extends State<BasketballScreen> {
             const Text('Basketball',style:TextStyle(fontSize:21,fontWeight:FontWeight.w900)),const Spacer(),
             Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:7),decoration:BoxDecoration(color:Ui.card,borderRadius:BorderRadius.circular(20),border:Border.all(color:Ui.line)),
               child:Text('${_recent.length} games',style:TextStyle(color:Ui.muted,fontSize:11,fontWeight:FontWeight.w800))),
-            IconButton(onPressed:()=>_load(),icon:const Icon(Icons.refresh_rounded))])),
+            ])),
         SliverPadding(padding:const EdgeInsets.fromLTRB(16,12,16,30),sliver:SliverList(delegate:SliverChildListDelegate([
           Container(padding:const EdgeInsets.all(17),decoration:BoxDecoration(
             borderRadius:BorderRadius.circular(20),gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFF12334A),Color(0xFF101B2B),Color(0xFF111722)]),
