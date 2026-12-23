@@ -407,6 +407,93 @@ class FeedService {
     return result;
   }
 
+
+  static const _flyembedCacheKey = 'cache_flyembed_soccer_matches';
+  static const _flyembedCacheAtKey = 'cache_flyembed_soccer_matches_at';
+
+  /// Loads FlyEmbed's match catalogue, keeping soccer competitions only.
+  /// Non-soccer sports (including NBA and NCAAF) are deliberately excluded.
+  Future<List<Fixture>> loadFlyEmbedMatches({bool remote = false}) async {
+    if (!ApiEndpoints.instance.flyembedEnabled) return const [];
+    final prefs = await SharedPreferences.getInstance();
+    final cachedAt = prefs.getInt(_flyembedCacheAtKey) ?? 0;
+    final fresh = DateTime.now().millisecondsSinceEpoch - cachedAt <
+        const Duration(minutes: 2).inMilliseconds;
+    if (remote && !fresh) {
+      try {
+        final response = await _getFresh(
+          ApiEndpoints.instance.flyembedMatchesUrl,
+          timeout: const Duration(seconds: 20),
+        );
+        if (response.statusCode == 200 && response.bodyBytes.isNotEmpty) {
+          final body = utf8.decode(response.bodyBytes);
+          final decoded = jsonDecode(body);
+          final matches = _parseFlyEmbedMatches(decoded);
+          if (decoded is Map && decoded['matches'] is List) {
+            await prefs.setString(_flyembedCacheKey, body);
+            await prefs.setInt(_flyembedCacheAtKey,
+                DateTime.now().millisecondsSinceEpoch);
+            return matches;
+          }
+        }
+      } catch (_) {
+        // Retain the last successful catalogue while offline.
+      }
+    }
+    try {
+      final cached = prefs.getString(_flyembedCacheKey);
+      if (cached != null) return _parseFlyEmbedMatches(jsonDecode(cached));
+    } catch (_) {}
+    return const [];
+  }
+
+  bool _isFlyEmbedSoccer(Map raw) {
+    final sport = (raw['sport'] ?? raw['category'] ?? '')
+        .toString().toLowerCase().trim();
+    if (sport.isNotEmpty) {
+      return sport.contains('soccer') || sport.contains('football');
+    }
+    final league = (raw['league'] ?? '').toString().toLowerCase().trim();
+    return RegExp(
+      r'(premier|la liga|serie a|serie b|bundesliga|ligue 1|ligue 2|champions league|europa league|conference league|fa cup|efl|carabao|copa|world cup|worldcup|mls|saudi pro|pro league|super cup|eredivisie|primeira|scottish|championship|league one|league two|national league|afcon|africa cup|caf|uefa|fifa|euro 20|nations league|libertadores|sudamericana|j[ -]?league|k[ -]?league|a[ -]?league|egyptian|nigerian|turkish|greek|belgian|danish|swedish|norwegian|polish|croatian|serbian|romanian|swiss|austrian|czech|mexican|argentine|brazilian|indian super league|football|soccer|friendly|qualifying)',
+      caseSensitive: false,
+    ).hasMatch(league);
+  }
+
+  List<Fixture> _parseFlyEmbedMatches(dynamic payload) {
+    if (payload is! Map || payload['matches'] is! List) return const [];
+    final result = <Fixture>[];
+    for (final raw in (payload['matches'] as List).whereType<Map>()) {
+      if (!_isFlyEmbedSoccer(raw)) continue;
+      String value(String key) => (raw[key] ?? '').toString().trim();
+      final home = value('teamOne');
+      final away = value('teamTwo');
+      final id = value('id');
+      final stream = value('iframeUrl');
+      final date = value('date');
+      final time = value('time');
+      if (home.isEmpty || away.isEmpty || stream.isEmpty ||
+          id.isEmpty || date.isEmpty || time.isEmpty) continue;
+      final uri = Uri.tryParse(stream);
+      if (uri == null || uri.scheme != 'https') continue;
+      final timePart = time.length == 5 ? '$time:00' : time;
+      final kickoff = DateTime.tryParse('${date}T$timePart');
+      if (kickoff == null) continue;
+      result.add(Fixture(
+        id: 'flyembed:$id',
+        home: home,
+        away: away,
+        homeLogo: value('teamOneLogo'),
+        awayLogo: value('teamTwoLogo'),
+        league: value('league').isEmpty ? 'Football' : value('league'),
+        kickoff: kickoff,
+        durationMin: 130,
+        url: stream,
+      ));
+    }
+    return result;
+  }
+
   static const _basketballCacheKey = 'cache_matchora_basketball_schedule';
   static const _basketballCacheAtKey = 'cache_matchora_basketball_schedule_at';
 
