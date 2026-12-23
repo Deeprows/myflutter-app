@@ -10,6 +10,7 @@ import '../models/fan_post_link.dart';
 import '../services/fan_zone_service.dart';
 import '../services/feed_service.dart';
 import '../services/replay_service.dart';
+import '../services/api_endpoints.dart';
 import '../utils/posted_at.dart';
 import '../services/push_service.dart';
 import '../services/support_gate.dart';
@@ -66,6 +67,7 @@ class _HighlightsScreenState extends State<HighlightsScreen> {
   void initState() {
     super.initState();
     _scroll.addListener(_onScroll);
+    ApiEndpoints.instance.changed.addListener(_onApiConfigChanged);
     _loadCommunity();
     _load().then((_) {
       if (AppConfig.highlightsUrl.isNotEmpty) _load(remote: true);
@@ -78,6 +80,24 @@ class _HighlightsScreenState extends State<HighlightsScreen> {
     }
     PushService.instance.target.addListener(_onTarget);
     ContentSync.tick.addListener(_onSync);
+  }
+
+  void _onApiConfigChanged() {
+    if (!mounted) return;
+    if (!_replays.enabled) {
+      ++_replayGen;
+      _replayDebounce?.cancel();
+      setState(() {
+        _replayItems = const [];
+        _replayNext = null;
+        _replayLoading = false;
+        _replayMore = false;
+        _replayFailed = false;
+      });
+      unawaited(_replays.clearCache());
+    } else if (_replayItems.isEmpty) {
+      unawaited(_reloadReplays(showCache: true));
+    }
   }
 
   void _onSync() {
@@ -124,6 +144,7 @@ class _HighlightsScreenState extends State<HighlightsScreen> {
   void dispose() {
     PushService.instance.target.removeListener(_onTarget);
     ContentSync.tick.removeListener(_onSync);
+    ApiEndpoints.instance.changed.removeListener(_onApiConfigChanged);
     _replayDebounce?.cancel();
     _scroll.dispose();
     _search.dispose();
