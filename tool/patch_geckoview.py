@@ -4,26 +4,26 @@ from pathlib import Path
 import re
 import sys
 
-settings = Path("android/settings.gradle.kts")
+root_gradle = Path("android/build.gradle.kts")
 app_gradle = Path("android/app/build.gradle.kts")
 manifest = Path("android/app/src/main/AndroidManifest.xml")
 main_files = list(Path("android/app/src/main/kotlin").rglob("MainActivity.kt"))
-for path in (settings, app_gradle, manifest):
+for path in (root_gradle, app_gradle, manifest):
     if not path.exists():
         sys.exit(f"Required generated Android file is missing: {path}")
 if not main_files:
     sys.exit("MainActivity.kt not found; run patch_main_activity.py first")
 
 repo_url = "https://maven.mozilla.org/maven2/"
-s = settings.read_text(encoding="utf-8")
+s = root_gradle.read_text(encoding="utf-8")
 if repo_url not in s:
-    scope = s.find("dependencyResolutionManagement")
+    scope = s.find("allprojects")
     marker_at = s.find("repositories {", scope)
     if scope < 0 or marker_at < 0:
-        sys.exit("Could not find dependencyResolutionManagement repositories in settings.gradle.kts")
+        sys.exit("Could not find allprojects repositories in android/build.gradle.kts")
     marker_end = marker_at + len("repositories {")
     s = s[:marker_end] + f'\n        maven {{ url = uri("{repo_url}") }}' + s[marker_end:]
-settings.write_text(s, encoding="utf-8")
+root_gradle.write_text(s, encoding="utf-8")
 
 g = app_gradle.read_text(encoding="utf-8")
 dependency = 'implementation("org.mozilla.geckoview:geckoview:162.0.20261214154921")'
