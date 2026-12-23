@@ -354,16 +354,15 @@ class _AdminMatchChannelsScreenState extends State<AdminMatchChannelsScreen> {
       .replaceAll(RegExp(r'\\b(?:football club|soccer club|fc|cf|afc|sc|ac|club)\\b'), '')
       .replaceAll(RegExp(r'[^a-z0-9]'), '');
 
-  MatchoraEvent? _eventFor(Fixture f, List<MatchoraEvent> events) {
+  List<MatchoraEvent> _eventsFor(Fixture f, List<MatchoraEvent> events) {
     final h = _norm(f.home), a = _norm(f.away);
-    final candidates = events.where((e) {
+    return events.where((e) {
       final eh = _norm(e.home), ea = _norm(e.away);
       final t = e.kickoff > 1000000000000 ? e.kickoff : e.kickoff * 1000;
       return eh.isNotEmpty && ea.isNotEmpty &&
           ((eh == h && ea == a) || (eh == a && ea == h)) &&
           (t - f.kickoff.millisecondsSinceEpoch).abs() < const Duration(hours: 24).inMilliseconds;
-    }).toList()..sort((x,y) => y.channels.length.compareTo(x.channels.length));
-    return candidates.isEmpty ? null : candidates.first;
+    }).toList();
   }
 
   Future<void> _load() async {
@@ -384,11 +383,13 @@ class _AdminMatchChannelsScreenState extends State<AdminMatchChannelsScreen> {
       ];
       final rows = <_AdminChannel>[];
       for (final f in fixtures) {
-        final event = _eventFor(f, events);
-        if (event == null) continue;
+        final matchedEvents = _eventsFor(f, events);
+        if (matchedEvents.isEmpty) continue;
         final seen = <String>{};
-        for (final c in event.channels) {
-          if (seen.add(c.url)) rows.add(_AdminChannel(f, c));
+        for (final event in matchedEvents) {
+          for (final c in event.channels) {
+            if (seen.add(c.url)) rows.add(_AdminChannel(f, c));
+          }
         }
       }
       if (!mounted) return;
