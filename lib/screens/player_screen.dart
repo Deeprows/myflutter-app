@@ -239,7 +239,15 @@ class _PlayerScreenState extends State<PlayerScreen>
 
   void _reload() {
     if (_stream.kind == StreamKind.embed) {
-      _embedMode = (_embedMode + 1) % _modeCount;
+      if (_isMatchoraSource(_srcIdx)) {
+        // Matchora channel URLs must stay embedded. Opening the channel URL
+        // directly (modes 4/5) can show Matchora's "Watch free at matchora"
+        // landing/branding page instead of retrying the selected stream.
+        // Retry only through the two iframe origins; never use direct mode.
+        _embedMode = _embedMode == 1 ? 2 : 1;
+      } else {
+        _embedMode = (_embedMode + 1) % _modeCount;
+      }
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
         duration: const Duration(seconds: 2),
         content: Text('Reloading (method ${_embedMode + 1}/$_modeCount)'),
@@ -734,19 +742,7 @@ class _PlayerScreenState extends State<PlayerScreen>
   }
 
   void _switchSource() {
-    // Failure recovery should try the fixture's own/other configured sources
-    // first. Matchora channels remain available in the channel list, but are
-    // never pulled in automatically as the next source after a playback error.
-    final candidates = <int>[
-      for (var i = 0; i < _sources.length; i++)
-        if (i != _srcIdx && !_isMatchoraSource(i)) i,
-    ];
-    if (candidates.isEmpty) return;
-    final next = candidates.firstWhere(
-      (i) => i > _srcIdx,
-      orElse: () => candidates.first,
-    );
-    setState(() => _srcIdx = next);
+    setState(() => _srcIdx = (_srcIdx + 1) % _sources.length);
     _embedMode = AppConfig.cleanEmbedFirst ? 0 : 1;
     _start();
   }
