@@ -231,13 +231,17 @@ class ApiEndpoints with WidgetsBindingObserver {
       _providerAllowed('matchora_channels');
   String get matchoraChannelsUrl => providerUrl('matchora_channels',
       _url('matchora', 'channelsUrl', 'https://matchora.st/api/v1/channels'));
+  // This release deliberately carries Matchora support in its own code.
+  // The remote directory disables Matchora for older APKs; this compile-time
+  // release switch keeps it enabled only in APKs containing this update.
+  static const bool _matchoraEnabledInThisRelease = true;
+
   bool get matchoraScheduleEnabled =>
-      _enabled('matchora', 'scheduleEnabled', true) &&
-      (provider('matchora_schedule')?.enabled ?? true);
+      _matchoraEnabledInThisRelease;
 
   /// Basketball reads the shared Matchora schedule independently of football fixtures.
   bool get matchoraBasketballEnabled =>
-      _enabled('matchora', 'basketballEnabled', true);
+      _matchoraEnabledInThisRelease;
   String get matchoraScheduleUrl => providerUrl('matchora_schedule',
       _url('matchora', 'scheduleUrl',
           'https://matchora.st/api/v1/schedule?watchable=1'));
@@ -245,8 +249,7 @@ class ApiEndpoints with WidgetsBindingObserver {
       _url('matchora', 'basketballScheduleUrl',
           'https://matchora.st/api/v1/schedule?watchable=1');
   bool get matchoraReplaysEnabled =>
-      _enabled('matchora', 'replaysEnabled', true) &&
-      _providerAllowed('matchora_replays');
+      _matchoraEnabledInThisRelease;
 
   String get matchoraReplaysUrl {
     final base = matchoraReplaysBase;
