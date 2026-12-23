@@ -218,6 +218,8 @@ class _LiveScreenState extends State<LiveScreen> {
 
     final list = await feed.loadFixtures(remote: remote);
     await ApiEndpoints.instance.init();
+    final flyEmbedMatches = await feed.loadFlyEmbedMatches(remote: remote);
+    final mergedFixtures = _mergeFlyEmbedMatches(list, flyEmbedMatches);
     final results = await Future.wait([
       feed.loadMatchoraSchedule(remote: true),
       feed.loadSportsguruSchedule(fixtures: list, remote: true),
@@ -251,7 +253,7 @@ class _LiveScreenState extends State<LiveScreen> {
     }
 
     setState(() {
-      _fixtures = list;
+      _fixtures = mergedFixtures;
       _matchoraEvents = matchoraEvents;
       _sportsguruEvents = sportsguruEvents;
       _abisnewsEvents = abisnewsEvents;
@@ -299,6 +301,58 @@ class _LiveScreenState extends State<LiveScreen> {
         ),
       ),
     );
+  }
+
+
+  String _flyEmbedTeamKey(String value) => value.toLowerCase()
+      .replaceAll(RegExp(r'\b(fc|cf|sc|afc|club)\b'), '')
+      .replaceAll(RegExp(r'[^a-z0-9]'), '');
+
+  List<Fixture> _mergeFlyEmbedMatches(
+    List<Fixture> fixtures,
+    List<Fixture> flyEmbedMatches,
+  ) {
+    final merged = [...fixtures];
+    for (final incoming in flyEmbedMatches) {
+      final index = merged.indexWhere((existing) {
+        final sameTeams =
+            (_flyEmbedTeamKey(existing.home) == _flyEmbedTeamKey(incoming.home) &&
+             _flyEmbedTeamKey(existing.away) == _flyEmbedTeamKey(incoming.away)) ||
+            (_flyEmbedTeamKey(existing.home) == _flyEmbedTeamKey(incoming.away) &&
+             _flyEmbedTeamKey(existing.away) == _flyEmbedTeamKey(incoming.home));
+        return sameTeams &&
+            existing.kickoff.difference(incoming.kickoff).abs() <=
+                const Duration(hours: 24);
+      });
+      if (index < 0) {
+        merged.add(incoming);
+        continue;
+      }
+      final existing = merged[index];
+      final streams = [...existing.manualStreams];
+      if (incoming.url.isNotEmpty &&
+          !streams.any((stream) => stream.url == incoming.url)) {
+        streams.add(ManualMatchStream(name: 'FlyEmbed', url: incoming.url));
+      }
+      merged[index] = Fixture(
+        id: existing.id,
+        home: existing.home,
+        away: existing.away,
+        homeLogo: existing.homeLogo.isNotEmpty ? existing.homeLogo : incoming.homeLogo,
+        awayLogo: existing.awayLogo.isNotEmpty ? existing.awayLogo : incoming.awayLogo,
+        league: existing.league.isNotEmpty ? existing.league : incoming.league,
+        kickoff: existing.kickoff,
+        durationMin: existing.durationMin,
+        url: existing.url,
+        altUrl: existing.altUrl,
+        moreUrls: existing.moreUrls,
+        manualStreams: streams,
+        scoreLeague: existing.scoreLeague,
+        gender: existing.gender,
+        goalPush: existing.goalPush,
+      );
+    }
+    return merged;
   }
 
   MatchoraEvent? _matchoraFor(Fixture fixture) {
@@ -425,7 +479,8 @@ class _LiveScreenState extends State<LiveScreen> {
     final manualStreams = f.manualStreams;
     final firstUrl = allMatchChannels.isNotEmpty
         ? allMatchChannels.first.url
-        : (manualStreams.isNotEmpty ? manualStreams.first.url : f.url);
+        : (f.url.trim().isNotEmpty ? f.url :
+            (manualStreams.isNotEmpty ? manualStreams.first.url : ''));
     if (firstUrl.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('No stream for this match yet'.tr)),
@@ -443,7 +498,9 @@ class _LiveScreenState extends State<LiveScreen> {
           chatMatch: f.title,
           referer: allMatchChannels.isNotEmpty
               ? allMatchChannels.first.referer
-              : null,
+              : (f.id.startsWith('flyembed:')
+                  ? ApiEndpoints.instance.flyembedReferer
+                  : null),
           matchoraChannels: allMatchChannels,
           manualStreams: manualStreams,
         ),
