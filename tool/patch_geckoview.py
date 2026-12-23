@@ -128,6 +128,10 @@ class GeckoPlayerActivity : Activity() {{
             maxLines = 1
             gravity = Gravity.CENTER_VERTICAL
         }}
+        val fallback = Button(this).apply {{
+            text = "WebView"
+            setOnClickListener {{ finish() }}
+        }}
         val reload = Button(this).apply {{
             text = "↻"
             textSize = 20f
@@ -136,6 +140,8 @@ class GeckoPlayerActivity : Activity() {{
         toolbar.addView(back, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         toolbar.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        toolbar.addView(fallback, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         toolbar.addView(reload, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         root.addView(toolbar, LinearLayout.LayoutParams(
@@ -151,6 +157,12 @@ class GeckoPlayerActivity : Activity() {{
         }}
         val session = GeckoSession()
         session.setContentDelegate(object : GeckoSession.ContentDelegate {{ }})
+        // If GeckoView cannot load the page, return to Flutter's native WebView.
+        session.setProgressDelegate(object : GeckoSession.ProgressDelegate {{
+            override fun onPageStop(session: GeckoSession, success: Boolean) {{
+                if (!success) runOnUiThread {{ if (!isFinishing) finish() }}
+            }}
+        }})
         session.open(runtime)
         view.setSession(session)
         geckoSession = session
