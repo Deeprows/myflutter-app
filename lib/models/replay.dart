@@ -1,4 +1,4 @@
-import '../config.dart';
+import '../services/api_endpoints.dart';
 
 /// A finished game from Matchora that can be watched again.
 class Replay {
@@ -37,9 +37,8 @@ class Replay {
   /// Single-sided events (e.g. a fight card) have an empty `away`.
   String get title => away.isEmpty ? home : '$home vs $away';
 
-  /// Built from [AppConfig.replaysBase] (not the `embed_url` host the API
-  /// returns) so one setting controls the domain.
-  String get embedUrl => '${AppConfig.replaysBase}/embed/replay/$id';
+  /// Built from the same remotely configured Matchora replay base URL.
+  String get embedUrl => '${ApiEndpoints.instance.matchoraReplaysBase}/embed/replay/$id';
 
   /// "2h 22m", "48m", or '' when unknown.
   String get lengthLabel {
