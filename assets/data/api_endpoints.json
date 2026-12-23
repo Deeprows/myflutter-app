@@ -182,6 +182,17 @@
       "enabled": true,
       "priority": 15,
       "refreshMinutes": 30
+    },
+    {
+      "id": "flyembed_matches",
+      "name": "FlyEmbed Soccer Matches",
+      "category": "fixtures",
+      "adapter": "flyembedMatches",
+      "responseFormat": "flyembed-matches-v1",
+      "url": "https://flyembed-panel.pages.dev/flyembed/matches",
+      "enabled": true,
+      "priority": 35,
+      "refreshMinutes": 2
     }
   ],
   "sportsguru": {
@@ -193,5 +204,10 @@
     "enabled": true,
     "scheduleUrl": "https://abisnews.com/api-central.php",
     "referer": "https://abisnews.com/"
+  },
+  "flyembed": {
+    "enabled": true,
+    "matchesUrl": "https://flyembed-panel.pages.dev/flyembed/matches",
+    "referer": "https://flyembed-panel.pages.dev/"
   }
 }
