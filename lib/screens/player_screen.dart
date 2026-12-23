@@ -283,12 +283,11 @@ class _PlayerScreenState extends State<PlayerScreen>
   void _revealLandscapeStreamPicker() {
     if (!_landscape || _sources.length < 2 || !mounted) return;
     ++_landscapePickerEpoch;
-    // Re-open every time the viewer taps the fullscreen surface, including
-    // after dismissing the tray with X or selecting Play.
+    // Show the alternative-channel tray over the playing video.
+    // Revealing or interacting with the tray must never pause playback.
     if (!_showLandscapeStreamPicker) {
       setState(() => _showLandscapeStreamPicker = true);
     }
-    _wc.runJavaScript(_videosJs('v.pause()')).catchError((_) {});
   }
 
   void _dismissLandscapeStreamPicker({bool resume = false}) {
