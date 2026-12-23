@@ -1,4 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 
 import 'package:flutter/material.dart';
 
@@ -464,7 +468,7 @@ class _LiveScreenState extends State<LiveScreen> {
     return candidates.isEmpty ? null : candidates.first;
   }
 
-  void _open(Fixture f) {
+  Future<void> _open(Fixture f) async {
     final matchora = _matchoraFor(f);
     final sportsguru = _sportsguruFor(f);
     final abisnews = _abisnewsFor(f);
@@ -476,9 +480,34 @@ class _LiveScreenState extends State<LiveScreen> {
       ...sportsguruChannels,
       ...abisnewsChannels,
     ];
+    var visibleMatchChannels = allMatchChannels;
+    // The moderation contract is intentionally consumed by the Android Deeprowss
+    // app only. Windows, web/receiver and other clients keep their full lists.
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android &&
+        allMatchChannels.isNotEmpty) {
+      try {
+        final uri = Uri.parse('${AppConfig.feedBase}/fan/match-hidden-channels')
+            .replace(queryParameters: {'match_key': f.id});
+        final response = await http.get(uri, headers: const {
+          'x-client-platform': 'android',
+          'cache-control': 'no-cache',
+        }).timeout(const Duration(seconds: 8));
+        if (response.statusCode == 200) {
+          final payload = jsonDecode(response.body);
+          final hidden = payload is Map && payload['hidden_urls'] is List
+              ? (payload['hidden_urls'] as List).map((v) => v.toString()).toSet()
+              : <String>{};
+          visibleMatchChannels = allMatchChannels
+              .where((channel) => !hidden.contains(channel.url))
+              .toList();
+        }
+      } catch (_) {
+        // Fail open: a moderation service outage must not remove streams.
+      }
+    }
     final manualStreams = f.manualStreams;
-    final firstUrl = allMatchChannels.isNotEmpty
-        ? allMatchChannels.first.url
+    final firstUrl = visibleMatchChannels.isNotEmpty
+        ? visibleMatchChannels.first.url
         : (f.url.trim().isNotEmpty ? f.url :
             (manualStreams.isNotEmpty ? manualStreams.first.url : ''));
     if (firstUrl.trim().isEmpty) {
@@ -496,12 +525,12 @@ class _LiveScreenState extends State<LiveScreen> {
           url: firstUrl,
           isLive: f.phaseAt(DateTime.now()) == MatchPhase.live,
           chatMatch: f.title,
-          referer: allMatchChannels.isNotEmpty
-              ? allMatchChannels.first.referer
+          referer: visibleMatchChannels.isNotEmpty
+              ? visibleMatchChannels.first.referer
               : (f.id.startsWith('flyembed:')
                   ? ApiEndpoints.instance.flyembedReferer
                   : null),
-          matchoraChannels: allMatchChannels,
+          matchoraChannels: visibleMatchChannels,
           manualStreams: manualStreams,
         ),
       ));
