@@ -294,6 +294,16 @@ class ApiEndpoints with WidgetsBindingObserver {
           'https://embedme.st/api/v1/games.php?limit=100'));
   String get embedMeReferer => _url('embedMe', 'referer', 'https://embedme.st/');
 
+  bool get flyembedEnabled =>
+      _enabled('flyembed', 'enabled', true) &&
+      (provider('flyembed_matches')?.enabled ?? true);
+  String get flyembedMatchesUrl => providerUrl(
+      'flyembed_matches',
+      _url('flyembed', 'matchesUrl',
+          'https://flyembed-panel.pages.dev/flyembed/matches'));
+  String get flyembedReferer =>
+      _url('flyembed', 'referer', 'https://flyembed-panel.pages.dev/');
+
   bool get scoresEnabled =>
       _enabled('scores', 'enabled', true) && _providerAllowed('espn_scores');
   String get scoresUrl => providerUrl('espn_scores',
