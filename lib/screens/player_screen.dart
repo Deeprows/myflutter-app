@@ -284,6 +284,8 @@ class _PlayerScreenState extends State<PlayerScreen>
   bool _openingGeckoView = false;
   bool _usingGeckoView = false;
   bool _settled = false;
+  bool _pageLoading = true;
+  bool _streamReady = false;
   bool _landscape = false;
   bool _showLandscapeStreamPicker = true;
   int _landscapePickerEpoch = 0;
@@ -360,6 +362,12 @@ class _PlayerScreenState extends State<PlayerScreen>
       ..setBackgroundColor(Colors.black)
       ..setUserAgent(AppConfig.userAgent)
       ..addJavaScriptChannel('DwPlayer', onMessageReceived: (m) {
+        if (m.message == 'playing' && mounted) {
+          setState(() {
+            _streamReady = true;
+            _pageLoading = false;
+          });
+        }
         if (m.message == 'fail' && mounted && _stream.usesHtmlPlayer) {
           if (_attempt < 2) {
             _start(attempt: _attempt + 1);
@@ -369,18 +377,23 @@ class _PlayerScreenState extends State<PlayerScreen>
       })
       ..setNavigationDelegate(NavigationDelegate(
         onPageStarted: (_) {
+          if (mounted) setState(() => _pageLoading = true);
           _keepVisible();
           _killPopups();
         },
         onProgress: (_) => _killPopups(),
         onPageFinished: (_) {
           _settled = true;
+          if (mounted) setState(() => _pageLoading = false);
           _keepVisible();
           _killPopups();
         },
         onWebResourceError: (e) {
           if (e.isForMainFrame == true && mounted) {
-            setState(() => _error = true);
+            setState(() {
+              _error = true;
+              _pageLoading = false;
+            });
           }
         },
         onNavigationRequest: _onNavigation,
@@ -508,9 +521,14 @@ class _PlayerScreenState extends State<PlayerScreen>
     setState(() {
       _error = false;
       _settled = false;
+      _pageLoading = true;
+      _streamReady = false;
     });
     if (s.kind == StreamKind.invalid) {
-      setState(() => _error = true);
+      setState(() {
+        _error = true;
+        _pageLoading = false;
+      });
       return;
     }
     _initialHost = Uri.tryParse(s.url)?.host ?? '';
@@ -560,7 +578,10 @@ class _PlayerScreenState extends State<PlayerScreen>
       }
     } catch (_) {
       if (mounted) {
-        setState(() => _error = true);
+        setState(() {
+          _error = true;
+          _pageLoading = false;
+        });
       }
     }
   }
@@ -892,6 +913,10 @@ class _PlayerScreenState extends State<PlayerScreen>
               ),
             },
           ),
+          // Keep the player surface black until the page loads and, for
+          // direct video streams, until the first real playback event.
+          if (_pageLoading || (_stream.usesHtmlPlayer && !_streamReady))
+            const Positioned.fill(child: ColoredBox(color: Colors.black)),
           if (_error) _ErrorOverlay(
             hasAlt: _sources.length > 1,
             invalid: _stream.kind == StreamKind.invalid,
