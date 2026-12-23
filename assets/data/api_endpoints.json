@@ -124,7 +124,7 @@
       "adapter": "embedMeGames",
       "responseFormat": "embedme-games-v1",
       "url": "https://embedme.st/api/v1/games.php?limit=100",
-      "enabled": true,
+      "enabled": false,
       "priority": 20,
       "refreshMinutes": 2
     },
