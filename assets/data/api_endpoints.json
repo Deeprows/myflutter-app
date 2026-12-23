@@ -13,7 +13,7 @@
     "url": "https://raw.githubusercontent.com/Deeprows/myflutter-app/main/assets/data/tv.json"
   },
   "matchora": {
-    "channelsEnabled": false,
+    "channelsEnabled": true,
     "channelsUrl": "https://matchora.st/api/v1/channels",
     "scheduleEnabled": true,
     "scheduleUrl": "https://matchora.st/api/v1/events/2494153",
@@ -91,7 +91,7 @@
       "adapter": "matchoraChannels",
       "responseFormat": "matchora-channels-v1",
       "url": "https://matchora.st/api/v1/channels",
-      "enabled": false,
+      "enabled": true,
       "priority": 10,
       "refreshMinutes": 30
     },
