@@ -2831,6 +2831,7 @@ const FAN_SCHEMA = [
   `CREATE TABLE IF NOT EXISTS fan_post_reports (post_id TEXT NOT NULL, user_id TEXT NOT NULL, reason TEXT NOT NULL, PRIMARY KEY(post_id,user_id))`,
   `CREATE TABLE IF NOT EXISTS fan_accounts (id TEXT PRIMARY KEY, google_sub TEXT NOT NULL UNIQUE, email TEXT NOT NULL, name TEXT NOT NULL, photo TEXT NOT NULL, created_at INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS fan_admin_sessions (token_hash TEXT PRIMARY KEY, email TEXT NOT NULL, expires_at INTEGER NOT NULL, created_at INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS fan_hidden_match_channels (match_key TEXT NOT NULL, channel_url TEXT NOT NULL, channel_name TEXT NOT NULL DEFAULT '', hidden_at INTEGER NOT NULL, hidden_by TEXT NOT NULL DEFAULT 'deeprows@gmail.com', PRIMARY KEY(match_key,channel_url))`,
   `CREATE TABLE IF NOT EXISTS fan_legacy_claims (legacy_id TEXT PRIMARY KEY, account_id TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS fan_form_cache (team_id TEXT PRIMARY KEY, data TEXT NOT NULL, fetched_at INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS fan_ai_limits (bucket TEXT PRIMARY KEY, count INTEGER NOT NULL, expires INTEGER NOT NULL)`,
@@ -2952,6 +2953,16 @@ async function fanZone(request, env, url, ctx) {
   try {
     await fanInit(env.DB);
     const db = env.DB;
+    // APK-only channel moderation. The read endpoint is deliberately a
+    // separate Android client contract; other clients never request it.
+    if (url.pathname === '/fan/match-hidden-channels' && request.method === 'GET') {
+      const matchKey = String(url.searchParams.get('match_key') || '').trim();
+      if (!matchKey || matchKey.length > 200) return fail('Invalid match key');
+      const rows = await db.prepare('SELECT channel_url FROM fan_hidden_match_channels WHERE match_key=?').bind(matchKey).all();
+      const response = json({ok:true, hidden_urls:(rows.results || []).map(r => r.channel_url)});
+      response.headers.set('cache-control','no-store, no-cache, must-revalidate');
+      return response;
+    }
     if (url.pathname === '/fan/admin/session' && request.method === 'POST') {
       const bearer = String(request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
       const identity = await verifyFanGoogleToken(bearer, env);
@@ -3096,6 +3107,22 @@ async function fanZone(request, env, url, ctx) {
     if (url.pathname.startsWith('/fan/admin/')) {
       const bearer = String(request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
       if (!(await fanAdminTokenValid(db, bearer, env))) return fail('Unauthorized', 401);
+      if (url.pathname === '/fan/admin/match-channel' && request.method === 'POST') {
+        const matchKey = String(b.match_key || '').trim();
+        const channelUrl = String(b.channel_url || '').trim();
+        const channelName = String(b.channel_name || '').trim().slice(0,160);
+        const action = String(b.action || '');
+        if (!matchKey || matchKey.length > 200 || !/^https?:\\/\\//i.test(channelUrl) || channelUrl.length > 4096) return fail('Invalid match or channel');
+        if (action === 'hide') {
+          await db.prepare('INSERT INTO fan_hidden_match_channels(match_key,channel_url,channel_name,hidden_at,hidden_by) VALUES(?,?,?,?,?) ON CONFLICT(match_key,channel_url) DO UPDATE SET channel_name=excluded.channel_name,hidden_at=excluded.hidden_at,hidden_by=excluded.hidden_by').bind(matchKey,channelUrl,channelName,Date.now(),'deeprows@gmail.com').run();
+          return json({ok:true,hidden:true});
+        }
+        if (action === 'restore') {
+          await db.prepare('DELETE FROM fan_hidden_match_channels WHERE match_key=? AND channel_url=?').bind(matchKey,channelUrl).run();
+          return json({ok:true,hidden:false});
+        }
+        return fail('Action must be hide or restore');
+      }
       if (url.pathname === '/fan/admin/matches' && request.method === 'GET') {
         const rows = await db.prepare('SELECT match_key,title,kickoff,COUNT(*) AS picks FROM fan_picks GROUP BY match_key ORDER BY kickoff DESC LIMIT 300').all();
         return json({matches:rows.results});
