@@ -1,9 +1,8 @@
 import 'dart:convert' show HtmlEscape, HtmlEscapeMode, utf8;
-import 'dart:io' show Platform;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart' show Factory;
+import 'package:flutter/foundation.dart' show Factory, defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/gestures.dart' show EagerGestureRecognizer, OneSequenceGestureRecognizer;
 import '../services/pip_service.dart';
 import '../services/geckoview_service.dart';
@@ -275,6 +274,7 @@ class _PlayerScreenState extends State<PlayerScreen>
   bool _error = false;
   bool _geckoFallbackAttempted = false;
   bool _openingGeckoView = false;
+  bool _usingGeckoView = false;
   bool _settled = false;
   bool _landscape = false;
   bool _showLandscapeStreamPicker = true;
@@ -437,6 +437,14 @@ class _PlayerScreenState extends State<PlayerScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (_usingGeckoView) {
+      if (state == AppLifecycleState.resumed) {
+        _usingGeckoView = false;
+        _start();
+        _geckoFallbackAttempted = true;
+      }
+      return;
+    }
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden ||
         state == AppLifecycleState.inactive) {
@@ -550,20 +558,24 @@ class _PlayerScreenState extends State<PlayerScreen>
   /// Opens the current source in Mozilla GeckoView. Android only; all other
   /// Deeprowss clients continue using their existing playback engine.
   Future<void> _openInGeckoView({bool automatic = false}) async {
-    if (!Platform.isAndroid || _openingGeckoView) return;
+    if (!defaultTargetPlatform == TargetPlatform.android || _openingGeckoView) return;
     _openingGeckoView = true;
+    _usingGeckoView = true;
+    _wc.runJavaScript(_videosJs('v.pause()')).catchError((_) {});
     if (automatic) _geckoFallbackAttempted = true;
     try {
       final opened = await GeckoViewService.open(
         _sources[_srcIdx],
         title: widget.title,
       );
+      if (!opened) _usingGeckoView = false;
       if (!opened && mounted && !automatic) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('GeckoView could not be opened.')),
         );
       }
     } catch (_) {
+      _usingGeckoView = false;
       if (mounted && !automatic) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('GeckoView is unavailable on this device.')),
