@@ -905,7 +905,7 @@ class _PlayerScreenState extends State<PlayerScreen>
               ),
             if (immersive && _landscape && _sources.length > 1 && _showLandscapeStreamPicker)
               Positioned(
-                left: 12, right: 12, bottom: 12,
+                left: 12, right: 12, top: 12,
                 child: Material(
                   color: const Color(0xB8171B22),
                   borderRadius: BorderRadius.circular(17),
