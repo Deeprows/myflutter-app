@@ -508,9 +508,12 @@ class _LiveScreenState extends State<LiveScreen> {
       }
     }
     final manualStreams = f.manualStreams;
+    // FlyEmbed's fixture URL is itself the API channel, so do not let it
+    // bypass moderation when the admin hides that channel.
+    final fallbackFixtureUrl = f.id.startsWith('flyembed:') ? '' : f.url.trim();
     final firstUrl = visibleMatchChannels.isNotEmpty
         ? visibleMatchChannels.first.url
-        : (f.url.trim().isNotEmpty ? f.url :
+        : (fallbackFixtureUrl.isNotEmpty ? fallbackFixtureUrl :
             (manualStreams.isNotEmpty ? manualStreams.first.url : ''));
     if (firstUrl.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
