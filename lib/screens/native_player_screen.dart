@@ -545,7 +545,6 @@ class _NativePlayerScreenState extends State<NativePlayerScreen>
                 FilledButton.icon(
                   style: FilledButton.styleFrom(backgroundColor: Ui.red),
                   onPressed: _retry,
-                  icon: const Icon(Icons.refresh_rounded, size: 18),
                   label: const Text('Retry'),
                 ),
                 OutlinedButton.icon(
