@@ -1035,11 +1035,6 @@ class _PlayerScreenState extends State<PlayerScreen>
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (defaultTargetPlatform == TargetPlatform.android)
-                      _RoundButton(
-                        icon: Icons.public_rounded,
-                        onTap: () => _openInGeckoView(),
-                      ),
                     const SizedBox(width: 8),
                     Container(
                       margin: const EdgeInsets.only(right: 8),
@@ -1470,12 +1465,6 @@ class _PlayerScreenState extends State<PlayerScreen>
                   ),
                 ),
                 if (widget.movie != null) _watchLaterButton(widget.movie!),
-                if (defaultTargetPlatform == TargetPlatform.android)
-                  IconButton(
-                    tooltip: 'Open in GeckoView',
-                    onPressed: () => _openInGeckoView(),
-                    icon: const Icon(Icons.public_rounded),
-                  ),
                 CastButton(
                   target: _castTarget,
                   onCastStarted: _onCastStarted,
