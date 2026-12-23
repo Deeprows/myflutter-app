@@ -879,12 +879,6 @@ class _Header extends StatelessWidget {
                   const SizedBox(width: 6),
 
                   const NotificationBell(round: true),
-
-                  round(
-                    Icons.refresh_rounded,
-                    'Refresh'.tr,
-                    onRefresh,
-                  ),
                 ],
               ),
 
