@@ -146,7 +146,7 @@ class _PlayerScreenState extends State<PlayerScreen>
 
   late final List<({String url, String? ref, String? ua, String name})> _entries = () {
     final out = <({String url, String? ref, String? ua, String name})>[
-      (url: widget.url, ref: widget.referer, ua: widget.userAgent, name: widget.subtitle?.trim().isNotEmpty == true ? widget.subtitle!.trim() : 'Stream 1'),
+      (url: widget.url, ref: widget.referer, ua: widget.userAgent, name: 'Main stream'),
     ];
     void add(String? u, {String? ref, String? ua, String? name}) {
       final t = (u ?? '').trim();
@@ -210,7 +210,6 @@ class _PlayerScreenState extends State<PlayerScreen>
   late final List<String?> _agents = [for (final e in _entries) e.ua];
   int _srcIdx = 0;
   bool _showAllRelated = false;
-  int _matchTab = 0;
 
   /// Second attempt for a stream the page could not play: the player page is
   /// loaded as if it came from the stream's own site. That needs no CORS
@@ -1374,51 +1373,26 @@ class _PlayerScreenState extends State<PlayerScreen>
     );
   }
 
-  int get _effectiveMatchTab {
-    if (widget.matchoraChannels.isEmpty) return 1;
-    if (widget.manualStreams.isEmpty) return 0;
-    return _matchTab;
-  }
-
   Widget _matchBody() {
-    final matchora = widget.matchoraChannels;
-    final manual = widget.manualStreams;
-    final activeTab = _effectiveMatchTab;
+    // One unified list: primary/backup fixture URLs, Matchora/provider feeds,
+    // and every manually posted Fixtures JSON stream. _entries already
+    // removes duplicate URLs and preserves each stream's playback headers.
+    final channels = _entries;
     return Stack(
       children: [
         ListView(
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 104),
           children: [
-            if (matchora.isNotEmpty || manual.isNotEmpty) ...[
-              Row(
-                children: [
-                  if (matchora.isNotEmpty)
-                    _matchTabButton('All', matchora.length, 0),
-                  if (matchora.isNotEmpty && manual.isNotEmpty)
-                    const SizedBox(width: 8),
-                  if (manual.isNotEmpty)
-                    _matchTabButton('Stream 2', manual.length, 1),
-                ],
-              ),
-              const SizedBox(height: 12),
-              if (activeTab == 0)
-                ...matchora.map((channel) => _matchChannelTile(
-                  name: _displayChannelName(channel.name),
-                  url: channel.url,
-                  quality: channel.quality,
-                  detail: [channel.country, channel.language]
-                      .where((v) => v.trim().isNotEmpty).join(' · '),
-                  playing: channel.playing,
-                ))
-              else
-                ...manual.map((stream) => _matchChannelTile(
-                  name: _displayChannelName(stream.name),
-                  url: stream.url,
-                  quality: '',
-                  detail: '',
-                )),
-            ] else
-              _matchEmpty('No alternative streams are currently available for this match.'),
+            if (channels.isNotEmpty)
+              ...channels.asMap().entries.map((entry) => _matchChannelTile(
+                name: _sourceName(entry.key),
+                url: entry.value.url,
+                quality: '',
+                detail: '',
+                playing: entry.key == _srcIdx,
+              ))
+            else
+              _matchEmpty('No channels are currently available for this match.'),
           ],
         ),
         if (widget.chatMatch != null)
@@ -1429,30 +1403,6 @@ class _PlayerScreenState extends State<PlayerScreen>
             child: MatchChat(matchName: widget.chatMatch!),
           ),
       ],
-    );
-  }
-
-  Widget _matchTabButton(String label, int count, int index) {
-    final selected = _effectiveMatchTab == index;
-    return Expanded(
-      child: InkWell(
-        onTap: () => setState(() => _matchTab = index),
-        borderRadius: BorderRadius.circular(30),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
-          decoration: BoxDecoration(
-            color: selected ? const Color(0xFFF2F4F7) : Colors.transparent,
-            borderRadius: BorderRadius.circular(30),
-            border: Border.all(color: selected ? const Color(0xFFF2F4F7) : Ui.line),
-          ),
-          child: Text('$label $count',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: selected ? const Color(0xFF111318) : Ui.muted,
-              fontSize: 14, fontWeight: FontWeight.w900,
-            )),
-        ),
-      ),
     );
   }
 
