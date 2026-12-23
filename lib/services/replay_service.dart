@@ -30,6 +30,10 @@ class ReplayService {
 
   /// Throws when the server can't be reached or answers with an error.
   Future<ReplayPage> fetch({String? date, String? query, String? before}) async {
+    if (!enabled) {
+      await clearCache();
+      return const ReplayPage([], null);
+    }
     final res = await http.get(
       _uri(date: date, query: query, before: before),
       headers: {
