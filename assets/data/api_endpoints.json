@@ -157,7 +157,7 @@
       "adapter": "sportsguruSchedule",
       "responseFormat": "sportsguru-schedule-v1",
       "url": "https://sportsguru.st/api/schedule",
-      "enabled": true,
+      "enabled": false,
       "priority": 25,
       "refreshMinutes": 2
     },
@@ -196,7 +196,7 @@
     }
   ],
   "sportsguru": {
-    "enabled": true,
+    "enabled": false,
     "scheduleUrl": "https://sportsguru.st/api/schedule",
     "referer": "https://sportsguru.st/"
   },
