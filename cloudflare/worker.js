@@ -3108,10 +3108,11 @@ async function fanZone(request, env, url, ctx) {
       const bearer = String(request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
       if (!(await fanAdminTokenValid(db, bearer, env))) return fail('Unauthorized', 401);
       if (url.pathname === '/fan/admin/match-channel' && request.method === 'POST') {
-        const matchKey = String(b.match_key || '').trim();
-        const channelUrl = String(b.channel_url || '').trim();
-        const channelName = String(b.channel_name || '').trim().slice(0,160);
-        const action = String(b.action || '');
+        const channelBody = await request.json().catch(() => ({}));
+        const matchKey = String(channelBody.match_key || '').trim();
+        const channelUrl = String(channelBody.channel_url || '').trim();
+        const channelName = String(channelBody.channel_name || '').trim().slice(0,160);
+        const action = String(channelBody.action || '');
         if (!matchKey || matchKey.length > 200 || !/^https?:\\/\\//i.test(channelUrl) || channelUrl.length > 4096) return fail('Invalid match or channel');
         if (action === 'hide') {
           await db.prepare('INSERT INTO fan_hidden_match_channels(match_key,channel_url,channel_name,hidden_at,hidden_by) VALUES(?,?,?,?,?) ON CONFLICT(match_key,channel_url) DO UPDATE SET channel_name=excluded.channel_name,hidden_at=excluded.hidden_at,hidden_by=excluded.hidden_by').bind(matchKey,channelUrl,channelName,Date.now(),'deeprows@gmail.com').run();
