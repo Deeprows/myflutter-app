@@ -59,8 +59,20 @@ class ReplayService {
     return page;
   }
 
-  /// Last saved first page, or null.
+  /// Remove saved replay content when its provider is switched off.
+  Future<void> clearCache() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_cacheKey);
+    } catch (_) {}
+  }
+
+  /// Last saved first page, or null. Disabled providers never expose cache.
   Future<ReplayPage?> cachedFirstPage() async {
+    if (!enabled) {
+      await clearCache();
+      return null;
+    }
     try {
       final prefs = await SharedPreferences.getInstance();
       final body = prefs.getString(_cacheKey);
