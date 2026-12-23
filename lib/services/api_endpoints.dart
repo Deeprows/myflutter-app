@@ -244,9 +244,84 @@ class ApiEndpoints with WidgetsBindingObserver {
   String get matchoraBasketballScheduleUrl =>
       _url('matchora', 'basketballScheduleUrl',
           'https://matchora.st/api/v1/schedule?watchable=1');
+  bool get matchoraReplaysEnabled =>
+      _enabled('matchora', 'replaysEnabled', true) &&
+      _providerAllowed('matchora_replays');
+
+  String get matchoraReplaysUrl {
+    final base = matchoraReplaysBase;
+    return providerUrl('matchora_replays', '$base/api/v1/replays');
+  }
+
   String get matchoraReplaysBase =>
       _url('matchora', 'replaysBase', 'https://matchora.st')
+          .replaceAll(RegExp(r'/+
+  String get matchoraReferer =>
+      _url('matchora', 'referer', 'https://matchora.st/');
+
+  bool get iptvNexusEnabled =>
+      _enabled('iptvNexus', 'enabled', true) &&
+      _providerAllowed('iptv_nexus_channels');
+  String get iptvNexusBase =>
+      _url('iptvNexus', 'baseUrl', AppConfig.nexusBase)
           .replaceAll(RegExp(r'/+$'), '');
+  String get iptvNexusPath {
+    final value = _section('iptvNexus')['channelsPath'];
+    final path = value is String ? value.trim() : '';
+    return path.startsWith('/') ? path : AppConfig.nexusOnlinePath;
+  }
+  String get iptvNexusUrl => providerUrl('iptv_nexus_channels',
+      '$iptvNexusBase$iptvNexusPath');
+  int get iptvNexusRefreshMinutes =>
+      provider('iptv_nexus_channels')?.refreshMinutes ??
+      _minutes('iptvNexus', 'refreshMinutes', AppConfig.nexusRefreshMinutes);
+  bool get iptvNexusHideNsfw =>
+      _enabled('iptvNexus', 'hideNsfw', AppConfig.nexusHideNsfw);
+
+  bool get sportsguruEnabled =>
+      _enabled('sportsguru', 'enabled', true) &&
+      (provider('sportsguru_schedule')?.enabled ?? true);
+  String get sportsguruScheduleUrl => providerUrl(
+      'sportsguru_schedule',
+      _url('sportsguru', 'scheduleUrl', 'https://sportsguru.st/api/schedule'));
+  String get sportsguruReferer =>
+      _url('sportsguru', 'referer', 'https://sportsguru.st/');
+
+  bool get abisnewsEnabled =>
+      _enabled('abisnews', 'enabled', true) &&
+      (provider('abisnews_schedule')?.enabled ?? true);
+  String get abisnewsScheduleUrl => providerUrl(
+      'abisnews_schedule',
+      _url('abisnews', 'scheduleUrl', 'https://abisnews.com/api-central.php'));
+  String get abisnewsReferer => 'https://abisnews.com/';
+
+  bool get embedMeEnabled =>
+      _enabled('embedMe', 'enabled', true) &&
+      (provider('embedme_games')?.enabled ?? true);
+  String get embedMeGamesUrl => providerUrl('embedme_games',
+      _url('embedMe', 'gamesUrl',
+          'https://embedme.st/api/v1/games.php?limit=100'));
+  String get embedMeReferer => _url('embedMe', 'referer', 'https://embedme.st/');
+
+  bool get flyembedEnabled =>
+      _enabled('flyembed', 'enabled', true) &&
+      (provider('flyembed_matches')?.enabled ?? true);
+  String get flyembedMatchesUrl => providerUrl(
+      'flyembed_matches',
+      _url('flyembed', 'matchesUrl',
+          'https://flyembed-panel.pages.dev/flyembed/matches'));
+  String get flyembedReferer =>
+      _url('flyembed', 'referer', 'https://flyembed-panel.pages.dev/');
+
+  bool get scoresEnabled =>
+      _enabled('scores', 'enabled', true) && _providerAllowed('espn_scores');
+  String get scoresUrl => providerUrl('espn_scores',
+      _url('scores', 'url',
+          'https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard'));
+  int get scoresPollSeconds =>
+      _minutes('scores', 'pollSeconds', 45).clamp(20, 300).toInt();
+}
+), '');
   String get matchoraReferer =>
       _url('matchora', 'referer', 'https://matchora.st/');
 
