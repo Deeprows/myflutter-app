@@ -35,6 +35,9 @@ class _MatchChatState extends State<MatchChat> {
   bool _joining = false;
   bool _expanded = false;
   Timer? _poll;
+  Timer? _alertTimer;
+  String? _chatAlert;
+  bool _firstFetch = true;
 
   @override
   void initState() {
@@ -105,6 +108,7 @@ class _MatchChatState extends State<MatchChat> {
   @override
   void dispose() {
     _poll?.cancel();
+    _alertTimer?.cancel();
     _scroll.dispose();
     _input.dispose();
     _nameInput.dispose();
@@ -115,11 +119,13 @@ class _MatchChatState extends State<MatchChat> {
     try {
       final list = await ChatService.fetch(_slug);
       if (!mounted) return;
-      final grew =
-          list.length != _messages.length ||
-          (list.isNotEmpty &&
-              _messages.isNotEmpty &&
-              list.last.id != _messages.last.id);
+      final previousLatestId = _messages.isEmpty ? null : _messages.last.id;
+      final latestId = list.isEmpty ? null : list.last.id;
+      final grew = !_firstFetch &&
+          latestId != null &&
+          latestId != previousLatestId;
+      final initialHasConversation = _firstFetch && list.isNotEmpty;
+      _firstFetch = false;
       final nearBottom =
           !_scroll.hasClients ||
           _scroll.position.maxScrollExtent - _scroll.offset < 120;
@@ -128,6 +134,14 @@ class _MatchChatState extends State<MatchChat> {
         _loaded = true;
         _failed = false;
       });
+      if (initialHasConversation) {
+        _showChatAlert('Join the live chat — see what fans are saying');
+      } else if (grew) {
+        final latest = list.last;
+        _showChatAlert('${latest.username}: ${latest.text}');
+        // A short system alert beep for each newly received comment.
+        SystemSound.play(SystemSoundType.alert);
+      }
       if (grew && nearBottom) _toBottom();
     } catch (_) {
       if (mounted) {
@@ -137,6 +151,24 @@ class _MatchChatState extends State<MatchChat> {
         });
       }
     }
+  }
+
+  void _showChatAlert(String message) {
+    _alertTimer?.cancel();
+    if (!mounted) return;
+    setState(() => _chatAlert = message);
+    _alertTimer = Timer(const Duration(seconds: 5), () {
+      if (mounted) setState(() => _chatAlert = null);
+    });
+  }
+
+  void _openChatFromAlert() {
+    _alertTimer?.cancel();
+    setState(() {
+      _expanded = true;
+      _chatAlert = null;
+    });
+    _toBottom();
   }
 
   void _toBottom() {
@@ -255,6 +287,39 @@ class _MatchChatState extends State<MatchChat> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (_chatAlert != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 7, 8, 0),
+              child: Material(
+                color: const Color(0xFF173B32),
+                borderRadius: BorderRadius.circular(10),
+                child: InkWell(
+                  onTap: _openChatFromAlert,
+                  borderRadius: BorderRadius.circular(10),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.forum_rounded, color: Color(0xFF70E0B2), size: 17),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            _chatAlert!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        const Text('OPEN', style: TextStyle(color: Color(0xFF70E0B2), fontSize: 10, fontWeight: FontWeight.w900)),
+                        const SizedBox(width: 3),
+                        const Icon(Icons.chevron_right_rounded, color: Color(0xFF70E0B2), size: 17),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
           InkWell(
             onTap: () => setState(() => _expanded = !_expanded),
             borderRadius: BorderRadius.circular(14),
