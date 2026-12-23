@@ -85,8 +85,9 @@ jobs:
       - name: Patch MainActivity
         run: python3 tool/patch_main_activity.py
 
-      - name: Add GeckoView fallback engine
-        run: python3 tool/patch_geckoview.py
+      # GeckoView bundles org.webrtc classes that conflict with flutter_webrtc,
+      # which powers Deeprowss screen mirroring. Keep the built-in Flutter WebView
+      # as the Android playback engine until GeckoView offers a non-conflicting AAR.
 
       - name: Patch background playback
         run: python3 tool/patch_background_playback.py
