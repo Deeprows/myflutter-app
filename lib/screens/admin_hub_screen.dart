@@ -351,7 +351,7 @@ class _AdminMatchChannelsScreenState extends State<AdminMatchChannelsScreen> {
   String _query = '';
 
   String _norm(String s) => s.toLowerCase()
-      .replaceAll(RegExp(r'\\b(?:football club|soccer club|fc|cf|afc|sc|ac|club)\\b'), '')
+      .replaceAll(RegExp(r'\b(?:football club|soccer club|fc|cf|afc|sc|ac|club)\b'), '')
       .replaceAll(RegExp(r'[^a-z0-9]'), '');
 
   List<MatchoraEvent> _eventsFor(Fixture f, List<MatchoraEvent> events) {
@@ -370,7 +370,9 @@ class _AdminMatchChannelsScreenState extends State<AdminMatchChannelsScreen> {
     try {
       final token = await _createAdminSession();
       await ApiEndpoints.instance.init();
-      final fixtures = await _feed.loadFixtures(remote: true);
+      final baseFixtures = await _feed.loadFixtures(remote: true);
+      final flyEmbedFixtures = await _feed.loadFlyEmbedMatches(remote: true);
+      final fixtures = [...baseFixtures, ...flyEmbedFixtures];
       final results = await Future.wait([
         _feed.loadMatchoraSchedule(remote: true),
         _feed.loadSportsguruSchedule(fixtures: fixtures, remote: true),
@@ -383,6 +385,9 @@ class _AdminMatchChannelsScreenState extends State<AdminMatchChannelsScreen> {
       ];
       final rows = <_AdminChannel>[];
       for (final f in fixtures) {
+        if (f.id.startsWith('flyembed:') && f.url.trim().isNotEmpty) {
+          rows.add(_AdminChannel(f, MatchoraChannel(name: 'FlyEmbed', url: f.url)));
+        }
         final matchedEvents = _eventsFor(f, events);
         if (matchedEvents.isEmpty) continue;
         final seen = <String>{};
