@@ -51,7 +51,7 @@ function markStarted(){started=true; if(WD){clearTimeout(WD);WD=null}}
 // Nothing arrived at all (silent block / dead link): report it so the app
 // can retry with another origin instead of leaving a black screen.
 WD=setTimeout(function(){ if(!started) fail('No data received - the host may be blocking this app or is offline.') },16000);
-v.addEventListener('playing',function(){hideSpin();msg.style.display='none'});
+v.addEventListener('playing',function(){hideSpin();msg.style.display='none';try{DwPlayer.postMessage('playing')}catch(e){}});
 // Direct files that freeze mid-way: reload at the same position.
 var lastT=-1, still=0;
 setInterval(function(){
