@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:webview_flutter/webview_flutter.dart';
 
@@ -119,7 +120,7 @@ class AdminHubScreen extends StatelessWidget {
                   child: Text('MANAGE',
                       style: TextStyle(color: Ui.muted, fontSize: 11.5, fontWeight: FontWeight.w900, letterSpacing: 1.4)),
                 ),
-                for (final s in _sections) ...[
+                for (final s in _sections.where((s) => !s.native || (!kIsWeb && defaultTargetPlatform == TargetPlatform.android))) ...[
                   _SectionCard(
                     section: s,
                     onTap: () => Navigator.of(context).push(
