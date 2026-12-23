@@ -69,14 +69,23 @@ class ShellScreen extends StatefulWidget {
 class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
   int _index = 0;
   // Stack slots keep their old numbers so notification targets still work.
-  // The Thread entry point hides Live and exposes only its five community tabs.
-  // Main Live Events navigation: Home, Basketball, TV channels, Movies, Thread, Search.
-  // Keep the dedicated Thread entry point's community tabs unchanged.
-  List<int> get _order => widget.threadOnly
-      ? const [-1, 3, 4, 6, 9, 8]
-      : widget.liveOnly
-          ? const [-1, 2, 7, 10, 3, 8]
-          : const [0, 10, 2, 7, 3, 8];
+  // Main bottom bar is ordered/enabled remotely in app_config.json.
+  // The dedicated Thread entry point keeps its own community navigation.
+  List<int> get _order {
+    if (widget.threadOnly) return const [-1, 3, 4, 6, 9, 8];
+    const slots = <String, int>{
+      'home': 0, 'basketball': 10, 'tv': 2, 'movies': 7,
+      'thread': 3, 'search': 8,
+    };
+    final configured = RemoteConfig.instance.bottomBarItems;
+    final visible = configured.map((id) => slots[id]).whereType<int>().toList();
+    // Keep a usable navigation bar if the remote file is accidentally empty.
+    if (visible.isEmpty) return widget.liveOnly ? const [-1] : const [0];
+    if (widget.liveOnly) {
+      return visible.map((slot) => slot == 0 ? -1 : slot).toList();
+    }
+    return visible;
+  }
   static const _tvTab = 6;
   static const _basketballTab = 10;
   static const _searchTab = 8;
@@ -151,6 +160,7 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
     }
 
     PushService.instance.tabRequest.addListener(_openRequestedTab);
+    RemoteConfig.instance.changed.addListener(_onRemoteNavigationChanged);
 
     // Keep every list current without the person having to pull down.
     WidgetsBinding.instance.addObserver(this);
@@ -329,7 +339,22 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
     _manualAdTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     PushService.instance.tabRequest.removeListener(_openRequestedTab);
+    RemoteConfig.instance.changed.removeListener(_onRemoteNavigationChanged);
     super.dispose();
+  }
+
+  void _onRemoteNavigationChanged() {
+    if (!mounted || widget.threadOnly) return;
+    final order = _order;
+    if (!order.contains(_index)) {
+      setState(() {
+        _index = order.first;
+        _visited.add(_index);
+      });
+      AppMemory.setInt('tab', _index);
+    } else {
+      setState(() {});
+    }
   }
 
   void _openRequestedTab() {
@@ -569,26 +594,23 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
         (Icons.person_rounded, Icons.person_rounded, 'Profile'.tr),
         (Icons.search_rounded, Icons.search_rounded, 'Search'.tr),
       ]);
-    } else if (widget.liveOnly) {
-      // Dedicated Live Events entry point keeps its existing tab order.
-      items.addAll([
-        (Icons.home_rounded, Icons.home_rounded, 'Home'),
-        (Icons.live_tv_rounded, Icons.live_tv_rounded, 'TV channels'),
-        (Icons.movie_rounded, Icons.movie_rounded, 'Movies'),
-        (Icons.sports_basketball_rounded, Icons.sports_basketball_rounded, 'Basketball'),
-        (Icons.forum_rounded, Icons.forum_rounded, 'Thread'.tr),
-        (Icons.search_rounded, Icons.search_rounded, 'Search'.tr),
-      ]);
     } else {
-      // Main app tab order must match _order: Home, Basketball, TV, Movies, Thread, Search.
-      items.addAll([
-        (Icons.home_rounded, Icons.home_rounded, 'Home'),
-        (Icons.sports_basketball_rounded, Icons.sports_basketball_rounded, 'Basketball'),
-        (Icons.live_tv_rounded, Icons.live_tv_rounded, 'TV channels'),
-        (Icons.movie_rounded, Icons.movie_rounded, 'Movies'),
-        (Icons.forum_rounded, Icons.forum_rounded, 'Thread'.tr),
-        (Icons.search_rounded, Icons.search_rounded, 'Search'.tr),
-      ]);
+      const definitions = <String, (IconData, IconData, String)>{
+        'home': (Icons.home_rounded, Icons.home_rounded, 'Home'),
+        'basketball': (Icons.sports_basketball_rounded, Icons.sports_basketball_rounded, 'Basketball'),
+        'tv': (Icons.live_tv_rounded, Icons.live_tv_rounded, 'TV channels'),
+        'movies': (Icons.movie_rounded, Icons.movie_rounded, 'Movies'),
+        'thread': (Icons.forum_rounded, Icons.forum_rounded, 'Thread'),
+        'search': (Icons.search_rounded, Icons.search_rounded, 'Search'),
+      };
+      for (final id in RemoteConfig.instance.bottomBarItems) {
+        final item = definitions[id];
+        if (item == null) continue;
+        final label = id == 'thread' || id == 'search' ? item.$3.tr : item.$3;
+        items.add((item.$1, item.$2, label));
+      }
+      // Match the same safe fallback used by _order.
+      if (items.isEmpty) items.add((Icons.home_rounded, Icons.home_rounded, 'Home'));
     }
     return [
       for (final it in items)
