@@ -434,7 +434,6 @@ class _LocalVideoScreenState extends State<LocalVideoScreen>
               FilledButton.icon(
                 onPressed: _open,
                 style: FilledButton.styleFrom(backgroundColor: Ui.red),
-                icon: const Icon(Icons.refresh_rounded),
                 label: const Text('Try again'),
               ),
             ],
