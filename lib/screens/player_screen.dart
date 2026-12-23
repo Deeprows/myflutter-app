@@ -384,7 +384,7 @@ class _PlayerScreenState extends State<PlayerScreen>
         onProgress: (_) => _killPopups(),
         onPageFinished: (_) {
           _settled = true;
-          if (mounted) setState(() => _pageLoading = false);
+          _handlePageFinished();
           _keepVisible();
           _killPopups();
         },
@@ -505,8 +505,39 @@ class _PlayerScreenState extends State<PlayerScreen>
 
   // ---------------------------------------------------------------- loading
 
+  Future<void> _handlePageFinished() async {
+    // Matchora sometimes redirects an unavailable channel to its promotional
+    // landing page. Never expose that page as if it were a playable stream.
+    if (_isMatchoraSource(_srcIdx)) {
+      try {
+        final result = await _wc.runJavaScriptReturningResult(
+          "(() => { const t = (document.body?.innerText || '').toLowerCase(); " 
+          "return t.includes('watch free at matchora') || " 
+          "(location.hostname.toLowerCase().endsWith('matchora.st') && " 
+          "(t.includes('watch free') || t.includes('subscribe'))); })()",
+        );
+        final promotional = result == true || result.toString() == 'true';
+        if (!mounted) return;
+        if (promotional) {
+          setState(() {
+            _error = true;
+            _pageLoading = false;
+            _streamReady = false;
+          });
+          return;
+        }
+      } catch (_) {
+        // Cross-origin / inaccessible pages remain covered during navigation.
+      }
+    }
+    if (mounted) setState(() => _pageLoading = false);
+  }
+
   Future<void> _start({int attempt = 0}) async {
     _attempt = attempt;
+    // Use the clean, in-app embed path for Matchora. Its alternate direct-page
+    // modes can expose the provider's "watch free" marketing page on failure.
+    if (_isMatchoraSource(_srcIdx)) _embedMode = 0;
     if (attempt == 0 &&
         StreamResolver.resolve(_sources[_srcIdx]).kind == StreamKind.embed &&
         !_sniffed.containsKey(StreamResolver.resolve(_sources[_srcIdx]).url)) {
@@ -647,8 +678,20 @@ class _PlayerScreenState extends State<PlayerScreen>
       final bytes =
           await res.stream.toBytes().timeout(const Duration(seconds: 8));
       if (!mounted || idx != _srcIdx) return true; // user moved on
-      final html = AdShield.sanitizeEmbedHtml(
-          utf8.decode(bytes, allowMalformed: true), url);
+      final sourceHtml = utf8.decode(bytes, allowMalformed: true);
+      if (_isMatchoraSource(idx) &&
+          RegExp(r'watch\s+free\s+at\s+matchora', caseSensitive: false)
+              .hasMatch(sourceHtml)) {
+        if (mounted) {
+          setState(() {
+            _error = true;
+            _pageLoading = false;
+            _streamReady = false;
+          });
+        }
+        return true; // Handled: keep the provider landing page out of view.
+      }
+      final html = AdShield.sanitizeEmbedHtml(sourceHtml, url);
       if (html == null) return false;
       await _wc.loadHtmlString(html, baseUrl: url);
       return true;
