@@ -509,10 +509,13 @@
   function openModal(f) {
     const url = appUrl(), ver = cfg.update && cfg.update.version, now = Date.now(), live = phase(f, now) === 'live';
     const m = espnFor(f, now), has = hasScore(m);
+    const desktopApp = !!window.deeprowssDesktop && window.deeprowssDesktop.platform === 'win32';
     const allowAdPlayback = location.hostname === 'deeprowss.pages.dev' && !!f.url;
     const hasAlt = /^https?:\/\//i.test(f.altUrl || '');
-    const download = url ? '<button type="button" class="fx-dl" id="fxDl">⬇ Download Deeprowss App</button>' : '<p class="fx-meta">The download link is not available right now. Please try again in a moment.</p>';
-    const watch = !allowAdPlayback ? '' : '<button type="button" class="fx-dl" id="fxWatchAds">▶ Continue watching with ads</button>';
+    const download = desktopApp ? '' : (url ? '<button type="button" class="fx-dl" id="fxDl">⬇ Download Deeprowss App</button>' : '<p class="fx-meta">The download link is not available right now. Please try again in a moment.</p>');
+    const watch = desktopApp
+      ? '<button type="button" class="fx-dl" id="fxWatchWindows">▶ Watch directly on Windows · Premium</button>'
+      : (!allowAdPlayback ? '' : '<button type="button" class="fx-dl" id="fxWatchAds">▶ Continue watching with ads</button>');
     modal.innerHTML = '<div class="fx-pop">' +
       '<button type="button" class="fx-x" id="fxX" aria-label="Close">✕</button>' +
       '<div class="fx-layout"><section class="fx-main">' +
@@ -523,9 +526,9 @@
       '<p class="fx-meta">' + esc(f.league) + ' · ' + (has || live ? esc(whenText(f, now)) : esc(dayLabel(f.start)) + ', ' + esc(timeOf(f.start))) + '</p>' +
       '<div class="fx-opts">' +
         '<div class="fx-opt"><span class="ic">📱</span><div><b>Watch on your phone</b><p>Get the Deeprowss app and open this match from Fixtures. Live streams, scores and match analysis are all there.</p></div></div>' +
-        '<div class="fx-opt"><span class="ic">📺</span><div><b>Watch on ' + where() + '</b>' +
-          '<p>Open <b>Smart Decoder</b> in the app, tap <b>Send to receiver page</b>, then scan the QR code under <b>Connect with App</b> here. The match will then play on ' + where() + '.</p>' +
-          '<p class="fx-tip"><b>For the best streaming,</b> use the <b>Live Fixtures</b> option in your Decoder page to cast live football to your screen. The <b>Live Events</b> page in the app is only a backup.</p></div></div>' +
+        (desktopApp
+          ? '<div class="fx-opt"><span class="ic">🖥️</span><div><b>Watch directly on this Windows PC</b><p>Premium subscribers can play the match here without scanning a QR code or casting from a phone. The fixtures and stream links are loaded from the same shared fixtures.json used by the APK.</p></div></div>'
+          : '<div class="fx-opt"><span class="ic">📺</span><div><b>Watch on ' + where() + '</b><p>Open <b>Smart Decoder</b> in the app, tap <b>Send to receiver page</b>, then scan the QR code under <b>Connect with App</b> here. The match will then play on ' + where() + '.</p><p class="fx-tip"><b>For the best streaming,</b> use the <b>Live Fixtures</b> option in your Decoder page to cast live football to your screen. The <b>Live Events</b> page in the app is only a backup.</p></div></div>') +
       '</div></section><section class="fx-actions">' +
       download + watch +
       '<button type="button" class="secondary fx-connect" id="fxConnect">Connect with App</button>' +
@@ -533,6 +536,24 @@
     $('fxX').onclick = closeModal;
     const play = backup => () => { closeModal(); if (window.deeprowssPlayFixture) window.deeprowssPlayFixture(f, backup); else { const s = document.getElementById('playState'); if (s) s.textContent = 'Player is unavailable. Please refresh and try again.'; } };
     const watchAds = $('fxWatchAds'); if (watchAds) watchAds.onclick = play(false);
+    const watchWindows = $('fxWatchWindows');
+    if (watchWindows) watchWindows.onclick = async () => {
+      watchWindows.disabled = true;
+      watchWindows.textContent = 'Checking Premium…';
+      try {
+        const allowed = typeof window.deeprowssFixtureAccess === 'function' &&
+          await window.deeprowssFixtureAccess();
+        if (!allowed) { watchWindows.disabled = false; watchWindows.textContent = '▶ Watch directly on Windows · Premium'; return; }
+        closeModal();
+        if (!window.deeprowssPlayFixture || !window.deeprowssPlayFixture(f, false)) {
+          const state = document.getElementById('playState');
+          if (state) state.textContent = 'The live player could not be opened. Please refresh and try again.';
+        }
+      } catch (_) {
+        watchWindows.disabled = false;
+        watchWindows.textContent = 'Try again';
+      }
+    };
     $('fxConnect').onclick = () => { closeModal(); if (window.deeprowssGo) window.deeprowssGo('connect'); };
     const dl = $('fxDl'); if (dl) dl.onclick = () => openDl();
     modal.classList.add('open'); modalOpen = true;
