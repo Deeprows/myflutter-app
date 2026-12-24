@@ -433,7 +433,8 @@ class FeedService {
             await prefs.setString(_flyembedCacheKey, body);
             await prefs.setInt(_flyembedCacheAtKey,
                 DateTime.now().millisecondsSinceEpoch);
-            return matches;
+            final hidden = await _globallyHiddenChannelUrls();
+            return matches.where((fixture) => !hidden.contains(fixture.url)).toList();
           }
         }
       } catch (_) {
