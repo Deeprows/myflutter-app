@@ -839,6 +839,16 @@ html.tv .gate-left,html.desktop-app .gate-left{border-bottom:0;border-right:1px 
     if (modalOpen) { closeModal(); return true; }
     return prevBack ? prevBack() : false;
   };
+  // Live football on the Windows desktop app is Premium-only. Revalidate the
+  // receiver subscription with the Worker before allowing the fixture player.
+  window.deeprowssFixtureAccess = async function() {
+    await refreshEntitlement();
+    if (activeUnlock()) return true;
+    openModal();
+    const status = $('gateStatus');
+    if (status) status.textContent = 'An active Deeprowss Premium subscription is required to watch live football directly on Windows. Activate your Decoder number or subscribe to continue.';
+    return false;
+  };
   const subButton = $('subscriptionOpen');
   if (subButton) subButton.addEventListener('click', openModal);
 
