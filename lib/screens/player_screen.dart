@@ -1877,7 +1877,9 @@ class _PlayerScreenState extends State<PlayerScreen>
     return Padding(
       padding: const EdgeInsets.only(bottom: 9),
       child: Material(
-        color: const Color(0xFF14171C),
+        // Use the active palette so light themes never pair black cards
+        // with black text, while dark themes retain their deep card surface.
+        color: Ui.card,
         borderRadius: BorderRadius.circular(14),
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
@@ -1922,7 +1924,11 @@ class _PlayerScreenState extends State<PlayerScreen>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
+                    style: TextStyle(
+                      color: Ui.text,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w900,
+                    )),
                   if (detail.isNotEmpty) ...[
                     const SizedBox(height: 3),
                     Text(detail, maxLines: 1, overflow: TextOverflow.ellipsis,
@@ -1954,7 +1960,11 @@ class _PlayerScreenState extends State<PlayerScreen>
       borderRadius: BorderRadius.circular(5),
     ),
     child: Text(value.toUpperCase(),
-      style: TextStyle(color: Ui.muted, fontSize: 10, fontWeight: FontWeight.w900)),
+      style: TextStyle(
+        color: Ui.isLight ? Ui.text.withValues(alpha: .72) : Ui.muted,
+        fontSize: 10,
+        fontWeight: FontWeight.w900,
+      )),
   );
 
   /// Opens a suggestion in place of the current player.
