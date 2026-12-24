@@ -156,7 +156,6 @@ class _StreamLoadingOverlayState extends State<StreamLoadingOverlay>
                       ),
                     ),
                   ] else ...[
-                    const SizedBox(height: 22),
                     const SizedBox(height: 18),
                     const Text(
                       'Select another channel or use the alternative button.',
@@ -167,14 +166,6 @@ class _StreamLoadingOverlayState extends State<StreamLoadingOverlay>
                         height: 1.5,
                         fontWeight: FontWeight.w600,
                       ),
-                    ),
-                  ],
-                    ),
-                    const SizedBox(height: 12),
-                    const Text(
-                      'You can switch channels at any time.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.white38, fontSize: 10),
                     ),
                   ],
                 ],
