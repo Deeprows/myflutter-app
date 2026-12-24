@@ -1541,7 +1541,7 @@ class _PlayerScreenState extends State<PlayerScreen>
         _movieHeader(info),
         _compactControls(side: 16, top: 6),
         if (RemoteConfig.instance.playerHintsEnabled)
-          _playerHintBoard(RemoteConfig.instance.playerHint('movie')),
+          _playerHintBoard('movie'),
         MovieInfoPanel(
             movie: widget.movie!, info: info, loading: _infoLoading),
         Padding(
@@ -1641,21 +1641,33 @@ class _PlayerScreenState extends State<PlayerScreen>
     return label.contains('highlight') || label.contains('replay') || label.contains('full match');
   }
 
-  Widget _playerHintBoard(String message) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-    child: Container(
-      height: 34,
-      padding: const EdgeInsets.symmetric(horizontal: 10),
-      decoration: BoxDecoration(
-        color: Ui.card,
-        borderRadius: BorderRadius.circular(99),
-        border: Border.all(color: Ui.line),
+  Widget _playerHintMarquee(String type) => ValueListenableBuilder<int>(
+    valueListenable: RemoteConfig.instance.changed,
+    builder: (context, _, __) => _PlayerHintMarquee(
+      text: RemoteConfig.instance.playerHint(type),
+    ),
+  );
+
+  Widget _playerHintBoard(String type) => ValueListenableBuilder<int>(
+    valueListenable: RemoteConfig.instance.changed,
+    builder: (context, _, __) => Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: Container(
+        height: 34,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        decoration: BoxDecoration(
+          color: Ui.card,
+          borderRadius: BorderRadius.circular(99),
+          border: Border.all(color: Ui.line),
+        ),
+        child: Row(children: [
+          Icon(Icons.info_outline_rounded, size: 15, color: Ui.redSoft),
+          const SizedBox(width: 8),
+          Expanded(child: _PlayerHintMarquee(
+            text: RemoteConfig.instance.playerHint(type),
+          )),
+        ]),
       ),
-      child: Row(children: [
-        Icon(Icons.info_outline_rounded, size: 15, color: Ui.redSoft),
-        const SizedBox(width: 8),
-        Expanded(child: _PlayerHintMarquee(text: message)),
-      ]),
     ),
   );
 
@@ -1679,9 +1691,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                   Icon(Icons.info_outline_rounded, size: 14, color: Ui.redSoft),
                   const SizedBox(width: 7),
                   Expanded(
-                    child: _PlayerHintMarquee(
-                      text: RemoteConfig.instance.playerHint('live'),
-                    ),
+                    child: _playerHintMarquee('live'),
                   ),
                 ],
               ),
@@ -1984,7 +1994,7 @@ class _PlayerScreenState extends State<PlayerScreen>
       children: [
         _compactControls(side: 0, top: 8),
         if (_isHighlightsOrReplay && RemoteConfig.instance.playerHintsEnabled)
-          _playerHintBoard(RemoteConfig.instance.playerHint('highlights')),
+          _playerHintBoard('highlights'),
         const SizedBox(height: 12),
         Text(widget.title,
             style: const TextStyle(
