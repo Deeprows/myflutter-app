@@ -842,7 +842,7 @@ class _PlayerScreenState extends State<PlayerScreen>
   // page mutates instead of relying on a one-time body-text check.
   static const String _matchoraPromoGuardJs = r"""
     (() => {
-      const phrase = /watch\\s+free\\s+at\\s+matchora(?:\\.st)?/i;
+      const phrase = /watch\s+free\s+at\s+matchora(?:\.st)?/i;
       const visit = (doc) => {
         try {
           if (!doc || !doc.documentElement) return;
