@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../models/basketball_game.dart';
+import '../../models/fixture.dart';
 import '../../models/matchora_event.dart';
 import '../../services/feed_service.dart';
 import '../../theme/app_theme.dart';
@@ -18,6 +19,8 @@ class BasketballScreen extends StatefulWidget {
 class _BasketballScreenState extends State<BasketballScreen> {
   final _search = TextEditingController();
   List<BasketballGame> _games = const [];
+  List<Fixture> _footballMatches = const [];
+  String _sportTab = 'Basketball';
   bool _loading = true, _failed = false;
   String _league = 'All', _query = '';
   _BasketballFilter _filter = _BasketballFilter.all;
@@ -40,10 +43,15 @@ class _BasketballScreenState extends State<BasketballScreen> {
   Future<void> _load({bool remote = true}) async {
     if (mounted) setState(() { _loading = _games.isEmpty; _failed = false; });
     try {
-      final rows = await feed.loadBasketballGames(remote: remote);
+      final results = await Future.wait([
+        feed.loadBasketballGames(remote: remote),
+        feed.loadFlyEmbedAmericanFootballMatches(remote: remote),
+      ]);
+      final rows = results[0] as List<BasketballGame>;
+      final football = results[1] as List<Fixture>;
       if (!mounted) return;
       setState(() {
-        _games = rows; _loading = false; _failed = rows.isEmpty;
+        _games = rows; _footballMatches = football; _loading = false; _failed = rows.isEmpty;
         if (!_leagues.contains(_league)) _league = 'All';
       });
     } catch (_) { if (mounted) setState(() { _loading = false; _failed = _games.isEmpty; }); }
@@ -114,6 +122,48 @@ class _BasketballScreenState extends State<BasketballScreen> {
     ));
   }
 
+  Future<void> _watchFootball(Fixture g) async {
+    final uri = Uri.tryParse(g.url);
+    if (uri == null || uri.scheme != 'https') return;
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => PlayerScreen(
+        title: g.title,
+        subtitle: 'American Football · ${g.league}',
+        url: uri.toString(),
+        referer: 'https://flyembed-panel.pages.dev/',
+        isLive: true,
+        matchPlayer: true,
+      ),
+    ));
+  }
+
+  Widget _footballCard(Fixture g) {
+    final now = DateTime.now();
+    final live = !now.isBefore(g.kickoff) && now.isBefore(g.endTime);
+    final local = g.kickoff.toLocal();
+    final when = TimeOfDay.fromDateTime(local).format(context);
+    return Material(color: Colors.transparent, child: InkWell(
+      onTap: () => _watchFootball(g),
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
+        padding: const EdgeInsets.all(15),
+        decoration: BoxDecoration(color: Ui.card, borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: live ? const Color(0xFFFF6477) : Ui.line)),
+        child: Row(children: [
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(g.league, style: TextStyle(color: Ui.muted, fontSize: 10, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 8),
+            Text(g.title, style: TextStyle(color: Ui.text, fontSize: 14, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 5),
+            Text(live ? 'LIVE' : '${local.day}/${local.month} · $when',
+              style: TextStyle(color: live ? const Color(0xFFFF6477) : Ui.muted, fontSize: 11, fontWeight: FontWeight.w800)),
+          ])),
+          const Icon(Icons.play_circle_fill_rounded, color: Color(0xFFFFC94A), size: 29),
+        ]),
+      ),
+    ));
+  }
+
   Widget _teamLogo(String url, String name) => Container(
     width: 55, height: 55, padding: const EdgeInsets.all(5),
     decoration: BoxDecoration(color: Colors.white.withValues(alpha:.07), shape: BoxShape.circle, border: Border.all(color: Colors.white12)),
@@ -168,6 +218,7 @@ class _BasketballScreenState extends State<BasketballScreen> {
   @override
   Widget build(BuildContext context) {
     final list=_visible, liveCount=_recent.where(_live).length, upcoming=_recent.where((g)=>!_live(g)&&!_done(g)).length;
+    final footballList = _footballMatches.where((g) => _sportTab == 'NFL' ? g.league.contains('NFL') : !g.league.contains('NFL')).toList();
     return Scaffold(backgroundColor:Ui.bg,body:SafeArea(top:false,child:RefreshIndicator(
       onRefresh:()=>_load(),color:Ui.red,backgroundColor:Ui.card,
       child:CustomScrollView(slivers:[
@@ -187,6 +238,17 @@ class _BasketballScreenState extends State<BasketballScreen> {
               const SizedBox(height:15),Row(children:[_stat('Live now',liveCount,Icons.sensors_rounded,const Color(0xFFFF6477)),const SizedBox(width:10),_stat('Coming up',upcoming,Icons.schedule_rounded,const Color(0xFF7DC9F1))])
             ])),
           const SizedBox(height:16),
+          SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(children:[
+            for (final tab in const ['Basketball','NFL','American Football'])
+              Padding(padding:const EdgeInsets.only(right:8),child:ChoiceChip(
+                label:Text(tab),selected:_sportTab==tab,onSelected:(_)=>setState(()=>_sportTab=tab),
+                showCheckmark:false,selectedColor:const Color(0xFF42A9D8).withValues(alpha:.22),
+                backgroundColor:Ui.card,side:BorderSide(color:_sportTab==tab?const Color(0xFF42A9D8):Ui.line),
+                labelStyle:TextStyle(color:_sportTab==tab?Ui.text:Ui.muted,fontSize:12,fontWeight:FontWeight.w900),
+              )),
+          ])),
+          const SizedBox(height:12),
+          if(_sportTab=='Basketball') ...[
           TextField(controller:_search,onChanged:(v)=>setState(()=>_query=v),style:TextStyle(color:Ui.text,fontWeight:FontWeight.w700),
             decoration:InputDecoration(hintText:'Search teams or leagues',hintStyle:TextStyle(color:Ui.muted),prefixIcon:Icon(Icons.search_rounded,color:Ui.muted),filled:true,fillColor:Ui.card,
               contentPadding:const EdgeInsets.symmetric(vertical:15),border:OutlineInputBorder(borderRadius:BorderRadius.circular(15),borderSide:BorderSide(color:Ui.line)),
@@ -200,8 +262,17 @@ class _BasketballScreenState extends State<BasketballScreen> {
               itemBuilder:(_,i){final name=_leagues[i],selected=name==_league;return ChoiceChip(label:Text(name),selected:selected,onSelected:(_)=>setState(()=>_league=name),showCheckmark:false,
                 selectedColor:const Color(0xFF42A9D8).withValues(alpha:.2),backgroundColor:Ui.card,side:BorderSide(color:selected?const Color(0xFF42A9D8):Ui.line),
                 labelStyle:TextStyle(color:selected?Ui.text:Ui.muted,fontWeight:FontWeight.w800,fontSize:11));}))],
+          ],
           const SizedBox(height:18),
-          if(_loading&&_games.isEmpty)const Padding(padding:EdgeInsets.symmetric(vertical:65),child:Center(child:CircularProgressIndicator()))
+          if(_sportTab!='Basketball') ...[
+            if(_footballMatches.isEmpty)
+              _empty(Icons.sports_football_rounded,'No ${_sportTab == 'NFL' ? 'NFL' : 'college football'} games found','FlyEmbed has not returned any matching fixtures yet.')
+            else ...[
+              for(final game in footballList)...[
+                _footballCard(game),const SizedBox(height:11),
+              ]
+            ]
+          ] else if(_loading&&_games.isEmpty)const Padding(padding:EdgeInsets.symmetric(vertical:65),child:Center(child:CircularProgressIndicator()))
           else if(_failed&&_games.isEmpty)_empty(Icons.wifi_off_rounded,'Basketball schedule is temporarily unavailable','Check your connection and pull down to try again.')
           else if(list.isEmpty)_empty(Icons.sports_basketball_rounded,'No games found','There are no games matching these filters right now.')
           else ...[for(int i=0;i<list.length;i++)...[
