@@ -382,10 +382,7 @@ class _NativePlayerScreenState extends State<NativePlayerScreen>
               Positioned.fill(
                 child: StreamLoadingOverlay(
                   failed: true,
-                  message: 'This stream could not be played. Retry it or move to another available channel.',
-                  hasAlternative: widget.streams.length > 1,
-                  onRetry: _retry,
-                  onNextChannel: _next,
+                  message: 'This stream could not be played.',
                 ),
               ),
             AnimatedOpacity(
