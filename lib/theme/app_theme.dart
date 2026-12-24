@@ -363,6 +363,10 @@ ThemeData buildTheme() {
     scaffoldBackgroundColor: Ui.bg,
     canvasColor: Ui.panel,
     cardColor: Ui.card,
+    // Keep framework surfaces tied to the active palette, including light themes.
+    applyElevationOverlayColor: !light,
+    iconTheme: IconThemeData(color: Ui.text),
+    primaryIconTheme: IconThemeData(color: Ui.text),
     splashFactory: InkRipple.splashFactory,
     dividerColor: Ui.line,
     dividerTheme: DividerThemeData(
@@ -405,11 +409,28 @@ ThemeData buildTheme() {
     cardTheme: CardThemeData(
       color: Ui.card,
       surfaceTintColor: Colors.transparent,
-      elevation: 0,
+      shadowColor: Colors.black.withValues(alpha: light ? .07 : .28),
+      elevation: light ? 1 : 0,
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
         borderRadius: radius,
         side: BorderSide(color: Ui.line, width: 1),
+      ),
+    ),
+    expansionTileTheme: ExpansionTileThemeData(
+      backgroundColor: Ui.card,
+      collapsedBackgroundColor: Ui.card,
+      textColor: Ui.text,
+      collapsedTextColor: Ui.text,
+      iconColor: Ui.muted,
+      collapsedIconColor: Ui.muted,
+      shape: RoundedRectangleBorder(
+        borderRadius: radius,
+        side: BorderSide(color: Ui.line),
+      ),
+      collapsedShape: RoundedRectangleBorder(
+        borderRadius: radius,
+        side: BorderSide(color: Ui.line),
       ),
     ),
     elevatedButtonTheme: ElevatedButtonThemeData(
@@ -494,6 +515,14 @@ ThemeData buildTheme() {
       contentPadding: const EdgeInsets.symmetric(horizontal: 14),
       minLeadingWidth: 28,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+    ),
+    tooltipTheme: TooltipThemeData(
+      decoration: BoxDecoration(
+        color: Ui.cardDeep,
+        borderRadius: BorderRadius.circular(9),
+        border: Border.all(color: Ui.line),
+      ),
+      textStyle: TextStyle(color: Ui.text, fontSize: 12),
     ),
     popupMenuTheme: PopupMenuThemeData(
       color: Ui.panel,
