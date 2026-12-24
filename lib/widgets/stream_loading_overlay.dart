@@ -4,17 +4,11 @@ import 'package:flutter/material.dart';
 class StreamLoadingOverlay extends StatefulWidget {
   final bool failed;
   final String? message;
-  final bool hasAlternative;
-  final VoidCallback? onRetry;
-  final VoidCallback? onNextChannel;
 
   const StreamLoadingOverlay({
     super.key,
     this.failed = false,
     this.message,
-    this.hasAlternative = false,
-    this.onRetry,
-    this.onNextChannel,
   });
 
   @override
@@ -143,7 +137,7 @@ class _StreamLoadingOverlayState extends State<StreamLoadingOverlay>
                   const SizedBox(height: 9),
                   Text(
                     widget.failed
-                        ? (widget.message ?? 'The stream did not respond. Try again or switch to another channel.')
+                        ? (widget.message ?? 'The stream did not respond. Select another channel or use the alternative button.')
                         : 'Connecting to your stream. Please wait...',
                     textAlign: TextAlign.center,
                     style: const TextStyle(color: Colors.white60, fontSize: 12, height: 1.5),
@@ -163,36 +157,18 @@ class _StreamLoadingOverlayState extends State<StreamLoadingOverlay>
                     ),
                   ] else ...[
                     const SizedBox(height: 22),
-                    Wrap(
-                      alignment: WrapAlignment.center,
-                      spacing: 10,
-                      runSpacing: 10,
-                      children: [
-                        if (widget.onRetry != null)
-                          FilledButton.icon(
-                            onPressed: widget.onRetry,
-                            style: FilledButton.styleFrom(
-                              backgroundColor: const Color(0xFFE52B43),
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-                            ),
-                            icon: const Icon(Icons.refresh_rounded, size: 18),
-                            label: const Text('Retry'),
-                          ),
-                        if (widget.hasAlternative && widget.onNextChannel != null)
-                          OutlinedButton.icon(
-                            onPressed: widget.onNextChannel,
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: Colors.white,
-                              side: BorderSide(color: Colors.white.withValues(alpha: .35)),
-                              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-                            ),
-                            icon: const Icon(Icons.swap_horiz_rounded, size: 18),
-                            label: const Text('Try another channel'),
-                          ),
-                      ],
+                    const SizedBox(height: 18),
+                    const Text(
+                      'Select another channel or use the alternative button.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Colors.white70,
+                        fontSize: 12,
+                        height: 1.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
                     ),
                     const SizedBox(height: 12),
                     const Text(
