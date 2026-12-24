@@ -1795,56 +1795,6 @@ class _PlayerScreenState extends State<PlayerScreen>
   }
 }
 
-class _ErrorOverlay extends StatelessWidget {
-  final bool hasAlt;
-  final bool invalid;
-  final VoidCallback onRetry;
-  final VoidCallback onAlt;
-  const _ErrorOverlay({
-    required this.hasAlt,
-    required this.invalid,
-    required this.onRetry,
-    required this.onAlt,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      color: Colors.black.withValues(alpha: .88),
-      alignment: Alignment.center,
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.error_outline_rounded, color: Ui.redSoft, size: 34),
-          const SizedBox(height: 8),
-          Text(
-            invalid ? 'This link can\'t be played' : 'Couldn\'t load the stream',
-            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15),
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            children: [
-              FilledButton.icon(
-                onPressed: onRetry,
-                style: FilledButton.styleFrom(backgroundColor: Ui.red),
-                label: const Text('Retry'),
-              ),
-              if (hasAlt)
-                OutlinedButton.icon(
-                  onPressed: onAlt,
-                  icon: const Icon(Icons.swap_horiz_rounded, size: 18),
-                  label: const Text('Other source'),
-                ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _IconAction extends StatelessWidget {
   final IconData icon;
   final String tooltip;
