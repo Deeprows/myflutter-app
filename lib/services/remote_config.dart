@@ -306,6 +306,23 @@ class RemoteConfig with WidgetsBindingObserver {
     return v.replaceFirst(RegExp(r'/+$'), '');
   }
 
+  // --------------------------------------------------------- player hints
+
+  bool get playerHintsEnabled => _bool('playerHints', 'enabled', true);
+
+  /// One remotely editable source for every player type. Unknown/missing
+  /// values fall back to sensible built-in copy.
+  String playerHint(String type) {
+    const defaults = {
+      'live': 'Not working? Try another channel • Double-tap the player to reload • Tap ⛶ to bypass ads',
+      'highlights': 'Double-tap the screen to play.',
+      'movie': 'If the first stream doesn’t work, try an alternative stream.',
+    };
+    final fallback = defaults[type] ?? '';
+    final value = _str('playerHints', type, fallback).trim();
+    return value.length > 300 ? value.substring(0, 300) : value;
+  }
+
   // --------------------------------------------------------- stream hint
 
   static const defaultStreamHint =
