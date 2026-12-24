@@ -378,7 +378,8 @@ class _AdminMatchChannelsScreenState extends State<AdminMatchChannelsScreen> {
       await ApiEndpoints.instance.init();
       final baseFixtures = await _feed.loadFixtures(remote: true);
       final flyEmbedFixtures = await _feed.loadFlyEmbedMatches(remote: true);
-      final fixtures = [...baseFixtures, ...flyEmbedFixtures];
+      final flyEmbedFootball = await _feed.loadFlyEmbedAmericanFootballMatches(remote: true);
+      final fixtures = [...baseFixtures, ...flyEmbedFixtures, ...flyEmbedFootball];
       final results = await Future.wait([
         _feed.loadMatchoraSchedule(remote: true),
         _feed.loadSportsguruSchedule(fixtures: fixtures, remote: true),
