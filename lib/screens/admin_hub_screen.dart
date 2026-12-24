@@ -337,7 +337,8 @@ class _AdminPageScreenState extends State<AdminPageScreen> {
 class _AdminChannel {
   final Fixture fixture;
   final MatchoraChannel channel;
-  const _AdminChannel(this.fixture, this.channel);
+  final String provider;
+  const _AdminChannel(this.fixture, this.channel, this.provider);
 }
 
 class AdminMatchChannelsScreen extends StatefulWidget {
@@ -348,7 +349,7 @@ class AdminMatchChannelsScreen extends StatefulWidget {
 
 class _AdminMatchChannelsScreenState extends State<AdminMatchChannelsScreen> {
   final FeedService _feed = FeedService();
-  final Map<String, Set<String>> _hidden = {};
+  final Set<String> _hidden = {};
   List<Fixture> _fixtures = const [];
   List<_AdminChannel> _channels = const [];
   String? _token, _error;
@@ -383,22 +384,21 @@ class _AdminMatchChannelsScreenState extends State<AdminMatchChannelsScreen> {
         _feed.loadSportsguruSchedule(fixtures: fixtures, remote: true),
         _feed.loadAbisnewsSchedule(fixtures: fixtures, remote: true),
       ]);
-      final events = <MatchoraEvent>[
-        ...(results[0] as List<MatchoraEvent>),
-        ...(results[1] as List<MatchoraEvent>),
-        ...(results[2] as List<MatchoraEvent>),
+      final sourceEvents = <({String provider, MatchoraEvent event})>[
+        for (final e in results[0] as List<MatchoraEvent>) (provider: 'Matchora', event: e),
+        for (final e in results[1] as List<MatchoraEvent>) (provider: 'Sportsguru', event: e),
+        for (final e in results[2] as List<MatchoraEvent>) (provider: 'Abisnews', event: e),
       ];
       final rows = <_AdminChannel>[];
       for (final f in fixtures) {
         if (f.id.startsWith('flyembed:') && f.url.trim().isNotEmpty) {
-          rows.add(_AdminChannel(f, MatchoraChannel(name: 'FlyEmbed', url: f.url)));
+          rows.add(_AdminChannel(f, MatchoraChannel(name: 'FlyEmbed', url: f.url), 'FlyEmbed'));
         }
-        final matchedEvents = _eventsFor(f, events);
-        if (matchedEvents.isEmpty) continue;
+        final matchedEvents = sourceEvents.where((item) => _eventsFor(f, [item.event]).isNotEmpty);
         final seen = <String>{};
-        for (final event in matchedEvents) {
-          for (final c in event.channels) {
-            if (seen.add(c.url)) rows.add(_AdminChannel(f, c));
+        for (final item in matchedEvents) {
+          for (final channel in item.event.channels) {
+            if (seen.add(channel.url)) rows.add(_AdminChannel(f, channel, item.provider));
           }
         }
       }
@@ -414,36 +414,32 @@ class _AdminMatchChannelsScreenState extends State<AdminMatchChannelsScreen> {
   Future<void> _loadHidden() async {
     final token = _token;
     if (token == null) return;
-    final map = <String, Set<String>>{};
-    for (final f in _fixtures) {
-      try {
-        final uri = Uri.parse('${AppConfig.feedBase}/fan/match-hidden-channels')
-            .replace(queryParameters: {'match_key': f.id});
-        final response = await http.get(uri, headers: {'authorization': 'Bearer $token'})
-            .timeout(const Duration(seconds: 12));
-        if (response.statusCode == 200) {
-          final data = jsonDecode(response.body);
-          if (data is Map && data['hidden_urls'] is List) {
-            map[f.id] = (data['hidden_urls'] as List).map((e) => e.toString()).toSet();
-          }
-        }
-      } catch (_) {}
+    try {
+      final response = await http.get(
+        Uri.parse('${AppConfig.feedBase}/fan/hidden-channels'),
+        headers: {'authorization': 'Bearer $token'},
+      ).timeout(const Duration(seconds: 12));
+      if (response.statusCode != 200) throw Exception('Could not load hidden channels');
+      final data = jsonDecode(response.body);
+      if (data is! Map || data['hidden_urls'] is! List) throw Exception('Invalid moderation response');
+      if (mounted) setState(() { _hidden
+        ..clear()
+        ..addAll((data['hidden_urls'] as List).map((e) => e.toString())); });
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
     }
-    if (mounted) setState(() { _hidden
-      ..clear()
-      ..addAll(map); });
   }
 
   Future<void> _setHidden(_AdminChannel row, bool hide) async {
     final token = _token;
     if (token == null) return;
     final response = await http.post(
-      Uri.parse('${AppConfig.feedBase}/fan/admin/match-channel'),
+      Uri.parse('${AppConfig.feedBase}/fan/admin/channel'),
       headers: {'content-type':'application/json','authorization':'Bearer $token'},
       body: jsonEncode({
-        'match_key': row.fixture.id,
         'channel_url': row.channel.url,
         'channel_name': row.channel.name,
+        'provider': row.provider,
         'action': hide ? 'hide' : 'restore',
       }),
     ).timeout(const Duration(seconds: 15));
@@ -453,8 +449,7 @@ class _AdminMatchChannelsScreenState extends State<AdminMatchChannelsScreen> {
     }
     if (!mounted) return;
     setState(() {
-      final set = _hidden.putIfAbsent(row.fixture.id, () => <String>{});
-      if (hide) { set.add(row.channel.url); } else { set.remove(row.channel.url); }
+      if (hide) { _hidden.add(row.channel.url); } else { _hidden.remove(row.channel.url); }
     });
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: Text(hide ? 'Channel hidden for all Deeprowss APK users.' : 'Channel restored for all Deeprowss APK users.'),
@@ -503,7 +498,7 @@ class _AdminMatchChannelsScreenState extends State<AdminMatchChannelsScreen> {
             ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
-              child: Text('All API channels are visible by default. Hiding affects only this match in the Deeprowss APK.',
+              child: Text('Hide a channel globally across matches and providers. Restoring makes it available again wherever it is supplied.',
                 style: TextStyle(color: Ui.muted, fontSize: 12)),
             ),
             Expanded(child: filtered.isEmpty
@@ -512,7 +507,7 @@ class _AdminMatchChannelsScreenState extends State<AdminMatchChannelsScreen> {
                   padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
                   children: grouped.entries.map((entry) {
                     final match = entry.value.first.fixture;
-                    final hiddenCount = entry.value.where((r) => _hidden[match.id]?.contains(r.channel.url) == true).length;
+                    final hiddenCount = entry.value.where((r) => _hidden.contains(r.channel.url)).length;
                     return Card(
                       color: Ui.card,
                       margin: const EdgeInsets.only(bottom: 10),
@@ -523,10 +518,11 @@ class _AdminMatchChannelsScreenState extends State<AdminMatchChannelsScreen> {
                         title: Text(match.title, style: TextStyle(color: Ui.text, fontWeight: FontWeight.w800)),
                         subtitle: Text('${entry.value.length} channels • $hiddenCount hidden', style: TextStyle(color: Ui.muted, fontSize: 12)),
                         children: entry.value.map((r) {
-                          final hidden = _hidden[match.id]?.contains(r.channel.url) == true;
+                          final hidden = _hidden.contains(r.channel.url);
                           return ListTile(
                             dense: true,
                             title: Text(r.channel.name, style: TextStyle(color: Ui.text, fontWeight: FontWeight.w700)),
+                            leading: Text(r.provider, style: TextStyle(color: Ui.redSoft, fontSize: 10, fontWeight: FontWeight.w900)),
                             subtitle: Text(Uri.tryParse(r.channel.url)?.host ?? '', style: TextStyle(color: Ui.muted, fontSize: 11)),
                             trailing: TextButton(
                               onPressed: () async {
