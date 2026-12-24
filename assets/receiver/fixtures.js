@@ -510,10 +510,11 @@
     const url = appUrl(), ver = cfg.update && cfg.update.version, now = Date.now(), live = phase(f, now) === 'live';
     const m = espnFor(f, now), has = hasScore(m);
     const desktopApp = !!window.deeprowssDesktop && window.deeprowssDesktop.platform === 'win32';
+    const hasStreams = Array.isArray(f.streams) ? f.streams.some(s => /^https?:\\/\\//i.test(String(s && s.url || ''))) : /^https?:\\/\\//i.test(f.url || '');
     const allowAdPlayback = location.hostname === 'deeprowss.pages.dev' && !!f.url;
     const hasAlt = /^https?:\/\//i.test(f.altUrl || '');
     const download = desktopApp ? '' : (url ? '<button type="button" class="fx-dl" id="fxDl">⬇ Download Deeprowss App</button>' : '<p class="fx-meta">The download link is not available right now. Please try again in a moment.</p>');
-    const watch = desktopApp
+    const watch = desktopApp && hasStreams
       ? '<button type="button" class="fx-dl" id="fxWatchWindows">▶ Watch directly on Windows · Premium</button>'
       : (!allowAdPlayback ? '' : '<button type="button" class="fx-dl" id="fxWatchAds">▶ Continue watching with ads</button>');
     modal.innerHTML = '<div class="fx-pop">' +
