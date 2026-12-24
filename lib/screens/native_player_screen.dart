@@ -48,8 +48,8 @@ VideoFormat _formatOf(StreamKind k) {
 }
 
 /// Live TV player built on ExoPlayer. If a stream fails it moves on to the
-/// backup stream by itself; when every stream has failed it offers Retry and
-/// the web player.
+/// backup stream by itself; when every stream has failed it displays
+/// guidance to select another channel or use the alternative button.
 class NativePlayerScreen extends StatefulWidget {
   final String title;
   final String? subtitle;
@@ -277,35 +277,12 @@ class _NativePlayerScreenState extends State<NativePlayerScreen>
     }
   }
 
-  void _retry() {
-    _tried.clear();
-    _start(0);
-  }
-
   void _next() {
     if (widget.streams.length < 2) return;
     // A manual channel change starts a fresh recovery cycle, so previously
     // failed feeds can be tried again if the remaining channels also fail.
     _tried.clear();
     _start((_idx + 1) % widget.streams.length);
-  }
-
-  void _openWeb() {
-    final s = widget.streams;
-    final alt = s.length > 1 ? s[1] : null;
-    Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
-      builder: (_) => PlayerScreen(
-        title: widget.title,
-        subtitle: widget.subtitle,
-        url: s.first.url,
-        referer: s.first.referer,
-        userAgent: s.first.userAgent,
-        altUrl: alt?.url,
-        altReferer: alt?.referer,
-        altUserAgent: alt?.userAgent,
-        isLive: true,
-      ),
-    ));
   }
 
   // --------------------------------------------------------------- controls
@@ -526,47 +503,4 @@ class _NativePlayerScreenState extends State<NativePlayerScreen>
     );
   }
 
-  Widget _errorView() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.signal_wifi_connected_no_internet_4_rounded,
-                color: Colors.white54, size: 44),
-            const SizedBox(height: 12),
-            const Text("Couldn't play this channel",
-                style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800)),
-            const SizedBox(height: 6),
-            const Text(
-                'The stream may be offline, geo-blocked or protected.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.white60, fontSize: 12.5)),
-            const SizedBox(height: 18),
-            Wrap(
-              spacing: 10,
-              runSpacing: 8,
-              alignment: WrapAlignment.center,
-              children: [
-                FilledButton.icon(
-                  style: FilledButton.styleFrom(backgroundColor: Ui.red),
-                  onPressed: _retry,
-                  label: const Text('Retry'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: _openWeb,
-                  icon: const Icon(Icons.language_rounded, size: 18),
-                  label: const Text('Web player'),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }
