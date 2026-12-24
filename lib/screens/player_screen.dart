@@ -1615,7 +1615,24 @@ class _PlayerScreenState extends State<PlayerScreen>
               ),
             ),
             child: Row(children: [
-              const Text('🇸🇦', style: TextStyle(fontSize: 18)),
+              Container(
+                width: 27,
+                height: 27,
+                padding: const EdgeInsets.all(2),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(7),
+                ),
+                child: Image.asset(
+                  'assets/icon/icon.png',
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => const Icon(
+                    Icons.live_tv_rounded,
+                    color: Colors.black87,
+                    size: 21,
+                  ),
+                ),
+              ),
               const SizedBox(width: 11),
               Expanded(child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
