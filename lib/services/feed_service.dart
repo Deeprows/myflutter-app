@@ -594,6 +594,97 @@ class FeedService {
       ..sort((a, b) => a.kickoff.compareTo(b.kickoff));
   }
 
+  static const _abisnewsBasketballCacheKey = 'cache_abisnews_basketball_schedule';
+  static const _abisnewsBasketballCacheAtKey = 'cache_abisnews_basketball_schedule_at';
+
+  /// Loads basketball fixtures and stream links directly from Abisnews.
+  /// Unlike the football match-channel adapter, this does not require a
+  /// Deeprowss fixture to exist before an Abisnews game can appear.
+  Future<List<BasketballGame>> loadAbisnewsBasketballGames({bool remote = false}) async {
+    if (!ApiEndpoints.instance.abisnewsEnabled) return const [];
+    final prefs = await SharedPreferences.getInstance();
+    final cachedAt = prefs.getInt(_abisnewsBasketballCacheAtKey) ?? 0;
+    final fresh = DateTime.now().millisecondsSinceEpoch - cachedAt <
+        const Duration(minutes: 2).inMilliseconds;
+    if (remote && !fresh) {
+      try {
+        final response = await _getFresh(
+          ApiEndpoints.instance.abisnewsScheduleUrl,
+          timeout: const Duration(seconds: 20),
+        );
+        if (response.statusCode == 200 && response.bodyBytes.isNotEmpty) {
+          final body = utf8.decode(response.bodyBytes);
+          final decoded = jsonDecode(body);
+          if (decoded is Map && decoded['events'] is List) {
+            await prefs.setString(_abisnewsBasketballCacheKey, body);
+            await prefs.setInt(_abisnewsBasketballCacheAtKey,
+                DateTime.now().millisecondsSinceEpoch);
+            return await _parseAbisnewsBasketballGames(decoded);
+          }
+        }
+      } catch (_) {
+        // Keep the last valid response available when the API is unavailable.
+      }
+    }
+    try {
+      final cached = prefs.getString(_abisnewsBasketballCacheKey);
+      if (cached != null) {
+        return await _parseAbisnewsBasketballGames(jsonDecode(cached));
+      }
+    } catch (_) {}
+    return const [];
+  }
+
+  Future<List<BasketballGame>> _parseAbisnewsBasketballGames(dynamic payload) async {
+    if (payload is! Map || payload['events'] is! List) return const [];
+    final hidden = await _globallyHiddenChannelUrls();
+    final games = <BasketballGame>[];
+    for (final raw in (payload['events'] as List).whereType<Map>()) {
+      if ((raw['sport'] ?? '').toString().trim().toLowerCase() != 'basketball') continue;
+      var title = (raw['event'] ?? '').toString().trim();
+      if (title.contains(':')) title = title.substring(title.indexOf(':') + 1).trim();
+      final split = title.toLowerCase().indexOf(' vs ');
+      if (split <= 0) continue;
+      final home = title.substring(0, split).trim();
+      final away = title.substring(split + 4).trim();
+      final stamp = raw['timestamp'];
+      final kickoff = stamp is num
+          ? (stamp.toInt() > 100000000000 ? stamp.toInt() ~/ 1000 : stamp.toInt())
+          : 0;
+      if (home.isEmpty || away.isEmpty || kickoff <= 0) continue;
+      final links = raw['links'] is List ? raw['links'] as List : const [];
+      final channels = <Map<String, dynamic>>[];
+      for (final value in links) {
+        final url = value.toString().trim();
+        if (url.isEmpty || hidden.contains(url) || channels.any((c) => c['url'] == url)) continue;
+        final uri = Uri.tryParse(url);
+        final label = uri?.queryParameters['channel'] ??
+            uri?.queryParameters['title'] ?? 'Abisnews Stream ${channels.length + 1}';
+        channels.add({'name': label, 'url': url, 'referer': ApiEndpoints.instance.abisnewsReferer});
+      }
+      if (channels.isEmpty) continue;
+      games.add(BasketballGame(
+        id: 'abisnews:${stamp ?? title}',
+        home: home,
+        away: away,
+        league: 'Basketball',
+        status: '',
+        minute: '',
+        score: '',
+        kickoff: kickoff,
+        homeBadge: '',
+        awayBadge: '',
+        embedUrl: channels.first['url'] as String,
+        channelCount: channels.length,
+        channels: channels.map((c) => MatchoraChannel.fromJson(c)).toList(),
+        live: false,
+        finished: false,
+      ));
+    }
+    games.sort((a, b) => a.kickoff.compareTo(b.kickoff));
+    return games;
+  }
+
   String get _matchoraUrl => ApiEndpoints.instance.matchoraChannelsUrl;
   String get _matchoraScheduleUrl => ApiEndpoints.instance.matchoraScheduleUrl;
   static const _matchoraScheduleCacheKey = 'cache_matchora_schedule';
