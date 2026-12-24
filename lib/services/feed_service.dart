@@ -816,11 +816,18 @@ class FeedService {
     for (final source in sources) {
       final cacheKey = '$_matchoraCacheKey:${source.id}';
       final cacheAtKey = '$_matchoraCacheAtKey:${source.id}';
+      final cachedBody = prefs.getString(cacheKey) ??
+          (source.id == 'matchora_channels'
+              ? prefs.getString(_matchoraCacheKey)
+              : null);
       final cachedAt = prefs.getInt(cacheAtKey) ?? 0;
       final refreshMinutes = source.refreshMinutes.clamp(2, 1440);
-      final fresh = DateTime.now().millisecondsSinceEpoch - cachedAt <
-          Duration(minutes: refreshMinutes).inMilliseconds;
+      final fresh = cachedBody != null &&
+          DateTime.now().millisecondsSinceEpoch - cachedAt <
+              Duration(minutes: refreshMinutes).inMilliseconds;
       var loaded = false;
+      // A recent timestamp is not proof that channel data was saved. If the
+      // body is missing, always retry the API rather than showing an empty page.
       if (remote && (force || !fresh)) {
         try {
           final response = await _getFresh(source.url,
@@ -843,11 +850,9 @@ class FeedService {
       }
       if (!loaded) {
         try {
-          final cached = prefs.getString(cacheKey) ??
-              (source.id == 'matchora_channels'
-                  ? prefs.getString(_matchoraCacheKey)
-                  : null);
-          if (cached != null) result.addAll(_parseMatchoraChannels(jsonDecode(cached)));
+          if (cachedBody != null) {
+            result.addAll(_parseMatchoraChannels(jsonDecode(cachedBody)));
+          }
         } catch (_) {}
       }
     }
@@ -863,27 +868,52 @@ class FeedService {
     // so an API response-format variation cannot make the entire catalogue
     // disappear from the Android app.
     dynamic root = payload;
-    if (root is Map && root['data'] is Map) root = root['data'];
+    // APIs sometimes wrap the catalogue in data/result/payload envelopes.
+    for (var depth = 0; depth < 3 && root is Map; depth++) {
+      final map = root as Map;
+      if (map['channels'] is List || map['items'] is List ||
+          map['results'] is List) break;
+      final nested = map['data'] ?? map['result'] ?? map['payload'];
+      if (nested is! Map && nested is! List) break;
+      root = nested;
+    }
     final rawGroups = root is List
         ? root
         : root is Map && root['channels'] is List
             ? root['channels'] as List
-            : root is Map && root['data'] is List
-                ? root['data'] as List
-                : const [];
+            : root is Map && root['items'] is List
+                ? root['items'] as List
+                : root is Map && root['results'] is List
+                    ? root['results'] as List
+                    : root is Map && root['data'] is List
+                        ? root['data'] as List
+                        : const [];
 
     final result = <Channel>[];
 
     void addFeed(Map item, {String groupName = '', List<String> countries = const [], String groupQuality = ''}) {
       final url = (item['embed_url'] ??
+              item['embedUrl'] ??
               item['url'] ??
               item['stream_url'] ??
+              item['streamUrl'] ??
               item['player_url'] ??
+              item['playerUrl'] ??
               item['iframe_url'] ??
+              item['iframeUrl'] ??
+              item['link'] ??
+              item['src'] ??
               '')
           .toString()
           .trim();
-      final label = (item['label'] ?? item['name'] ?? groupName).toString().trim();
+      final label = (item['label'] ??
+              item['name'] ??
+              item['channel_name'] ??
+              item['channelName'] ??
+              item['title'] ??
+              groupName)
+          .toString()
+          .trim();
       if (url.isEmpty || label.isEmpty) return;
 
       final country = (item['country'] ??
@@ -925,7 +955,11 @@ class FeedService {
                   ? rawGroup['sources'] as List
                   : rawGroup['channels'] is List
                       ? rawGroup['channels'] as List
-                      : null;
+                      : rawGroup['items'] is List
+                          ? rawGroup['items'] as List
+                          : rawGroup['links'] is List
+                              ? rawGroup['links'] as List
+                              : null;
 
       if (feeds != null) {
         for (final item in feeds) {
