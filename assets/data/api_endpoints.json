@@ -177,9 +177,9 @@
       "id": "cdnlivetv_channels",
       "name": "CDN Live TV Channels",
       "category": "tv",
-      "adapter": "matchoraChannels",
+      "adapter": "cdnLiveTvChannels",
       "responseFormat": "cdnlivetv-channels-v1",
-      "url": "https://api.cdnlivetv.is/api/v1/events/sports/?user=cdnlivetv&plan=free",
+      "url": "https://api.cdnlivetv.is/api/v1/channels/?user=cdnlivetv&plan=free",
       "enabled": true,
       "priority": 15,
       "refreshMinutes": 30
