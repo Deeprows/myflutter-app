@@ -35,6 +35,7 @@ import '../services/remote_config.dart';
 import '../services/support_gate.dart';
 import '../widgets/movie_card.dart' show MoviePoster;
 import '../widgets/movie_info_panel.dart';
+import '../widgets/stream_loading_overlay.dart';
 import '../utils/premium_gate.dart';
 import 'trailer_player_screen.dart';
 import 'browser_screen.dart' show siteOf;
@@ -989,7 +990,7 @@ class _PlayerScreenState extends State<PlayerScreen>
           // Keep the player surface black until the page loads and, for
           // direct video streams, until the first real playback event.
           if (_pageLoading || (_stream.usesHtmlPlayer && !_streamReady))
-            const Positioned.fill(child: ColoredBox(color: Colors.black)),
+            const Positioned.fill(child: StreamLoadingOverlay()),
           if (_error) _ErrorOverlay(
             hasAlt: _sources.length > 1,
             invalid: _stream.kind == StreamKind.invalid,
