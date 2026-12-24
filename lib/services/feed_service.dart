@@ -690,8 +690,6 @@ class FeedService {
   static const _matchoraScheduleCacheKey = 'cache_matchora_schedule';
   static const _matchoraScheduleCacheAtKey = 'cache_matchora_schedule_at';
 
-  static const _matchoraScheduleCacheKey = 'cache_matchora_schedule';
-  static const _matchoraScheduleCacheAtKey = 'cache_matchora_schedule_at';
 
   /// Reads globally hidden channel URLs from the Deeprowss Worker.
   Future<Set<String>> _globallyHiddenChannelUrls() async {
