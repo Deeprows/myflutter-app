@@ -46,9 +46,19 @@ class _BasketballScreenState extends State<BasketballScreen> {
       final results = await Future.wait([
         feed.loadBasketballGames(remote: remote),
         feed.loadFlyEmbedAmericanFootballMatches(remote: remote),
+        feed.loadAbisnewsBasketballGames(remote: remote),
       ]);
-      final rows = results[0] as List<BasketballGame>;
+      final matchoraGames = results[0] as List<BasketballGame>;
       final football = results[1] as List<Fixture>;
+      final abisnewsGames = results[2] as List<BasketballGame>;
+      final seenGames = <String>{};
+      final rows = <BasketballGame>[];
+      for (final game in [...matchoraGames, ...abisnewsGames]) {
+        final teams = [game.home.trim().toLowerCase(), game.away.trim().toLowerCase()]..sort();
+        final key = '${teams.join('|')}|${game.kickoff ~/ 3600}';
+        if (seenGames.add(key)) rows.add(game);
+      }
+      rows.sort((a, b) => a.kickoff.compareTo(b.kickoff));
       if (!mounted) return;
       setState(() {
         _games = rows; _footballMatches = football; _loading = false; _failed = rows.isEmpty;
@@ -274,7 +284,7 @@ class _BasketballScreenState extends State<BasketballScreen> {
             ]
           ] else if(_loading&&_games.isEmpty)const Padding(padding:EdgeInsets.symmetric(vertical:65),child:Center(child:CircularProgressIndicator()))
           else if(_failed&&_games.isEmpty)_empty(Icons.wifi_off_rounded,'Basketball schedule is temporarily unavailable','Check your connection and pull down to try again.')
-          else if(list.isEmpty)_empty(Icons.sports_basketball_rounded,'No games found','There are no games matching these filters right now.')
+          else if(list.isEmpty)_empty(Icons.sports_basketball_rounded,'No games found','Matchora and Abisnews have no basketball fixtures matching these filters right now.')
           else ...[for(int i=0;i<list.length;i++)...[
             if(i==0||_group(list[i])!=_group(list[i-1]))Padding(padding:const EdgeInsets.only(bottom:10,top:8),child:Row(children:[
               Container(width:3,height:20,decoration:BoxDecoration(color:_live(list[i])?const Color(0xFFFF6477):const Color(0xFF63B8E6),borderRadius:BorderRadius.circular(5))),
