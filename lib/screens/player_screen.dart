@@ -1637,23 +1637,32 @@ class _PlayerScreenState extends State<PlayerScreen>
   /// Compact playback actions and guidance directly under the match video.
   Widget _matchPlayerTools() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+      padding: const EdgeInsets.fromLTRB(14, 7, 14, 7),
       child: Row(
         children: [
           Expanded(
-            child: Text(
-              'Not working? Try another channel. Double-tap the player; tap ⛶ to bypass ads.',
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: Ui.muted,
-                fontSize: 10,
-                height: 1.35,
-                fontWeight: FontWeight.w600,
+            child: Container(
+              height: 31,
+              padding: const EdgeInsets.symmetric(horizontal: 9),
+              decoration: BoxDecoration(
+                color: Ui.card,
+                borderRadius: BorderRadius.circular(99),
+                border: Border.all(color: Ui.line),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.info_outline_rounded, size: 14, color: Ui.redSoft),
+                  const SizedBox(width: 7),
+                  Expanded(
+                    child: _PlayerHintMarquee(
+                      text: 'Not working? Try another channel  •  Double-tap the player to reload  •  Tap ⛶ to bypass ads',
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: 7),
           _IconAction(
             icon: Icons.fullscreen_rounded,
             tooltip: 'Full screen',
@@ -2076,6 +2085,92 @@ class _RoundButton extends StatelessWidget {
           height: 42,
           child: Icon(icon, color: Colors.white, size: 21),
         ),
+      ),
+    );
+  }
+}
+
+
+/// A slim, continuously scrolling playback tip, similar to a broadcast ticker.
+class _PlayerHintMarquee extends StatefulWidget {
+  final String text;
+  const _PlayerHintMarquee({required this.text});
+
+  @override
+  State<_PlayerHintMarquee> createState() => _PlayerHintMarqueeState();
+}
+
+class _PlayerHintMarqueeState extends State<_PlayerHintMarquee>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 17),
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final style = TextStyle(
+      color: Ui.muted,
+      fontSize: 10.5,
+      height: 1,
+      fontWeight: FontWeight.w600,
+      letterSpacing: .08,
+    );
+    final painter = TextPainter(
+      text: TextSpan(text: widget.text, style: style),
+      textDirection: TextDirection.ltr,
+      maxLines: 1,
+    )..layout();
+    final textWidth = painter.width;
+    const gap = 38.0;
+
+    return ClipRect(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (textWidth <= constraints.maxWidth) {
+            return Align(
+              alignment: Alignment.centerLeft,
+              child: Text(widget.text, maxLines: 1, style: style),
+            );
+          }
+          return SizedBox(
+            height: 18,
+            child: AnimatedBuilder(
+              animation: _controller,
+              builder: (context, _) {
+                final distance = textWidth + gap;
+                return Transform.translate(
+                  offset: Offset(-_controller.value * distance, 0),
+                  child: OverflowBox(
+                    alignment: Alignment.centerLeft,
+                    minWidth: 0,
+                    maxWidth: double.infinity,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(widget.text, maxLines: 1, softWrap: false, style: style),
+                        const SizedBox(width: gap),
+                        Text(widget.text, maxLines: 1, softWrap: false, style: style),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          );
+        },
       ),
     );
   }
