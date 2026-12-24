@@ -447,6 +447,40 @@ class FeedService {
     return const [];
   }
 
+  /// Parses NFL and college American-football events from FlyEmbed.
+  Future<List<Fixture>> loadFlyEmbedAmericanFootballMatches({bool remote = false}) async {
+    await loadFlyEmbedMatches(remote: remote);
+    final prefs = await SharedPreferences.getInstance();
+    final cached = prefs.getString(_flyembedCacheKey);
+    if (cached == null) return const [];
+    return _parseFlyEmbedAmericanFootball(jsonDecode(cached));
+  }
+
+  List<Fixture> _parseFlyEmbedAmericanFootball(dynamic payload) {
+    if (payload is! Map || payload['matches'] is! List) return const [];
+    final result = <Fixture>[];
+    for (final raw in (payload['matches'] as List).whereType<Map>()) {
+      final league = (raw['league'] ?? '').toString().toUpperCase().trim();
+      final isNfl = league.contains('NFL');
+      final isCollege = league.contains('NCAAF') || league.contains('NCAA') || league.contains('COLLEGE');
+      if (!isNfl && !isCollege) continue;
+      String value(String key) => (raw[key] ?? '').toString().trim();
+      final home=value('teamOne'), away=value('teamTwo'), id=value('id');
+      final stream=value('iframeUrl'), date=value('date'), time=value('time');
+      final uri=Uri.tryParse(stream);
+      if (home.isEmpty || away.isEmpty || id.isEmpty || date.isEmpty ||
+          time.isEmpty || uri == null || uri.scheme != 'https') continue;
+      final timePart=time.length==5 ? '$time:00' : time;
+      final kickoff=DateTime.tryParse('${date}T${timePart}');
+      if (kickoff==null) continue;
+      result.add(Fixture(id:'flyembed:$id',home:home,away:away,
+        homeLogo:value('teamOneLogo'),awayLogo:value('teamTwoLogo'),
+        league:league.isEmpty ? (isNfl?'NFL':'NCAAF') : league,
+        kickoff:kickoff,durationMin:210,url:stream));
+    }
+    return result..sort((a,b)=>a.kickoff.compareTo(b.kickoff));
+  }
+
   bool _isFlyEmbedSoccer(Map raw) {
     final sport = (raw['sport'] ?? raw['category'] ?? '')
         .toString().toLowerCase().trim();
