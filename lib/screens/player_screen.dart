@@ -1046,8 +1046,8 @@ class _PlayerScreenState extends State<PlayerScreen>
               child: StreamLoadingOverlay(
                 failed: true,
                 message: _stream.kind == StreamKind.invalid
-                    ? 'This channel link is not valid. Choose another channel or retry.'
-                    : 'The stream may be offline or temporarily unavailable. Try again or switch channels.',
+                    ? 'This channel link is not valid. Select another channel or use the alternative button.'
+                    : 'The stream may be offline or temporarily unavailable. Select another channel or use the alternative button.',
               ),
             ),
         ],
