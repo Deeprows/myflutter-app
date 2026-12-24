@@ -375,7 +375,16 @@ class _NativePlayerScreenState extends State<NativePlayerScreen>
               ),
             if ((_loading || _buffering) && !_error)
               const Positioned.fill(child: StreamLoadingOverlay()),
-            if (_error) _errorView(),
+            if (_error)
+              Positioned.fill(
+                child: StreamLoadingOverlay(
+                  failed: true,
+                  message: 'This stream could not be played. Retry it or move to another available channel.',
+                  hasAlternative: widget.streams.length > 1,
+                  onRetry: _retry,
+                  onNextChannel: _next,
+                ),
+              ),
             AnimatedOpacity(
               opacity: showUi ? 1 : 0,
               duration: const Duration(milliseconds: 180),
