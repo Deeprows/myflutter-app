@@ -284,6 +284,9 @@ class _NativePlayerScreenState extends State<NativePlayerScreen>
 
   void _next() {
     if (widget.streams.length < 2) return;
+    // A manual channel change starts a fresh recovery cycle, so previously
+    // failed feeds can be tried again if the remaining channels also fail.
+    _tried.clear();
     _start((_idx + 1) % widget.streams.length);
   }
 
