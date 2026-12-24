@@ -1123,6 +1123,61 @@ class FeedService {
     return unique.values.toList();
   }
 
+  static const _cdnLiveTvCacheKey = 'cache_cdnlivetv_channels';
+  static const _cdnLiveTvCacheAtKey = 'cache_cdnlivetv_channels_at';
+
+  Future<List<Channel>> _loadCdnLiveTvChannels({bool remote = false, bool force = false}) async {
+    final providers = ApiEndpoints.instance.providersFor('cdnLiveTvChannels');
+    if (providers.isEmpty) return const <Channel>[];
+    final source = providers.first;
+    final prefs = await SharedPreferences.getInstance();
+    final cachedAt = prefs.getInt(_cdnLiveTvCacheAtKey) ?? 0;
+    final fresh = DateTime.now().millisecondsSinceEpoch - cachedAt <
+        Duration(minutes: source.refreshMinutes).inMilliseconds;
+    String? body = prefs.getString(_cdnLiveTvCacheKey);
+    if (remote && (force || !fresh || body == null)) {
+      try {
+        final response = await _getFresh(source.url, timeout: const Duration(seconds: 20));
+        if (response.statusCode == 200 && response.bodyBytes.isNotEmpty) {
+          final candidate = utf8.decode(response.bodyBytes);
+          final decoded = jsonDecode(candidate);
+          if (decoded is Map && decoded['channels'] is List) {
+            body = candidate;
+            await prefs.setString(_cdnLiveTvCacheKey, candidate);
+            await prefs.setInt(_cdnLiveTvCacheAtKey, DateTime.now().millisecondsSinceEpoch);
+          }
+        }
+      } catch (_) {}
+    }
+    if (body == null) return const <Channel>[];
+    try {
+      final decoded = jsonDecode(body);
+      if (decoded is! Map || decoded['channels'] is! List) return const <Channel>[];
+      final hidden = await _globallyHiddenChannelUrls();
+      final result = <Channel>[];
+      for (final raw in (decoded['channels'] as List).whereType<Map>()) {
+        final name = (raw['name'] ?? '').toString().trim();
+        final url = (raw['url'] ?? '').toString().trim();
+        final uri = Uri.tryParse(url);
+        if (name.isEmpty || uri == null || !uri.hasScheme ||
+            (uri.scheme != 'https' && uri.scheme != 'http') || hidden.contains(url)) continue;
+        result.add(Channel(
+          name: name,
+          url: url,
+          category: Channel.categoryOf('general'),
+          id: 'cdnlivetv:${raw['code'] ?? ''}:${name.toLowerCase()}',
+          logo: (raw['image'] ?? '').toString().trim().isEmpty ? null : raw['image'].toString().trim(),
+          country: (raw['code'] ?? '').toString().trim().toUpperCase(),
+          referer: 'https://cdnlivetv.is/',
+          working: (raw['status'] ?? '').toString().toLowerCase() == 'online',
+        ));
+      }
+      return result;
+    } catch (_) {
+      return const <Channel>[];
+    }
+  }
+
   /// Your own channels first, followed by IPTV Nexus and Matchora feeds.
   Future<List<Channel>> loadChannels(
       {bool remote = false, bool force = false}) async {
@@ -1154,6 +1209,8 @@ class FeedService {
     });
     final matchoraF =
         safe(() => _loadMatchoraChannels(remote: remote, force: force));
+    final cdnLiveTvF =
+        safe(() => _loadCdnLiveTvChannels(remote: remote, force: force));
     final embedMeF = safe(() async {
       final fixtures = await loadFixtures(remote: remote);
       return _loadEmbedMeChannels(
@@ -1165,9 +1222,11 @@ class FeedService {
 
     final nexus = await nexusF;
     final matchora = await matchoraF;
+    final cdnLiveTv = await cdnLiveTvF;
     final embedMe = await embedMeF;
     final existing = mergeChannels(own, nexus);
-    final merged = mergeChannels(mergeChannels(existing, matchora), embedMe);
+    final merged = mergeChannels(
+      mergeChannels(mergeChannels(existing, matchora), cdnLiveTv), embedMe);
     final hidden = await _globallyHiddenChannelUrls();
     return merged.where((channel) => !hidden.contains(channel.url)).toList();
   }
@@ -1870,9 +1929,11 @@ final feed = FeedService();
 
     final nexus = await nexusF;
     final matchora = await matchoraF;
+    final cdnLiveTv = await cdnLiveTvF;
     final embedMe = await embedMeF;
     final existing = mergeChannels(own, nexus);
-    return mergeChannels(mergeChannels(existing, matchora), embedMe);
+    return mergeChannels(
+      mergeChannels(mergeChannels(existing, matchora), cdnLiveTv), embedMe);
   }
 
   Future<List<Movie>> loadMovies({bool remote = false}) async {
