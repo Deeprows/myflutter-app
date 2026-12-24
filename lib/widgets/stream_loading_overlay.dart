@@ -43,14 +43,14 @@ class _StreamLoadingOverlayState extends State<StreamLoadingOverlay>
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   SizedBox(
-                    width: 104,
-                    height: 104,
+                    width: 88,
+                    height: 88,
                     child: Stack(
                       alignment: Alignment.center,
                       children: [
                         Container(
-                          width: 96,
-                          height: 96,
+                          width: 82,
+                          height: 82,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             color: const Color(0xFFB51225).withValues(alpha: .07 + t * .08),
@@ -65,8 +65,8 @@ class _StreamLoadingOverlayState extends State<StreamLoadingOverlay>
                         ),
                         if (!widget.failed)
                           SizedBox(
-                            width: 88,
-                            height: 88,
+                            width: 76,
+                            height: 76,
                             child: CircularProgressIndicator(
                               strokeWidth: 2.4,
                               color: const Color(0xFFE52B43).withValues(alpha: .65 + t * .35),
@@ -83,8 +83,8 @@ class _StreamLoadingOverlayState extends State<StreamLoadingOverlay>
                             ),
                           ),
                         Container(
-                          width: 66,
-                          height: 66,
+                          width: 58,
+                          height: 58,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             gradient: const LinearGradient(
@@ -95,21 +95,21 @@ class _StreamLoadingOverlayState extends State<StreamLoadingOverlay>
                             border: Border.all(color: Colors.white.withValues(alpha: .12)),
                           ),
                           child: Icon(
-                            widget.failed ? Icons.signal_wifi_connected_no_internet_4_rounded : Icons.play_arrow_rounded,
-                            size: 36,
+                            widget.failed ? Icons.signal_wifi_connected_no_internet_4_rounded : Icons.downloading_rounded,
+                            size: 30,
                             color: Colors.white,
                           ),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 23),
+                  const SizedBox(height: 16),
                   const Text(
                     'DEEPROWSS',
                     style: TextStyle(
                       color: Colors.white,
-                      fontSize: 21,
-                      letterSpacing: 4.2,
+                      fontSize: 17,
+                      letterSpacing: 2.8,
                       fontWeight: FontWeight.w900,
                     ),
                   ),
@@ -118,12 +118,12 @@ class _StreamLoadingOverlayState extends State<StreamLoadingOverlay>
                     "LET'S GO DEEP!",
                     style: TextStyle(
                       color: const Color(0xFFFF5267).withValues(alpha: .78 + t * .22),
-                      fontSize: 11,
-                      letterSpacing: 3,
+                      fontSize: 9,
+                      letterSpacing: 1.9,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
-                  const SizedBox(height: 22),
+                  const SizedBox(height: 15),
                   Text(
                     widget.failed ? 'THIS CHANNEL IS UNAVAILABLE' : 'LOADING STREAM...',
                     textAlign: TextAlign.center,
@@ -134,7 +134,7 @@ class _StreamLoadingOverlayState extends State<StreamLoadingOverlay>
                       fontWeight: FontWeight.w800,
                     ),
                   ),
-                  const SizedBox(height: 9),
+                  const SizedBox(height: 7),
                   Text(
                     widget.failed
                         ? (widget.message ?? 'The stream did not respond. Select another channel or use the alternative button.')
