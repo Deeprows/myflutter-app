@@ -2832,6 +2832,7 @@ const FAN_SCHEMA = [
   `CREATE TABLE IF NOT EXISTS fan_accounts (id TEXT PRIMARY KEY, google_sub TEXT NOT NULL UNIQUE, email TEXT NOT NULL, name TEXT NOT NULL, photo TEXT NOT NULL, created_at INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS fan_admin_sessions (token_hash TEXT PRIMARY KEY, email TEXT NOT NULL, expires_at INTEGER NOT NULL, created_at INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS fan_hidden_match_channels (match_key TEXT NOT NULL, channel_url TEXT NOT NULL, channel_name TEXT NOT NULL DEFAULT '', hidden_at INTEGER NOT NULL, hidden_by TEXT NOT NULL DEFAULT 'deeprows@gmail.com', PRIMARY KEY(match_key,channel_url))`,
+  `CREATE TABLE IF NOT EXISTS fan_hidden_global_channels (channel_url TEXT PRIMARY KEY, channel_name TEXT NOT NULL DEFAULT '', provider TEXT NOT NULL DEFAULT '', hidden_at INTEGER NOT NULL, hidden_by TEXT NOT NULL DEFAULT 'deeprows@gmail.com')`,
   `CREATE TABLE IF NOT EXISTS fan_legacy_claims (legacy_id TEXT PRIMARY KEY, account_id TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS fan_form_cache (team_id TEXT PRIMARY KEY, data TEXT NOT NULL, fetched_at INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS fan_ai_limits (bucket TEXT PRIMARY KEY, count INTEGER NOT NULL, expires INTEGER NOT NULL)`,
@@ -2955,6 +2956,12 @@ async function fanZone(request, env, url, ctx) {
     const db = env.DB;
     // APK-only channel moderation. The read endpoint is deliberately a
     // separate Android client contract; other clients never request it.
+    if (url.pathname === '/fan/hidden-channels' && request.method === 'GET') {
+      const rows = await db.prepare('SELECT channel_url FROM fan_hidden_global_channels').all();
+      const response = json({ok:true, hidden_urls:(rows.results || []).map(r => r.channel_url)});
+      response.headers.set('cache-control','no-store, no-cache, must-revalidate');
+      return response;
+    }
     if (url.pathname === '/fan/match-hidden-channels' && request.method === 'GET') {
       const matchKey = String(url.searchParams.get('match_key') || '').trim();
       if (!matchKey || matchKey.length > 200) return fail('Invalid match key');
@@ -3107,6 +3114,23 @@ async function fanZone(request, env, url, ctx) {
     if (url.pathname.startsWith('/fan/admin/')) {
       const bearer = String(request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
       if (!(await fanAdminTokenValid(db, bearer, env))) return fail('Unauthorized', 401);
+      if (url.pathname === '/fan/admin/channel' && request.method === 'POST') {
+        const body = await request.json().catch(() => ({}));
+        const channelUrl = String(body.channel_url || '').trim();
+        const channelName = String(body.channel_name || '').trim().slice(0,160);
+        const provider = String(body.provider || 'API').trim().slice(0,80);
+        const action = String(body.action || '');
+        if (!/^https?:\\/\\//i.test(channelUrl) || channelUrl.length > 4096) return fail('Invalid channel URL');
+        if (action === 'hide') {
+          await db.prepare('INSERT INTO fan_hidden_global_channels(channel_url,channel_name,provider,hidden_at,hidden_by) VALUES(?,?,?,?,?) ON CONFLICT(channel_url) DO UPDATE SET channel_name=excluded.channel_name,provider=excluded.provider,hidden_at=excluded.hidden_at,hidden_by=excluded.hidden_by').bind(channelUrl,channelName,provider,Date.now(),'deeprows@gmail.com').run();
+          return json({ok:true,hidden:true});
+        }
+        if (action === 'restore') {
+          await db.prepare('DELETE FROM fan_hidden_global_channels WHERE channel_url=?').bind(channelUrl).run();
+          return json({ok:true,hidden:false});
+        }
+        return fail('Action must be hide or restore');
+      }
       if (url.pathname === '/fan/admin/match-channel' && request.method === 'POST') {
         const channelBody = await request.json().catch(() => ({}));
         const matchKey = String(channelBody.match_key || '').trim();
