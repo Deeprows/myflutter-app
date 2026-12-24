@@ -802,6 +802,15 @@ class _PlayerScreenState extends State<PlayerScreen>
     final uri = Uri.tryParse(r.url);
     if (uri == null) return NavigationDecision.prevent;
     if (AdShield.isAdUrl(r.url)) return NavigationDecision.prevent;
+    // Never let a Matchora stream escape into its standalone promotional site.
+    // Its embedded player may use other hosts; only the Matchora landing
+    // domains are blocked as top-level pages for Matchora-sourced channels.
+    final navHost = uri.host.toLowerCase();
+    if (_isMatchoraSource(_srcIdx) &&
+        (navHost == 'matchora.st' || navHost.endsWith('.matchora.st') ||
+         navHost == 'matchora.pro' || navHost.endsWith('.matchora.pro'))) {
+      return NavigationDecision.prevent;
+    }
     final scheme = uri.scheme.toLowerCase();
     if (scheme == 'about' || scheme == 'data' || scheme == 'blob') {
       return NavigationDecision.navigate;
@@ -828,9 +837,57 @@ class _PlayerScreenState extends State<PlayerScreen>
 
   /// Neutralises pop-ups opened by the page itself and by transparent
   /// click-catcher overlays (window.open / target=_blank links).
+  // Matchora's promotional banner can be injected after the initial page
+  // load, including inside same-origin nested frames. Keep removing it as the
+  // page mutates instead of relying on a one-time body-text check.
+  static const String _matchoraPromoGuardJs = r"""
+    (() => {
+      const phrase = /watch\\s+free\\s+at\\s+matchora(?:\\.st)?/i;
+      const visit = (doc) => {
+        try {
+          if (!doc || !doc.documentElement) return;
+          const clean = () => {
+            const bodyText = (doc.body && doc.body.innerText || '').toLowerCase();
+            if (phrase.test(bodyText)) {
+              const nodes = doc.querySelectorAll('body *');
+              let hidden = false;
+              for (const el of nodes) {
+                const text = (el.innerText || el.textContent || '').trim();
+                if (text && phrase.test(text) && text.length < 500) {
+                  const target = el.closest('a,button,[role="button"],section,div') || el;
+                  target.style.setProperty('display','none','important');
+                  target.setAttribute('aria-hidden','true');
+                  hidden = true;
+                }
+              }
+              if (!hidden && phrase.test(bodyText)) {
+                doc.body.style.setProperty('display','none','important');
+                doc.documentElement.style.setProperty('background','#000','important');
+              }
+            }
+          };
+          clean();
+          if (!doc.__dwMatchoraGuard) {
+            doc.__dwMatchoraGuard = true;
+            new MutationObserver(clean).observe(doc.documentElement, {
+              childList:true, subtree:true, characterData:true
+            });
+          }
+          for (const frame of doc.querySelectorAll('iframe')) {
+            try { if (frame.contentDocument) visit(frame.contentDocument); } catch (_) {}
+          }
+        } catch (_) {}
+      };
+      visit(document);
+    })();
+  """;
+
   void _killPopups() {
     if (_stream.usesHtmlPlayer) return; // our own page has no ads
     _wc.runJavaScript(AdShield.adShieldJs).catchError((_) {});
+    if (_isMatchoraSource(_srcIdx)) {
+      _wc.runJavaScript(_matchoraPromoGuardJs).catchError((_) {});
+    }
   }
 
   // ------------------------------------------------------------- fullscreen
