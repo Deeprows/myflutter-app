@@ -124,7 +124,11 @@ class AdminHubScreen extends StatelessWidget {
                   _SectionCard(
                     section: s,
                     onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => AdminPageScreen(section: s)),
+                      MaterialPageRoute(
+                        builder: (_) => s.native
+                            ? const AdminMatchChannelsScreen()
+                            : AdminPageScreen(section: s),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 12),
