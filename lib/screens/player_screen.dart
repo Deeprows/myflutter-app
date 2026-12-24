@@ -570,8 +570,10 @@ class _PlayerScreenState extends State<PlayerScreen>
       try {
         final result = await _wc.runJavaScriptReturningResult(
           "(() => { const t = (document.body?.innerText || '').toLowerCase(); " 
+          "const h = location.hostname.toLowerCase(); " 
           "return t.includes('watch free at matchora') || " 
-          "(location.hostname.toLowerCase().endsWith('matchora.st') && " 
+          "((h === 'matchora.st' || h.endsWith('.matchora.st') || " 
+          "h === 'matchora.pro' || h.endsWith('.matchora.pro')) && " 
           "(t.includes('watch free') || t.includes('subscribe'))); })()",
         );
         final promotional = result == true || result.toString() == 'true';
@@ -760,9 +762,8 @@ class _PlayerScreenState extends State<PlayerScreen>
           await res.stream.toBytes().timeout(const Duration(seconds: 8));
       if (!mounted || idx != _srcIdx) return true; // user moved on
       final sourceHtml = utf8.decode(bytes, allowMalformed: true);
-      if (_isMatchoraSource(idx) &&
-          RegExp(r'watch\s+free\s+at\s+matchora', caseSensitive: false)
-              .hasMatch(sourceHtml)) {
+      if (RegExp(r'watch\s+free\s+at\s+matchora', caseSensitive: false)
+          .hasMatch(sourceHtml)) {
         if (mounted) {
           setState(() {
             _error = true;
@@ -883,7 +884,18 @@ class _PlayerScreenState extends State<PlayerScreen>
   bool _isMatchoraSource(int index) {
     if (index < 0 || index >= _sources.length) return false;
     final url = _sources[index].trim();
-    return widget.matchoraChannels.any((channel) => channel.url.trim() == url);
+    final host = (Uri.tryParse(url)?.host ?? '').toLowerCase();
+    final name = _entries[index].name.toLowerCase();
+    final referer = (_referers[index] ?? '').toLowerCase();
+    // Matchora links can arrive through manually added or merged provider
+    // feeds, not only the dedicated matchoraChannels collection.
+    return host == 'matchora.st' ||
+        host.endsWith('.matchora.st') ||
+        host == 'matchora.pro' ||
+        host.endsWith('.matchora.pro') ||
+        name.contains('matchora') ||
+        referer.contains('matchora.') ||
+        widget.matchoraChannels.any((channel) => channel.url.trim() == url);
   }
 
   void _switchSource() {
