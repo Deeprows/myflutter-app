@@ -1918,6 +1918,8 @@ final feed = FeedService();
     });
     final matchoraF =
         safe(() => _loadMatchoraChannels(remote: remote, force: force));
+    final cdnLiveTvF =
+        safe(() => _loadCdnLiveTvChannels(remote: remote, force: force));
     final embedMeF = safe(() async {
       final fixtures = await loadFixtures(remote: remote);
       return _loadEmbedMeChannels(
