@@ -3120,7 +3120,7 @@ async function fanZone(request, env, url, ctx) {
         const channelName = String(body.channel_name || '').trim().slice(0,160);
         const provider = String(body.provider || 'API').trim().slice(0,80);
         const action = String(body.action || '');
-        if (!/^https?:\\/\\//i.test(channelUrl) || channelUrl.length > 4096) return fail('Invalid channel URL');
+        if (!/^https?:\/\//i.test(channelUrl) || channelUrl.length > 4096) return fail('Invalid channel URL');
         if (action === 'hide') {
           await db.prepare('INSERT INTO fan_hidden_global_channels(channel_url,channel_name,provider,hidden_at,hidden_by) VALUES(?,?,?,?,?) ON CONFLICT(channel_url) DO UPDATE SET channel_name=excluded.channel_name,provider=excluded.provider,hidden_at=excluded.hidden_at,hidden_by=excluded.hidden_by').bind(channelUrl,channelName,provider,Date.now(),'deeprows@gmail.com').run();
           return json({ok:true,hidden:true});
