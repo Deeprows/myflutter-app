@@ -11,6 +11,7 @@ import '../services/stream_resolver.dart';
 import '../theme/app_theme.dart';
 import '../theme/theme_watermark.dart';
 import '../widgets/cast_button.dart';
+import '../widgets/stream_loading_overlay.dart';
 import 'player_screen.dart';
 
 /// One playable stream with the headers its host may require.
@@ -373,7 +374,7 @@ class _NativePlayerScreenState extends State<NativePlayerScreen>
                 ),
               ),
             if ((_loading || _buffering) && !_error)
-              Center(child: CircularProgressIndicator(color: Ui.red)),
+              const Positioned.fill(child: StreamLoadingOverlay()),
             if (_error) _errorView(),
             AnimatedOpacity(
               opacity: showUi ? 1 : 0,
