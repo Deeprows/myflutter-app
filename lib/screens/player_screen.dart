@@ -1791,7 +1791,7 @@ class _PlayerScreenState extends State<PlayerScreen>
   }) => Padding(
     padding: const EdgeInsets.only(bottom: 8),
     child: Material(
-      color: const Color(0xFF14171C),
+      color: Ui.card,
       borderRadius: BorderRadius.circular(13),
       child: InkWell(
         onTap: onTap,
