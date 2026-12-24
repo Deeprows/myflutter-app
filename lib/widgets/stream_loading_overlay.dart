@@ -32,147 +32,138 @@ class _StreamLoadingOverlayState extends State<StreamLoadingOverlay>
   Widget build(BuildContext context) {
     return ColoredBox(
       color: const Color(0xFF030405),
-      child: Center(
-        child: AnimatedBuilder(
-          animation: _pulse,
-          builder: (context, _) {
-            final t = _pulse.value;
-            return SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  SizedBox(
-                    width: 88,
-                    height: 88,
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        Container(
-                          width: 82,
-                          height: 82,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: const Color(0xFFB51225).withValues(alpha: .07 + t * .08),
-                            boxShadow: [
-                              BoxShadow(
-                                color: const Color(0xFFE11D36).withValues(alpha: .12 + t * .20),
-                                blurRadius: 24 + t * 12,
-                                spreadRadius: 2 + t * 4,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final compact = constraints.maxHeight < 300;
+          final iconSize = compact ? 54.0 : 66.0;
+          return Center(
+            child: AnimatedBuilder(
+              animation: _pulse,
+              builder: (context, _) {
+                final t = _pulse.value;
+                return Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SizedBox(
+                        width: iconSize,
+                        height: iconSize,
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            Container(
+                              width: iconSize - 4,
+                              height: iconSize - 4,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: const Color(0xFFB51225).withValues(alpha: .08 + t * .06),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: const Color(0xFFE11D36).withValues(alpha: .10 + t * .15),
+                                    blurRadius: 16 + t * 8,
+                                    spreadRadius: 1 + t * 2,
+                                  ),
+                                ],
                               ),
-                            ],
+                            ),
+                            if (!widget.failed)
+                              SizedBox(
+                                width: iconSize - 5,
+                                height: iconSize - 5,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: const Color(0xFFE52B43).withValues(alpha: .7 + t * .3),
+                                  strokeCap: StrokeCap.round,
+                                ),
+                              )
+                            else
+                              Container(
+                                width: iconSize - 2,
+                                height: iconSize - 2,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: const Color(0xFFE52B43), width: 1.6),
+                                ),
+                              ),
+                            Container(
+                              width: iconSize * .68,
+                              height: iconSize * .68,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: const Color(0xFF171A20),
+                                border: Border.all(color: Colors.white.withValues(alpha: .10)),
+                              ),
+                              child: Icon(
+                                widget.failed ? Icons.signal_wifi_connected_no_internet_4_rounded : Icons.downloading_rounded,
+                                size: compact ? 23 : 27,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      SizedBox(height: compact ? 9 : 12),
+                      const Text(
+                        'DEEPROWSS',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 15,
+                          letterSpacing: 2.4,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        "LET'S GO DEEP!",
+                        style: TextStyle(
+                          color: const Color(0xFFFF5267).withValues(alpha: .8 + t * .2),
+                          fontSize: 8,
+                          letterSpacing: 1.6,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      SizedBox(height: compact ? 8 : 11),
+                      Text(
+                        widget.failed ? 'THIS CHANNEL IS UNAVAILABLE' : 'LOADING STREAM...',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: .84),
+                          fontSize: 9,
+                          letterSpacing: 1.25,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      if (!widget.failed) ...[
+                        const SizedBox(height: 9),
+                        SizedBox(
+                          width: 94,
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(20),
+                            child: LinearProgressIndicator(
+                              minHeight: 2,
+                              backgroundColor: Colors.white.withValues(alpha: .10),
+                              valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFFE52B43)),
+                            ),
                           ),
                         ),
-                        if (!widget.failed)
-                          SizedBox(
-                            width: 76,
-                            height: 76,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.4,
-                              color: const Color(0xFFE52B43).withValues(alpha: .65 + t * .35),
-                              strokeCap: StrokeCap.round,
-                            ),
-                          )
-                        else
-                          Container(
-                            width: 88,
-                            height: 88,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              border: Border.all(color: const Color(0xFFE52B43), width: 2),
-                            ),
-                          ),
-                        Container(
-                          width: 58,
-                          height: 58,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            gradient: const LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: [Color(0xFF262A31), Color(0xFF090B0F)],
-                            ),
-                            border: Border.all(color: Colors.white.withValues(alpha: .12)),
-                          ),
-                          child: Icon(
-                            widget.failed ? Icons.signal_wifi_connected_no_internet_4_rounded : Icons.downloading_rounded,
-                            size: 30,
-                            color: Colors.white,
-                          ),
+                      ] else ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          widget.message ?? 'Select another channel or use the alternative button.',
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.white70, fontSize: 10, height: 1.25),
                         ),
                       ],
-                    ),
+                    ],
                   ),
-                  const SizedBox(height: 16),
-                  const Text(
-                    'DEEPROWSS',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 17,
-                      letterSpacing: 2.8,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    "LET'S GO DEEP!",
-                    style: TextStyle(
-                      color: const Color(0xFFFF5267).withValues(alpha: .78 + t * .22),
-                      fontSize: 9,
-                      letterSpacing: 1.9,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(height: 15),
-                  Text(
-                    widget.failed ? 'THIS CHANNEL IS UNAVAILABLE' : 'LOADING STREAM...',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: .82),
-                      fontSize: 11,
-                      letterSpacing: 1.8,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(height: 7),
-                  Text(
-                    widget.failed
-                        ? (widget.message ?? 'The stream did not respond. Select another channel or use the alternative button.')
-                        : 'Connecting to your stream. Please wait...',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.white60, fontSize: 12, height: 1.5),
-                  ),
-                  if (!widget.failed) ...[
-                    const SizedBox(height: 18),
-                    SizedBox(
-                      width: 132,
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(20),
-                        child: LinearProgressIndicator(
-                          minHeight: 2,
-                          backgroundColor: Colors.white.withValues(alpha: .10),
-                          valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFFE52B43)),
-                        ),
-                      ),
-                    ),
-                  ] else ...[
-                    const SizedBox(height: 18),
-                    const Text(
-                      'Select another channel or use the alternative button.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: Colors.white70,
-                        fontSize: 12,
-                        height: 1.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            );
-          },
-        ),
+                );
+              },
+            ),
+          );
+        },
       ),
     );
   }
