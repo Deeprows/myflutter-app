@@ -515,7 +515,7 @@
     const hasAlt = /^https?:\/\//i.test(f.altUrl || '');
     const download = desktopApp ? '' : (url ? '<button type="button" class="fx-dl" id="fxDl">⬇ Download Deeprowss App</button>' : '<p class="fx-meta">The download link is not available right now. Please try again in a moment.</p>');
     const watch = desktopApp && hasStreams
-      ? '<button type="button" class="fx-dl" id="fxWatchWindows">▶ Watch directly on Windows · Premium</button>'
+      ? '<button type="button" class="fx-dl" id="fxWatchWindows">▶ Watch here · Premium</button>'
       : (!allowAdPlayback ? '' : '<button type="button" class="fx-dl" id="fxWatchAds">▶ Continue watching with ads</button>');
     modal.innerHTML = '<div class="fx-pop">' +
       '<button type="button" class="fx-x" id="fxX" aria-label="Close">✕</button>' +
@@ -527,9 +527,7 @@
       '<p class="fx-meta">' + esc(f.league) + ' · ' + (has || live ? esc(whenText(f, now)) : esc(dayLabel(f.start)) + ', ' + esc(timeOf(f.start))) + '</p>' +
       '<div class="fx-opts">' +
         '<div class="fx-opt"><span class="ic">📱</span><div><b>Watch on your phone</b><p>Get the Deeprowss app and open this match from Fixtures. Live streams, scores and match analysis are all there.</p></div></div>' +
-        (desktopApp
-          ? '<div class="fx-opt"><span class="ic">🖥️</span><div><b>Watch directly on this Windows PC</b><p>Premium subscribers can play the match here without scanning a QR code or casting from a phone. The fixtures and stream links are loaded from the same shared fixtures.json used by the APK.</p></div></div>'
-          : '<div class="fx-opt"><span class="ic">📺</span><div><b>Watch on ' + where() + '</b><p>Open <b>Smart Decoder</b> in the app, tap <b>Send to receiver page</b>, then scan the QR code under <b>Connect with App</b> here. The match will then play on ' + where() + '.</p><p class="fx-tip"><b>For the best streaming,</b> use the <b>Live Fixtures</b> option in your Decoder page to cast live football to your screen. The <b>Live Events</b> page in the app is only a backup.</p></div></div>') +
+        '<div class="fx-opt"><span class="ic">📺</span><div><b>Use the original connection option</b><p>Non-subscribers can still use the existing <b>Connect with App</b> option: open <b>Smart Decoder</b> in the app, tap <b>Send to receiver page</b>, then scan the QR code here. You can also use the other existing viewing options in the app.</p><p class="fx-tip"><b>Direct playback:</b> Windows Premium subscribers can use <b>Watch here</b> to play immediately on this PC. If you are not subscribed, choose <b>Subscribe to watch directly</b> or continue with the original connection option.</p></div></div>' +
       '</div></section><section class="fx-actions">' +
       download + watch +
       '<button type="button" class="secondary fx-connect" id="fxConnect">Connect with App</button>' +
@@ -544,7 +542,7 @@
       try {
         const allowed = typeof window.deeprowssFixtureAccess === 'function' &&
           await window.deeprowssFixtureAccess();
-        if (!allowed) { watchWindows.disabled = false; watchWindows.textContent = '▶ Watch directly on Windows · Premium'; return; }
+        if (!allowed) { watchWindows.disabled = false; watchWindows.textContent = '▶ Watch here · Premium'; return; }
         closeModal();
         if (!window.deeprowssPlayFixture || !window.deeprowssPlayFixture(f, false)) {
           const state = document.getElementById('playState');
