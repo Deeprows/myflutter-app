@@ -442,7 +442,11 @@ class FeedService {
     }
     try {
       final cached = prefs.getString(_flyembedCacheKey);
-      if (cached != null) return _parseFlyEmbedMatches(jsonDecode(cached));
+      if (cached != null) {
+        final parsed = _parseFlyEmbedMatches(jsonDecode(cached));
+        final hidden = await _globallyHiddenChannelUrls();
+        return parsed.where((fixture) => !hidden.contains(fixture.url)).toList();
+      }
     } catch (_) {}
     return const [];
   }
@@ -453,7 +457,9 @@ class FeedService {
     final prefs = await SharedPreferences.getInstance();
     final cached = prefs.getString(_flyembedCacheKey);
     if (cached == null) return const [];
-    return _parseFlyEmbedAmericanFootball(jsonDecode(cached));
+    final parsed = _parseFlyEmbedAmericanFootball(jsonDecode(cached));
+    final hidden = await _globallyHiddenChannelUrls();
+    return parsed.where((fixture) => !hidden.contains(fixture.url)).toList();
   }
 
   List<Fixture> _parseFlyEmbedAmericanFootball(dynamic payload) {
