@@ -380,6 +380,11 @@ class _PlayerScreenState extends State<PlayerScreen>
           if (_attempt < 2) {
             _start(attempt: _attempt + 1);
           } else {
+            setState(() {
+              _error = true;
+              _pageLoading = false;
+              _streamReady = false;
+            });
           }
         }
       })
@@ -989,14 +994,20 @@ class _PlayerScreenState extends State<PlayerScreen>
           ),
           // Keep the player surface black until the page loads and, for
           // direct video streams, until the first real playback event.
-          if (_pageLoading || (_stream.usesHtmlPlayer && !_streamReady))
+          if (!_error && (_pageLoading || (_stream.usesHtmlPlayer && !_streamReady)))
             const Positioned.fill(child: StreamLoadingOverlay()),
-          if (_error) _ErrorOverlay(
-            hasAlt: _sources.length > 1,
-            invalid: _stream.kind == StreamKind.invalid,
-            onRetry: _start,
-            onAlt: _switchSource,
-          ),
+          if (_error)
+            Positioned.fill(
+              child: StreamLoadingOverlay(
+                failed: true,
+                message: _stream.kind == StreamKind.invalid
+                    ? 'This channel link is not valid. Choose another channel or retry.'
+                    : 'The stream may be offline or temporarily unavailable. Try again or switch channels.',
+                hasAlternative: _sources.length > 1,
+                onRetry: _start,
+                onNextChannel: _switchSource,
+              ),
+            ),
         ],
       ),
     );
