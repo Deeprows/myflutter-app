@@ -1540,6 +1540,8 @@ class _PlayerScreenState extends State<PlayerScreen>
       children: [
         _movieHeader(info),
         _compactControls(side: 16, top: 6),
+        if (RemoteConfig.instance.playerHintsEnabled)
+          _playerHintBoard(RemoteConfig.instance.playerHint('movie')),
         MovieInfoPanel(
             movie: widget.movie!, info: info, loading: _infoLoading),
         Padding(
@@ -1634,6 +1636,29 @@ class _PlayerScreenState extends State<PlayerScreen>
     );
   }
 
+  bool get _isHighlightsOrReplay {
+    final label = '${widget.title} ${widget.subtitle ?? ''}'.toLowerCase();
+    return label.contains('highlight') || label.contains('replay') || label.contains('full match');
+  }
+
+  Widget _playerHintBoard(String message) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+    child: Container(
+      height: 34,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      decoration: BoxDecoration(
+        color: Ui.card,
+        borderRadius: BorderRadius.circular(99),
+        border: Border.all(color: Ui.line),
+      ),
+      child: Row(children: [
+        Icon(Icons.info_outline_rounded, size: 15, color: Ui.redSoft),
+        const SizedBox(width: 8),
+        Expanded(child: _PlayerHintMarquee(text: message)),
+      ]),
+    ),
+  );
+
   /// Compact playback actions and guidance directly under the match video.
   Widget _matchPlayerTools() {
     return Padding(
@@ -1655,7 +1680,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                   const SizedBox(width: 7),
                   Expanded(
                     child: _PlayerHintMarquee(
-                      text: 'Not working? Try another channel  •  Double-tap the player to reload  •  Tap ⛶ to bypass ads',
+                      text: RemoteConfig.instance.playerHint('live'),
                     ),
                   ),
                 ],
@@ -1958,6 +1983,8 @@ class _PlayerScreenState extends State<PlayerScreen>
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
       children: [
         _compactControls(side: 0, top: 8),
+        if (_isHighlightsOrReplay && RemoteConfig.instance.playerHintsEnabled)
+          _playerHintBoard(RemoteConfig.instance.playerHint('highlights')),
         const SizedBox(height: 12),
         Text(widget.title,
             style: const TextStyle(
