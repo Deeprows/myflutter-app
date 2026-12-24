@@ -10,6 +10,7 @@ import '../services/auth_service.dart';
 import '../services/feed_service.dart';
 import '../services/api_endpoints.dart';
 import '../models/fixture.dart';
+import '../models/basketball_game.dart';
 import '../models/matchora_event.dart';
 import '../theme/app_theme.dart';
 
@@ -352,7 +353,7 @@ class _AdminMatchChannelsScreenState extends State<AdminMatchChannelsScreen> {
   final Set<String> _hidden = {};
   List<Fixture> _fixtures = const [];
   List<_AdminChannel> _channels = const [];
-  String? _token, _error;
+  String? _token, _error, _hiddenWarning;
   bool _loading = true;
   String _query = '';
 
@@ -372,7 +373,7 @@ class _AdminMatchChannelsScreenState extends State<AdminMatchChannelsScreen> {
   }
 
   Future<void> _load() async {
-    setState(() { _loading = true; _error = null; });
+    setState(() { _loading = true; _error = null; _hiddenWarning = null; });
     try {
       final token = await _createAdminSession();
       await ApiEndpoints.instance.init();
@@ -384,6 +385,8 @@ class _AdminMatchChannelsScreenState extends State<AdminMatchChannelsScreen> {
         _feed.loadMatchoraSchedule(remote: true),
         _feed.loadSportsguruSchedule(fixtures: fixtures, remote: true),
         _feed.loadAbisnewsSchedule(fixtures: fixtures, remote: true),
+        _feed.loadBasketballGames(remote: true),
+        _feed.loadAbisnewsBasketballGames(remote: true),
       ]);
       final sourceEvents = <({String provider, MatchoraEvent event})>[
         for (final e in results[0] as List<MatchoraEvent>) (provider: 'Matchora', event: e),
@@ -403,6 +406,40 @@ class _AdminMatchChannelsScreenState extends State<AdminMatchChannelsScreen> {
           }
         }
       }
+      // Basketball streams are managed alongside football streams, but are
+      // loaded from their own schedules rather than being matched to soccer fixtures.
+      final basketballFixtures = <Fixture>[];
+      for (var sourceIndex = 3; sourceIndex <= 4; sourceIndex++) {
+        final games = results[sourceIndex] as List<BasketballGame>;
+        for (final game in games) {
+          final kickoff = DateTime.fromMillisecondsSinceEpoch(
+            game.kickoff * 1000, isUtc: true,
+          );
+          final fixture = Fixture(
+            id: 'admin-basketball:${game.id}',
+            home: game.home,
+            away: game.away,
+            league: game.league.isEmpty ? 'Basketball' : game.league,
+            kickoff: kickoff,
+          );
+          basketballFixtures.add(fixture);
+          final provider = game.id.startsWith('abisnews:')
+              ? 'Abisnews Basketball'
+              : 'Matchora Basketball';
+          final channels = game.channels.isNotEmpty
+              ? game.channels
+              : (game.embedUrl.trim().isNotEmpty
+                  ? [MatchoraChannel(name: provider, url: game.embedUrl)]
+                  : const <MatchoraChannel>[]);
+          final seen = <String>{};
+          for (final channel in channels) {
+            if (channel.url.trim().isNotEmpty && seen.add(channel.url)) {
+              rows.add(_AdminChannel(fixture, channel, provider));
+            }
+          }
+        }
+      }
+      fixtures.addAll(basketballFixtures);
       if (!mounted) return;
       setState(() { _token = token; _fixtures = fixtures; _channels = rows; _loading = false; });
       await _loadHidden();
@@ -420,14 +457,24 @@ class _AdminMatchChannelsScreenState extends State<AdminMatchChannelsScreen> {
         Uri.parse('${AppConfig.feedBase}/fan/hidden-channels'),
         headers: {'authorization': 'Bearer $token'},
       ).timeout(const Duration(seconds: 12));
-      if (response.statusCode != 200) throw Exception('Could not load hidden channels');
+      if (response.statusCode != 200) {
+        throw Exception('Hidden-channel settings returned HTTP ${response.statusCode}.');
+      }
       final data = jsonDecode(response.body);
-      if (data is! Map || data['hidden_urls'] is! List) throw Exception('Invalid moderation response');
-      if (mounted) setState(() { _hidden
-        ..clear()
-        ..addAll((data['hidden_urls'] as List).map((e) => e.toString())); });
+      if (data is! Map || data['hidden_urls'] is! List) {
+        throw Exception('The moderation service returned an invalid response.');
+      }
+      if (mounted) setState(() {
+        _hidden
+          ..clear()
+          ..addAll((data['hidden_urls'] as List).map((e) => e.toString()));
+        _hiddenWarning = null;
+      });
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+      // A failed moderation read must never hide the actual channel catalogue.
+      if (mounted) setState(() {
+        _hiddenWarning = 'Channel list is available, but saved hide settings could not be loaded. ${e.toString().replaceFirst('Exception: ', '')}';
+      });
     }
   }
 
@@ -502,6 +549,21 @@ class _AdminMatchChannelsScreenState extends State<AdminMatchChannelsScreen> {
               child: Text('Hide a channel globally across matches and providers. Restoring makes it available again wherever it is supplied.',
                 style: TextStyle(color: Ui.muted, fontSize: 12)),
             ),
+            if (_hiddenWarning != null)
+              Container(
+                margin: const EdgeInsets.fromLTRB(14, 4, 14, 8),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Ui.red.withValues(alpha: .10),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: Ui.red.withValues(alpha: .35)),
+                ),
+                child: Row(children: [
+                  Icon(Icons.warning_amber_rounded, color: Ui.redSoft, size: 19),
+                  const SizedBox(width: 9),
+                  Expanded(child: Text(_hiddenWarning!, style: TextStyle(color: Ui.text, fontSize: 11.5))),
+                ]),
+              ),
             Expanded(child: filtered.isEmpty
               ? Center(child: Text('No API channels found for the loaded fixtures.', style: TextStyle(color: Ui.muted)))
               : ListView(
