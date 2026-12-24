@@ -244,7 +244,7 @@ class _BasketballScreenState extends State<BasketballScreen> {
             border:Border.all(color:const Color(0xFF4A9CCB).withValues(alpha:.32))),
             child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
               Row(children:[Container(width:38,height:38,decoration:BoxDecoration(color:const Color(0xFF4FA9D9).withValues(alpha:.16),borderRadius:BorderRadius.circular(12)),child:const Icon(Icons.sports_basketball_rounded,color:Color(0xFF76C9F1))),
-                const SizedBox(width:11),const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('COURTSIDE',style:TextStyle(color:Color(0xFF86CFF2),fontSize:9,letterSpacing:2,fontWeight:FontWeight.w900)),Text('Live basketball action',style:TextStyle(color:Colors.white,fontSize:17,fontWeight:FontWeight.w900))])),const Icon(Icons.bolt_rounded,color:Color(0xFFFFC94A),size:25)]),
+                const SizedBox(width:11),const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('COURTSIDE',style:TextStyle(color:Color(0xFF86CFF2),fontSize:9,letterSpacing:2,fontWeight:FontWeight.w900)),Text('Live basketball action',style:TextStyle(color:Colors.white,fontSize:17,fontWeight:FontWeight.w900)),const SizedBox(height:2),const Text('Matchora + Abisnews',style:TextStyle(color:Color(0xFF9CB7C8),fontSize:10,fontWeight:FontWeight.w700))])),const Icon(Icons.bolt_rounded,color:Color(0xFFFFC94A),size:25)]),
               const SizedBox(height:15),Row(children:[_stat('Live now',liveCount,Icons.sensors_rounded,const Color(0xFFFF6477)),const SizedBox(width:10),_stat('Coming up',upcoming,Icons.schedule_rounded,const Color(0xFF7DC9F1))])
             ])),
           const SizedBox(height:16),
