@@ -1003,9 +1003,6 @@ class _PlayerScreenState extends State<PlayerScreen>
                 message: _stream.kind == StreamKind.invalid
                     ? 'This channel link is not valid. Choose another channel or retry.'
                     : 'The stream may be offline or temporarily unavailable. Try again or switch channels.',
-                hasAlternative: _sources.length > 1,
-                onRetry: _start,
-                onNextChannel: _switchSource,
               ),
             ),
         ],
