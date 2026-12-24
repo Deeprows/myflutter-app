@@ -1580,7 +1580,7 @@ class _PlayerScreenState extends State<PlayerScreen>
   /// Compact playback actions and guidance directly under the match video.
   Widget _matchPlayerTools() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 2, 14, 7),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
       child: Row(
         children: [
           Expanded(
@@ -1590,8 +1590,8 @@ class _PlayerScreenState extends State<PlayerScreen>
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 color: Ui.muted,
-                fontSize: 10.5,
-                height: 1.2,
+                fontSize: 10,
+                height: 1.35,
                 fontWeight: FontWeight.w600,
               ),
             ),
