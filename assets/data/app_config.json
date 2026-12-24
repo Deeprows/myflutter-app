@@ -88,5 +88,11 @@
         "enabled": true
       }
     ]
+  },
+  "playerHints": {
+    "enabled": true,
+    "live": "Not working? Try another channel • Double-tap the player to reload • Tap ⛶ to bypass ads",
+    "highlights": "Double-tap the screen to play.",
+    "movie": "If the first stream doesn’t work, try an alternative stream."
   }
 }
