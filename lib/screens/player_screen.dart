@@ -14,6 +14,7 @@ import 'package:webview_flutter_android/webview_flutter_android.dart';
 
 import '../config.dart';
 import '../models/movie.dart';
+import '../models/basketball_game.dart';
 import '../models/fixture.dart';
 import '../models/matchora_event.dart';
 import '../models/movie_info.dart';
@@ -25,6 +26,7 @@ import '../services/partner_browser.dart';
 import '../services/player_html.dart';
 import '../services/settings_service.dart';
 import '../services/stream_resolver.dart';
+import '../services/feed_service.dart';
 import '../services/tmdb_service.dart';
 import '../theme/app_theme.dart';
 import '../theme/theme_watermark.dart';
@@ -212,6 +214,9 @@ class _PlayerScreenState extends State<PlayerScreen>
   late final List<String?> _agents = [for (final e in _entries) e.ua];
   int _srcIdx = 0;
   bool _showAllRelated = false;
+  bool _relatedMatchesLoading = false;
+  List<Fixture> _relatedFootballMatches = const [];
+  List<BasketballGame> _relatedBasketballMatches = const [];
 
   /// Second attempt for a stream the page could not play: the player page is
   /// loaded as if it came from the stream's own site. That needs no CORS
@@ -341,6 +346,7 @@ class _PlayerScreenState extends State<PlayerScreen>
   void initState() {
     super.initState();
     ThemeDecor.hold();
+    _loadRelatedMatches();
     WakelockPlus.enable();
     WidgetsBinding.instance.addObserver(this);
     BackgroundPlayback.start(
@@ -449,6 +455,45 @@ class _PlayerScreenState extends State<PlayerScreen>
           });
         }
       });
+    }
+  }
+
+  Future<void> _loadRelatedMatches() async {
+    if (!widget.matchPlayer && widget.chatMatch == null) return;
+    final category = '${widget.subtitle ?? ''} ${widget.title}'.toLowerCase();
+    final basketball = category.contains('basketball') || category.contains('nba') ||
+        category.contains('nbl') || category.contains('euroleague');
+    if (!basketball && !(category.contains('football') || category.contains('soccer') || widget.chatMatch != null)) return;
+    if (mounted) setState(() => _relatedMatchesLoading = true);
+    try {
+      if (basketball) {
+        final results = await Future.wait([
+          FeedService().loadBasketballGames(remote: true),
+          FeedService().loadAbisnewsBasketballGames(remote: true),
+        ]);
+        final seen = <String>{};
+        final games = <BasketballGame>[];
+        for (final game in [...results[0], ...results[1]]) {
+          final key = '${game.home.toLowerCase()}|${game.away.toLowerCase()}';
+          if (key == '${widget.title.toLowerCase()}' || !seen.add(key)) continue;
+          final available = game.channels.isNotEmpty || game.embedUrl.trim().isNotEmpty;
+          if (available) games.add(game);
+        }
+        if (mounted) setState(() => _relatedBasketballMatches = games.take(12).toList());
+      } else {
+        final fixtures = await FeedService().loadFixtures(remote: true);
+        final current = widget.chatMatch ?? widget.title;
+        final matches = fixtures.where((f) =>
+          f.title.toLowerCase() != current.toLowerCase() &&
+          f.hasStream &&
+          (f.url.trim().isNotEmpty || f.manualStreams.any((m) => m.url.trim().isNotEmpty))
+        ).toList();
+        if (mounted) setState(() => _relatedFootballMatches = matches.take(12).toList());
+      }
+    } catch (_) {
+      // Related suggestions are optional; never interrupt playback.
+    } finally {
+      if (mounted) setState(() => _relatedMatchesLoading = false);
     }
   }
 
@@ -1570,6 +1615,36 @@ class _PlayerScreenState extends State<PlayerScreen>
               ))
             else
               _matchEmpty('No channels are currently available for this match.'),
+            if (_entries.length <= 2) ...[
+              if (_relatedMatchesLoading)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 18),
+                  child: Center(child: SizedBox(
+                    width: 20, height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )),
+                ),
+              if (_relatedBasketballMatches.isNotEmpty) ...[
+                _relatedMatchHeading('RELATED BASKETBALL MATCHES', _relatedBasketballMatches.length),
+                for (final game in _relatedBasketballMatches)
+                  _relatedBasketballTile(
+                    title: '${game.home} vs ${game.away}',
+                    subtitle: game.league,
+                    live: game.live,
+                    onTap: () => _openRelatedBasketball(game),
+                  ),
+              ],
+              if (_relatedFootballMatches.isNotEmpty) ...[
+                _relatedMatchHeading('RELATED FOOTBALL MATCHES', _relatedFootballMatches.length),
+                for (final game in _relatedFootballMatches)
+                  _relatedBasketballTile(
+                    title: game.title,
+                    subtitle: game.league,
+                    live: game.phaseAt(DateTime.now()) == MatchPhase.live,
+                    onTap: () => _openRelatedFootball(game),
+                  ),
+              ],
+            ],
           ],
         ),
         if (widget.chatMatch != null)
@@ -1581,6 +1656,93 @@ class _PlayerScreenState extends State<PlayerScreen>
           ),
       ],
     );
+  }
+
+  Widget _relatedMatchHeading(String title, int count) => Padding(
+    padding: const EdgeInsets.fromLTRB(2, 18, 2, 10),
+    child: Row(children: [
+      Container(width: 4, height: 18, decoration: BoxDecoration(
+        color: Ui.red, borderRadius: BorderRadius.circular(4))),
+      const SizedBox(width: 9),
+      Expanded(child: Text(title, style: const TextStyle(
+        fontSize: 12, letterSpacing: .6, fontWeight: FontWeight.w900))),
+      Text('$count', style: TextStyle(color: Ui.dim, fontSize: 11, fontWeight: FontWeight.w800)),
+    ]),
+  );
+
+  Widget _relatedBasketballTile({
+    required String title,
+    required String subtitle,
+    required bool live,
+    required VoidCallback onTap,
+  }) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Material(
+      color: const Color(0xFF14171C),
+      borderRadius: BorderRadius.circular(13),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(13),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(13),
+            border: Border.all(color: live ? Ui.red.withValues(alpha: .65) : Ui.line),
+          ),
+          child: Row(children: [
+            Container(width: 34, height: 34,
+              decoration: BoxDecoration(color: Ui.red.withValues(alpha: .12), borderRadius: BorderRadius.circular(9)),
+              child: Icon(Icons.sports_basketball_rounded, color: Ui.redSoft, size: 19)),
+            const SizedBox(width: 10),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 3),
+              Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: Ui.muted, fontSize: 10)),
+            ])),
+            if (live) const Padding(
+              padding: EdgeInsets.only(left: 8),
+              child: Text('LIVE', style: TextStyle(color: Color(0xFFFF6477), fontSize: 9, fontWeight: FontWeight.w900)),
+            ),
+            const SizedBox(width: 5),
+            Icon(Icons.play_circle_outline_rounded, color: Ui.redSoft, size: 20),
+          ]),
+        ),
+      ),
+    ),
+  );
+
+  void _openRelatedBasketball(BasketballGame game) {
+    final url = game.embedUrl.trim().isNotEmpty
+        ? game.embedUrl.trim()
+        : game.channels.first.url.trim();
+    Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => PlayerScreen(
+      title: '${game.home} vs ${game.away}',
+      subtitle: 'Live Basketball · ${game.league}',
+      url: url,
+      referer: 'https://matchora.st/',
+      isLive: true,
+      matchPlayer: true,
+      matchoraChannels: game.channels,
+    )));
+  }
+
+  void _openRelatedFootball(Fixture game) {
+    final url = game.url.trim().isNotEmpty
+        ? game.url.trim()
+        : game.manualStreams.first.url.trim();
+    Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => PlayerScreen(
+      title: game.title,
+      subtitle: 'Live Football · ${game.league}',
+      url: url,
+      altUrl: game.altUrl,
+      moreUrls: game.moreUrls,
+      manualStreams: game.manualStreams,
+      isLive: true,
+      matchPlayer: true,
+      chatMatch: game.title,
+    )));
   }
 
   Widget _matchEmpty(String message) => Padding(
