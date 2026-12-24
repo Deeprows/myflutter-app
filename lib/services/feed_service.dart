@@ -690,11 +690,53 @@ class FeedService {
   static const _matchoraScheduleCacheKey = 'cache_matchora_schedule';
   static const _matchoraScheduleCacheAtKey = 'cache_matchora_schedule_at';
 
-  /// Loads event-specific Matchora channels. Cached briefly because live
-  /// channel availability and playing status change during matches.
+  static const _matchoraScheduleCacheKey = 'cache_matchora_schedule';
+  static const _matchoraScheduleCacheAtKey = 'cache_matchora_schedule_at';
+
+  /// Reads globally hidden channel URLs from the Deeprowss Worker.
   Future<Set<String>> _globallyHiddenChannelUrls() async {
-    final base = AppConfig.feedBase.trim().replaceAll(RegExp(r'/+
-    if (!ApiEndpoints.instance.matchoraScheduleEnabled) return const [];
+    final base = AppConfig.feedBase.trim().replaceAll(RegExp(r'/+$'), '');
+    if (base.isEmpty) return const <String>{};
+    try {
+      final response = await _getFresh('$base/fan/hidden-channels',
+          timeout: const Duration(seconds: 8));
+      if (response.statusCode != 200) return const <String>{};
+      final data = jsonDecode(response.body);
+      if (data is Map && data['hidden_urls'] is List) {
+        return (data['hidden_urls'] as List)
+            .map((e) => e.toString().trim())
+            .where((url) => url.isNotEmpty)
+            .toSet();
+      }
+    } catch (_) {}
+    return const <String>{};
+  }
+
+  Future<List<MatchoraEvent>> _applyGlobalChannelHides(
+      List<MatchoraEvent> events) async {
+    final hidden = await _globallyHiddenChannelUrls();
+    if (hidden.isEmpty) return events;
+    return events.map((event) => MatchoraEvent(
+      id: event.id,
+      home: event.home,
+      away: event.away,
+      league: event.league,
+      status: event.status,
+      minute: event.minute,
+      score: event.score,
+      kickoff: event.kickoff,
+      channels: event.channels
+          .where((channel) => !hidden.contains(channel.url))
+          .toList(),
+    )).where((event) => event.channels.isNotEmpty).toList();
+  }
+
+  /// Loads event-specific Matchora channels with a short-lived cache.
+  Future<List<MatchoraEvent>> loadMatchoraSchedule(
+      {bool remote = false}) async {
+    if (!ApiEndpoints.instance.matchoraScheduleEnabled) {
+      return const <MatchoraEvent>[];
+    }
     final prefs = await SharedPreferences.getInstance();
     final cachedAt = prefs.getInt(_matchoraScheduleCacheAtKey) ?? 0;
     final fresh = DateTime.now().millisecondsSinceEpoch - cachedAt <
@@ -710,18 +752,21 @@ class FeedService {
             await prefs.setString(_matchoraScheduleCacheKey, jsonEncode(decoded));
             await prefs.setInt(_matchoraScheduleCacheAtKey,
                 DateTime.now().millisecondsSinceEpoch);
-            return await _applyGlobalChannelHides(events);
+            return _applyGlobalChannelHides(events);
           }
         }
       } catch (_) {
-        // Use the last successful schedule below.
+        // Fall back to the last successful schedule.
       }
     }
     try {
       final cached = prefs.getString(_matchoraScheduleCacheKey);
-      if (cached != null) return await _applyGlobalChannelHides(_parseMatchoraSchedule(jsonDecode(cached)));
+      if (cached != null) {
+        return _applyGlobalChannelHides(
+            _parseMatchoraSchedule(jsonDecode(cached)));
+      }
     } catch (_) {}
-    return const [];
+    return const <MatchoraEvent>[];
   }
 
   List<MatchoraEvent> _parseMatchoraSchedule(dynamic payload) {
@@ -1229,713 +1274,6 @@ class FeedService {
       mergeChannels(mergeChannels(existing, matchora), cdnLiveTv), embedMe);
     final hidden = await _globallyHiddenChannelUrls();
     return merged.where((channel) => !hidden.contains(channel.url)).toList();
-  }
-
-  Future<List<Movie>> loadMovies({bool remote = false}) async {
-    final raw = await _list(
-      name: 'movies',
-      asset: 'assets/data/movies.json',
-      cacheKey: 'cache_movies',
-      remoteUrl: ApiEndpoints.instance.moviesUrl,
-      remote: remote,
-    );
-
-    final parsed = raw.map(Movie.tryParse).whereType<Movie>().toList();
-
-    // Rows that only hold a TMDB id get their name, poster, rating and genres
-    // from TMDB (saved copy when offline / not refreshing).
-    final fetch = remote && TmdbService.enabled;
-    final filled = <Movie>[];
-    for (var i = 0; i < parsed.length; i += 8) {
-      final chunk = parsed.skip(i).take(8);
-      filled.addAll((await Future.wait(chunk.map((m) async {
-        if (!m.needsDetails) return m;
-        final d = await tmdb.details(m.tmdbId!,
-            tv: m.isSeries, fetch: fetch);
-        return d == null ? null : m.fillFrom(d);
-      })))
-          .whereType<Movie>());
-    }
-
-    // Rows with no poster: look it up on TMDB (saved copy when offline).
-    if (TmdbService.enabled) {
-      for (var i = 0; i < filled.length; i += 8) {
-        final end = i + 8 > filled.length ? filled.length : i + 8;
-        final part = await Future.wait(filled.sublist(i, end).map((m) async {
-          if (m.hasImage) return m;
-          final p = await tmdb.posterFor(m, fetch: fetch);
-          return p.isEmpty ? m : m.withImage(p);
-        }));
-        filled.replaceRange(i, end, part);
-      }
-    }
-
-    final seen = <String>{};
-    final list = filled.where((m) => seen.add(m.url)).toList();
-
-    // Newest first (date and time), stable for items posted the same day.
-    final sorted = newestFirst(list, (m) => m.date);
-
-    // TMDB trending titles go after your own list.
-    if (AppConfig.tmdbTrending && TmdbService.enabled) {
-      final ids = {for (final m in sorted) if (m.tmdbId != null) m.tmdbId};
-      for (final m in await tmdb.trending(fetch: remote)) {
-        if (seen.add(m.url) && !ids.contains(m.tmdbId)) sorted.add(m);
-      }
-    }
-    return sorted;
-  }
-
-  Future<List<dynamic>> _list({
-    required String name,
-    required String asset,
-    required String cacheKey,
-    required String remoteUrl,
-    required bool remote,
-  }) async {
-    if (remote && remoteUrl.isNotEmpty) {
-      lastRemoteFailed = true; // until a download succeeds below
-      _failed[name] = true;
-      try {
-        final res = await _download(name, remoteUrl);
-
-        if (res != null && res.statusCode == 200) {
-          final data = _decode(utf8.decode(res.bodyBytes));
-
-          if (data.isNotEmpty) {
-            final prefs = await SharedPreferences.getInstance();
-
-            await prefs.setString(
-              cacheKey,
-              jsonEncode(data),
-            );
-
-            lastRemoteFailed = false;
-            _failed[name] = false;
-            return data;
-          }
-        }
-      } catch (_) {
-        // fall through to cache / bundled copy
-      }
-    } else if (remote) {
-      lastRemoteFailed = false; // bundled-only mode: nothing to download
-      _failed[name] = false;
-    }
-
-    try {
-      final prefs = await SharedPreferences.getInstance();
-
-      if (remoteUrl.isEmpty) {
-        // Bundled-only mode: drop any copy cached from an older remote feed,
-        // otherwise it would keep hiding the data shipped in the app.
-        await prefs.remove(cacheKey);
-      } else {
-        final cached = prefs.getString(cacheKey);
-
-        if (cached != null) {
-          final data = _decode(cached);
-
-          if (data.isNotEmpty) {
-            return data;
-          }
-        }
-      }
-    } catch (_) {}
-
-    return _decode(
-      await rootBundle.loadString(asset),
-    );
-  }
-
-  /// Downloads one feed: through your Cloudflare Worker when
-  /// [AppConfig.feedBase] is set (so the request is counted), otherwise - or if
-  /// the Worker is unreachable - straight from [fallbackUrl] (GitHub).
-  Future<http.Response?> _download(String name, String fallbackUrl) async {
-    final base = AppConfig.feedBase.trim().replaceAll(RegExp(r'/+$'), '');
-    if (base.isNotEmpty) {
-      try {
-        final res = await _getFresh(
-          '$base/feed/$name.json',
-          timeout: const Duration(seconds: 4),
-          headers: {
-            'X-Install-Id': await InstallId.get(),
-            'X-App-Version': AppConfig.appVersion,
-            'X-Platform': 'android',
-          },
-        );
-        if (res.statusCode == 200 && res.bodyBytes.isNotEmpty) return res;
-      } catch (_) {
-        // Worker down / blocked: use the direct link below.
-      }
-    }
-    if (fallbackUrl.isEmpty) return null;
-    try {
-      return await _getFresh(fallbackUrl);
-    } catch (_) {
-      return null;
-    }
-  }
-
-  /// Fetches a remote feed while preventing normal HTTP/proxy caching.
-  ///
-  /// The timestamp is added to the URL so GitHub Raw/CDN/proxy layers
-  /// treat each refresh as a new request.
-  Future<http.Response> _getFresh(
-    String url, {
-    Map<String, String> headers = const {},
-    Duration timeout = const Duration(seconds: 7),
-  }) {
-    final original = Uri.parse(url);
-
-    final uri = original.replace(
-      queryParameters: {
-        ...original.queryParameters,
-        '_refresh': DateTime.now().millisecondsSinceEpoch.toString(),
-      },
-    );
-
-    return http
-        .get(
-          uri,
-          headers: {
-            'Cache-Control': 'no-cache, no-store, max-age=0',
-            'Pragma': 'no-cache',
-            ...headers,
-          },
-        )
-        .timeout(timeout);
-  }
-
-  List<dynamic> _decode(String body) {
-    final d = jsonDecode(body);
-
-    if (d is List) return d;
-
-    if (d is Map) {
-      for (final k in const [
-        'fixtures',
-        'matches',
-        'highlights',
-        'movies',
-        'channels',
-        'items',
-      ]) {
-        if (d[k] is List) {
-          return d[k] as List;
-        }
-      }
-    }
-
-    return const [];
-  }
-}
-
-final feed = FeedService();
-), '');
-    if (base.isEmpty) return const <String>{};
-    try {
-      final response = await _getFresh('$base/fan/hidden-channels',
-          timeout: const Duration(seconds: 8));
-      if (response.statusCode != 200) return const <String>{};
-      final data = jsonDecode(response.body);
-      if (data is Map && data['hidden_urls'] is List) {
-        return (data['hidden_urls'] as List).map((e) => e.toString()).toSet();
-      }
-    } catch (_) {}
-    return const <String>{};
-  }
-
-  Future<List<MatchoraEvent>> _applyGlobalChannelHides(List<MatchoraEvent> events) async {
-    final hidden = await _globallyHiddenChannelUrls();
-    if (hidden.isEmpty) return events;
-    return events.map((event) => MatchoraEvent(
-      id: event.id, home: event.home, away: event.away, league: event.league,
-      status: event.status, minute: event.minute, score: event.score,
-      kickoff: event.kickoff,
-      channels: event.channels.where((channel) => !hidden.contains(channel.url)).toList(),
-    )).where((event) => event.channels.isNotEmpty).toList();
-  }
-
-  Future<List<MatchoraEvent>> loadMatchoraSchedule({bool remote = false}) async {
-    if (!ApiEndpoints.instance.matchoraScheduleEnabled) return const [];
-    final prefs = await SharedPreferences.getInstance();
-    final cachedAt = prefs.getInt(_matchoraScheduleCacheAtKey) ?? 0;
-    final fresh = DateTime.now().millisecondsSinceEpoch - cachedAt <
-        const Duration(minutes: 2).inMilliseconds;
-    if (remote && !fresh) {
-      try {
-        final response = await _getFresh(_matchoraScheduleUrl,
-            timeout: const Duration(seconds: 20));
-        if (response.statusCode == 200) {
-          final decoded = jsonDecode(utf8.decode(response.bodyBytes));
-          final events = _parseMatchoraSchedule(decoded);
-          if (events.isNotEmpty) {
-            await prefs.setString(_matchoraScheduleCacheKey, jsonEncode(decoded));
-            await prefs.setInt(_matchoraScheduleCacheAtKey,
-                DateTime.now().millisecondsSinceEpoch);
-            return events;
-          }
-        }
-      } catch (_) {
-        // Use the last successful schedule below.
-      }
-    }
-    try {
-      final cached = prefs.getString(_matchoraScheduleCacheKey);
-      if (cached != null) return _parseMatchoraSchedule(jsonDecode(cached));
-    } catch (_) {}
-    return const [];
-  }
-
-  List<MatchoraEvent> _parseMatchoraSchedule(dynamic payload) {
-    // Matchora schedule/live endpoints return {events:[...]}; the
-    // /events/{id} endpoint returns one event object directly.
-    final rows = payload is Map && payload['events'] is List
-        ? payload['events'] as List
-        : payload is Map && payload['home'] != null
-            ? <dynamic>[payload]
-            : const <dynamic>[];
-    return rows
-        .whereType<Map>()
-        .map(MatchoraEvent.fromJson)
-        .where((event) =>
-            event.home.isNotEmpty && event.channels.isNotEmpty)
-        .toList();
-  }
-  static const _sportsguruScheduleCacheKey = 'cache_sportsguru_schedule';
-  static const _sportsguruScheduleCacheAtKey = 'cache_sportsguru_schedule_at';
-
-  /// Only extracts Sportsguru sources for fixtures already posted by Deeprowss.
-  Future<List<MatchoraEvent>> loadSportsguruSchedule({
-    required List<Fixture> fixtures,
-    bool remote = false,
-  }) async {
-    if (fixtures.isEmpty || !ApiEndpoints.instance.sportsguruEnabled) {
-      return const [];
-    }
-    final prefs = await SharedPreferences.getInstance();
-    final cachedAt = prefs.getInt(_sportsguruScheduleCacheAtKey) ?? 0;
-    final fresh = DateTime.now().millisecondsSinceEpoch - cachedAt <
-        const Duration(minutes: 2).inMilliseconds;
-    if (remote && !fresh) {
-      try {
-        final response = await _getFresh(
-          ApiEndpoints.instance.sportsguruScheduleUrl,
-          timeout: const Duration(seconds: 20),
-        );
-        if (response.statusCode == 200 && response.bodyBytes.isNotEmpty) {
-          final body = utf8.decode(response.bodyBytes);
-          final decoded = jsonDecode(body);
-          if (decoded is Map && decoded['events'] is List) {
-            await prefs.setString(_sportsguruScheduleCacheKey, body);
-            await prefs.setInt(_sportsguruScheduleCacheAtKey,
-                DateTime.now().millisecondsSinceEpoch);
-            return _parseSportsguruSchedule(decoded, fixtures);
-          }
-        }
-      } catch (_) {
-        // Fall back to the last successful schedule.
-      }
-    }
-    try {
-      final cached = prefs.getString(_sportsguruScheduleCacheKey);
-      if (cached != null) {
-        return _parseSportsguruSchedule(jsonDecode(cached), fixtures);
-      }
-    } catch (_) {}
-    return const [];
-  }
-
-  List<MatchoraEvent> _parseSportsguruSchedule(
-    dynamic payload,
-    List<Fixture> fixtures,
-  ) {
-    if (payload is! Map || payload['events'] is! List) return const [];
-    final result = <MatchoraEvent>[];
-    final seenUrls = <String>{};
-    for (final raw in payload['events'] as List) {
-      if (raw is! Map) continue;
-      final home = (raw['home'] ?? '').toString().trim();
-      final away = (raw['away'] ?? '').toString().trim();
-      if (home.isEmpty || away.isEmpty) continue;
-      final startsAt = DateTime.tryParse((raw['startsAt'] ?? '').toString());
-      if (startsAt == null) continue;
-      final kickoff = startsAt.toUtc();
-      final matchesPostedFixture = fixtures.any((fixture) {
-        final sameTeams =
-            (_sameTeam(fixture.home, home) && _sameTeam(fixture.away, away)) ||
-            (_sameTeam(fixture.home, away) && _sameTeam(fixture.away, home));
-        return sameTeams &&
-            kickoff.difference(fixture.kickoff.toUtc()).abs() <=
-                const Duration(hours: 24);
-      });
-      if (!matchesPostedFixture) continue;
-      final sources = raw['sources'] is List
-          ? (raw['sources'] as List).whereType<Map>().toList()
-          : <Map>[];
-      sources.sort((a, b) =>
-          (b['isPrimary'] == true ? 1 : 0).compareTo(a['isPrimary'] == true ? 1 : 0));
-      final channels = <MatchoraChannel>[];
-      for (final source in sources) {
-        final url = (source['url'] ?? '').toString().trim();
-        if (url.isEmpty || !seenUrls.add(url)) continue;
-        final label = (source['name'] ?? 'Stream').toString().trim();
-        channels.add(MatchoraChannel(
-          name: label.isEmpty ? 'Sportsguru' : 'Sportsguru · $label',
-          url: url,
-          referer: ApiEndpoints.instance.sportsguruReferer,
-        ));
-      }
-      if (channels.isEmpty) continue;
-      result.add(MatchoraEvent(
-        id: 'sportsguru:' + (raw['id'] ?? '').toString(),
-        home: home,
-        away: away,
-        league: (raw['league'] ?? '').toString(),
-        status: (raw['status'] ?? '').toString(),
-        minute: '',
-        score: '',
-        kickoff: kickoff.millisecondsSinceEpoch ~/ 1000,
-        channels: channels,
-      ));
-    }
-    return result;
-  }
-
-  static const _abisnewsScheduleCacheKey = 'cache_abisnews_schedule';
-  static const _abisnewsScheduleCacheAtKey = 'cache_abisnews_schedule_at';
-
-  Future<List<MatchoraEvent>> loadAbisnewsSchedule({required List<Fixture> fixtures, bool remote = false}) async {
-    if (fixtures.isEmpty || !ApiEndpoints.instance.abisnewsEnabled) return const [];
-    final prefs = await SharedPreferences.getInstance();
-    final cachedAt = prefs.getInt(_abisnewsScheduleCacheAtKey) ?? 0;
-    final fresh = DateTime.now().millisecondsSinceEpoch - cachedAt < const Duration(minutes: 2).inMilliseconds;
-    if (remote && !fresh) {
-      try {
-        final response = await _getFresh(ApiEndpoints.instance.abisnewsScheduleUrl, timeout: const Duration(seconds: 20));
-        if (response.statusCode == 200 && response.bodyBytes.isNotEmpty) {
-          final body = utf8.decode(response.bodyBytes);
-          final decoded = jsonDecode(body);
-          if (decoded is Map && decoded['events'] is List) {
-            await prefs.setString(_abisnewsScheduleCacheKey, body);
-            await prefs.setInt(_abisnewsScheduleCacheAtKey, DateTime.now().millisecondsSinceEpoch);
-            return _parseAbisnewsSchedule(decoded, fixtures);
-          }
-        }
-      } catch (_) {}
-    }
-    try {
-      final cached = prefs.getString(_abisnewsScheduleCacheKey);
-      if (cached != null) return _parseAbisnewsSchedule(jsonDecode(cached), fixtures);
-    } catch (_) {}
-    return const [];
-  }
-
-  List<MatchoraEvent> _parseAbisnewsSchedule(dynamic payload, List<Fixture> fixtures) {
-    if (payload is! Map || payload['events'] is! List) return const [];
-    final namesByPath = <String, String>{};
-    final catalogue = payload['channels'];
-    if (catalogue is List) {
-      for (final item in catalogue.whereType<Map>()) {
-        final name = (item['name'] ?? '').toString().trim();
-        final path = Uri.tryParse((item['url'] ?? '').toString())?.pathSegments;
-        if (name.isNotEmpty && path != null && path.isNotEmpty) namesByPath[path.last.toLowerCase()] = name;
-      }
-    }
-    final result = <MatchoraEvent>[];
-    for (final raw in payload['events'] as List) {
-      if (raw is! Map) continue;
-      var title = (raw['event'] ?? '').toString().trim();
-      if (title.contains(':')) title = title.substring(title.indexOf(':') + 1).trim();
-      final lower = title.toLowerCase();
-      final splitAt = lower.indexOf(' vs ');
-      if (splitAt <= 0) continue;
-      final home = title.substring(0, splitAt).trim();
-      final away = title.substring(splitAt + 4).trim();
-      if (home.isEmpty || away.isEmpty) continue;
-      final stamp = raw['timestamp'];
-      DateTime? kickoff;
-      if (stamp is num) {
-        final value = stamp.toInt();
-        kickoff = DateTime.fromMillisecondsSinceEpoch(value > 100000000000 ? value : value * 1000, isUtc: true);
-      } else {
-        final date = (raw['date'] ?? '').toString().trim();
-        final time = (raw['time'] ?? '').toString().trim();
-        if (date.isNotEmpty && time.isNotEmpty) kickoff = DateTime.tryParse(date + 'T' + time + ':00Z');
-      }
-      if (kickoff == null) continue;
-      final matched = fixtures.any((fixture) {
-        final direct = _sameTeam(fixture.home, home) && _sameTeam(fixture.away, away);
-        final reverse = _sameTeam(fixture.home, away) && _sameTeam(fixture.away, home);
-        return (direct || reverse) && kickoff!.difference(fixture.kickoff.toUtc()).abs() <= const Duration(hours: 24);
-      });
-      if (!matched || raw['links'] is! List) continue;
-      final seen = <String>{};
-      final channels = <MatchoraChannel>[];
-      for (final value in raw['links'] as List) {
-        final url = value.toString().trim();
-        if (url.isEmpty || !seen.add(url)) continue;
-        final path = Uri.tryParse(url)?.pathSegments;
-        final key = path != null && path.isNotEmpty ? path.last.toLowerCase() : '';
-        final label = namesByPath[key] ?? ('Stream ' + (channels.length + 1).toString());
-        channels.add(MatchoraChannel(name: 'Abisnews · ' + label, url: url, referer: ApiEndpoints.instance.abisnewsReferer));
-      }
-      if (channels.isEmpty) continue;
-      result.add(MatchoraEvent(id: 'abisnews:' + (raw['timestamp'] ?? title).toString(), home: home, away: away, league: (raw['sport'] ?? 'Sports').toString().toUpperCase(), status: '', minute: '', score: '', kickoff: kickoff.millisecondsSinceEpoch ~/ 1000, channels: channels));
-    }
-    return result;
-  }
-  static const _matchoraCacheKey = 'cache_matchora_channels';
-  static const _matchoraCacheAtKey = 'cache_matchora_channels_at';
-
-  /// Matchora groups may contain several playable feeds. Flatten every feed.
-  Future<List<Channel>> _loadMatchoraChannels({bool remote = false, bool force = false}) async {
-    if (!ApiEndpoints.instance.matchoraChannelsEnabled) return const [];
-    final prefs = await SharedPreferences.getInstance();
-    final configured = ApiEndpoints.instance.providersFor('matchoraChannels');
-    final sources = configured.isNotEmpty
-        ? configured
-        : <ApiProviderConfig>[
-            ApiProviderConfig(
-              id: 'matchora_channels',
-              name: 'Matchora',
-              category: 'tv',
-              adapter: 'matchoraChannels',
-              responseFormat: 'matchora-channels-v1',
-              url: _matchoraUrl,
-              enabled: true,
-              priority: 10,
-              refreshMinutes: 360,
-            ),
-          ];
-    final result = <Channel>[];
-    for (final source in sources) {
-      final cacheKey = '$_matchoraCacheKey:${source.id}';
-      final cacheAtKey = '$_matchoraCacheAtKey:${source.id}';
-      final cachedBody = prefs.getString(cacheKey) ??
-          (source.id == 'matchora_channels'
-              ? prefs.getString(_matchoraCacheKey)
-              : null);
-      final cachedAt = prefs.getInt(cacheAtKey) ?? 0;
-      final refreshMinutes = source.refreshMinutes.clamp(2, 1440);
-      final fresh = cachedBody != null &&
-          DateTime.now().millisecondsSinceEpoch - cachedAt <
-              Duration(minutes: refreshMinutes).inMilliseconds;
-      var loaded = false;
-      // A recent timestamp is not proof that channel data was saved. If the
-      // body is missing, always retry the API rather than showing an empty page.
-      if (remote && (force || !fresh)) {
-        try {
-          final response = await _getFresh(source.url,
-              timeout: const Duration(seconds: 20));
-          if (response.statusCode == 200) {
-            final body = utf8.decode(response.bodyBytes);
-            final decoded = jsonDecode(body);
-            final channels = _parseMatchoraChannels(decoded);
-            if (channels.isNotEmpty) {
-              await prefs.setString(cacheKey, body);
-              await prefs.setInt(cacheAtKey,
-                  DateTime.now().millisecondsSinceEpoch);
-              result.addAll(channels);
-              loaded = true;
-            }
-          }
-        } catch (_) {
-          // Continue with this provider's last successful cached response.
-        }
-      }
-      if (!loaded) {
-        try {
-          if (cachedBody != null) {
-            result.addAll(_parseMatchoraChannels(jsonDecode(cachedBody)));
-          }
-        } catch (_) {}
-      }
-    }
-    final unique = <String, Channel>{};
-    for (final channel in result) {
-      unique.putIfAbsent(channel.url.trim(), () => channel);
-    }
-    return unique.values.toList();
-  }
-
-  List<Channel> _parseMatchoraChannels(dynamic payload) {
-    // Matchora's response has appeared in grouped and flat forms. Accept both
-    // so an API response-format variation cannot make the entire catalogue
-    // disappear from the Android app.
-    dynamic root = payload;
-    // APIs sometimes wrap the catalogue in data/result/payload envelopes.
-    for (var depth = 0; depth < 3 && root is Map; depth++) {
-      final map = root as Map;
-      if (map['channels'] is List || map['items'] is List ||
-          map['results'] is List) break;
-      final nested = map['data'] ?? map['result'] ?? map['payload'];
-      if (nested is! Map && nested is! List) break;
-      root = nested;
-    }
-    final rawGroups = root is List
-        ? root
-        : root is Map && root['channels'] is List
-            ? root['channels'] as List
-            : root is Map && root['items'] is List
-                ? root['items'] as List
-                : root is Map && root['results'] is List
-                    ? root['results'] as List
-                    : root is Map && root['data'] is List
-                        ? root['data'] as List
-                        : const [];
-
-    final result = <Channel>[];
-
-    void addFeed(Map item, {String groupName = '', List<String> countries = const [], String groupQuality = ''}) {
-      final url = (item['embed_url'] ??
-              item['embedUrl'] ??
-              item['url'] ??
-              item['stream_url'] ??
-              item['streamUrl'] ??
-              item['player_url'] ??
-              item['playerUrl'] ??
-              item['iframe_url'] ??
-              item['iframeUrl'] ??
-              item['link'] ??
-              item['src'] ??
-              '')
-          .toString()
-          .trim();
-      final label = (item['label'] ??
-              item['name'] ??
-              item['channel_name'] ??
-              item['channelName'] ??
-              item['title'] ??
-              groupName)
-          .toString()
-          .trim();
-      if (url.isEmpty || label.isEmpty) return;
-
-      final country = (item['country'] ??
-              (countries.isNotEmpty ? countries.first : ''))
-          .toString()
-          .trim();
-      final quality = (item['quality'] ?? groupQuality).toString().trim();
-      final segments = Uri.tryParse(url)?.pathSegments ?? const <String>[];
-      final id = segments.isEmpty ? url : segments.last;
-      result.add(Channel(
-        id: 'matchora:$id',
-        name: label,
-        url: url,
-        category: ChannelCategory.sports,
-        country: country.isEmpty ? null : country,
-        quality: quality.isEmpty ? null : quality,
-        referer: ApiEndpoints.instance.matchoraReferer,
-      ));
-    }
-
-    for (final rawGroup in rawGroups) {
-      if (rawGroup is! Map) continue;
-      final groupName = (rawGroup['name'] ??
-              rawGroup['title'] ??
-              rawGroup['channel'] ??
-              '')
-          .toString()
-          .trim();
-      final countries = rawGroup['countries'] is List
-          ? (rawGroup['countries'] as List).map((e) => e.toString()).toList()
-          : const <String>[];
-      final groupQuality = (rawGroup['quality'] ?? '').toString().trim();
-
-      final feeds = rawGroup['feeds'] is List
-          ? rawGroup['feeds'] as List
-          : rawGroup['streams'] is List
-              ? rawGroup['streams'] as List
-              : rawGroup['sources'] is List
-                  ? rawGroup['sources'] as List
-                  : rawGroup['channels'] is List
-                      ? rawGroup['channels'] as List
-                      : rawGroup['items'] is List
-                          ? rawGroup['items'] as List
-                          : rawGroup['links'] is List
-                              ? rawGroup['links'] as List
-                              : null;
-
-      if (feeds != null) {
-        for (final item in feeds) {
-          if (item is Map) {
-            addFeed(
-              item,
-              groupName: groupName,
-              countries: countries,
-              groupQuality: groupQuality,
-            );
-          }
-        }
-      } else {
-        // Flat channel records use their own name and stream URL.
-        addFeed(
-          rawGroup,
-          groupName: groupName,
-          countries: countries,
-          groupQuality: groupQuality,
-        );
-      }
-    }
-
-    final unique = <String, Channel>{};
-    for (final channel in result) {
-      unique.putIfAbsent(channel.url.trim(), () => channel);
-    }
-    return unique.values.toList();
-  }
-
-  /// Your own channels first, followed by IPTV Nexus and Matchora feeds.
-  Future<List<Channel>> loadChannels(
-      {bool remote = false, bool force = false}) async {
-    final raw = await _list(
-      name: 'tv',
-      asset: 'assets/data/tv.json',
-      cacheKey: 'cache_tv',
-      remoteUrl: ApiEndpoints.instance.tvUrl,
-      remote: remote,
-    );
-
-    final own = raw.map(Channel.tryParse).whereType<Channel>().toList();
-
-    // Each source loads independently and in parallel: a slow or failing one
-    // (e.g. the large Nexus download) can no longer hide the others.
-    Future<List<Channel>> safe(Future<List<Channel>> Function() job) async {
-      try {
-        return await job();
-      } catch (_) {
-        return const <Channel>[];
-      }
-    }
-
-    final nexusF = safe(() async {
-      if (!NexusService.enabled) return const <Channel>[];
-      final list = await _nexus.load(remote: remote, force: force);
-      if (remote && _nexus.lastFailed) lastRemoteFailed = true;
-      return list;
-    });
-    final matchoraF =
-        safe(() => _loadMatchoraChannels(remote: remote, force: force));
-    final cdnLiveTvF =
-        safe(() => _loadCdnLiveTvChannels(remote: remote, force: force));
-    final embedMeF = safe(() async {
-      final fixtures = await loadFixtures(remote: remote);
-      return _loadEmbedMeChannels(
-        fixtures: fixtures,
-        remote: remote,
-        force: force,
-      );
-    });
-
-    final nexus = await nexusF;
-    final matchora = await matchoraF;
-    final cdnLiveTv = await cdnLiveTvF;
-    final embedMe = await embedMeF;
-    final existing = mergeChannels(own, nexus);
-    return mergeChannels(
-      mergeChannels(mergeChannels(existing, matchora), cdnLiveTv), embedMe);
   }
 
   Future<List<Movie>> loadMovies({bool remote = false}) async {
