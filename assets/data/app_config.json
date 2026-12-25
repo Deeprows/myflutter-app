@@ -133,7 +133,18 @@
     "welcomeVisible": true,
     "tickerVisible": true,
     "homeSpacing": 26,
-    "homeSections": ["live", "thread", "decoder"],
-    "colors": {}
+    "homeSections": [
+      "live",
+      "thread",
+      "decoder"
+    ],
+    "colors": {},
+    "liveHeaderVisible": true,
+    "liveFiltersVisible": true,
+    "fixtureRadius": 16,
+    "moviesHeroVisible": true,
+    "movieFiltersVisible": true,
+    "playerControlsVisible": true,
+    "playerRelatedVisible": true
   }
 }
