@@ -350,7 +350,7 @@ These settings are allowlisted and range-limited. Example:
 }
 ```
 
-This is not arbitrary remote UI: new screens, structural layout changes, navigation logic, custom widgets and native capabilities still require a signed app release. The hosted receiver website can be redesigned separately and published without reinstalling Android TV or Windows clients that load that hosted page.
+This is not arbitrary remote UI: new screens, structural layout changes, navigation logic, custom widgets and native capabilities still require a signed app release. The hosted receiver website can be redesigned separately and published without reinstalling Android TV or Windows clients that load that hosted page. The receiver also refreshes this safe design manifest on a five-minute interval and when it returns to the foreground or reconnects online. It caches the last valid manifest locally for offline startup; it only applies allowlisted colour tokens, radius, density and spacing values, never remote HTML or JavaScript.
 
 
 ### Live Events and Movies layout controls
