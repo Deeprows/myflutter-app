@@ -37,6 +37,32 @@
     try { const r = await fetch(u, { cache: 'no-store', signal: c.signal }); return r.ok ? await r.json() : null; }
     catch (_) { return null; } finally { clearTimeout(t); }
   }
+  /* Safe remote design tokens; never load remote scripts or markup. */
+  async function loadRemoteDesign() {
+    const config = await getJson('https://deeprowss-feed.deeprows.workers.dev/public/data/app_config.json');
+    const design = config && config.design;
+    if (!design || design.enabled === false) return;
+    const colors = design.colors && typeof design.colors === 'object' ? design.colors : {};
+    const root = document.documentElement;
+    const set = (key, value) => {
+      if (typeof value === 'string' && /^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(value.trim())) {
+        root.style.setProperty(key, value.trim());
+      }
+    };
+    set('--bg', colors.background); set('--s1', colors.panel);
+    set('--card', colors.card); set('--line', colors.line);
+    set('--amber', colors.accent); set('--accent', colors.accent);
+    set('--ink', colors.onAccent); set('--text', colors.text);
+    set('--muted', colors.muted);
+    const radius = Number(design.radius);
+    if (Number.isFinite(radius)) {
+      const safe = Math.max(6, Math.min(30, radius));
+      root.style.setProperty('--radius', safe + 'px');
+      root.style.setProperty('--radius-sm', Math.max(4, safe - 4) + 'px');
+    }
+  }
+  loadRemoteDesign();
+
   async function loadPlace() {
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem(GEO_KEY) || 'null'); } catch (_) {}
