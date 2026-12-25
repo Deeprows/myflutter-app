@@ -119,5 +119,12 @@
     "webReceiver": true,
     "webos": true,
     "tizen": true
+  },
+  "design": {
+    "_help": "Remote visual design controls for built screens. Use #RRGGBB colour values.",
+    "enabled": true,
+    "palette": "CR7",
+    "radius": 16,
+    "colors": {}
   }
 }
