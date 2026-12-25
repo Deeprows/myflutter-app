@@ -251,9 +251,17 @@ Example:
 }
 ```
 
-The client exposes typed-safe accessors for feature and platform values. A flag
-only changes behaviour after the relevant screen/service is connected to it;
-unknown flags default to the caller's safe fallback. Never use these flags to
+The client exposes typed-safe accessors for feature and platform values. The
+following controls are connected in the Flutter app:
+
+- `liveTv`, `basketball`, `movies`, `thread`, and `search` filter bottom navigation.
+- `highlights` and `movies` also guard their direct navigation/notification entry points.
+- `scores` stops live-score polling without hiding fixtures.
+- `replays` disables Matchora replay requests and clears the replay cache while leaving ordinary highlights available.
+- `subscriptions` hides Premium and Remove Ads purchase surfaces; it does not bypass or weaken server-side entitlement checks.
+- `playerHints` controls player instruction overlays.
+
+Unknown flags default to the caller's safe fallback. Never use these flags to
 download or execute code. New parsers, native player integrations, permissions,
 and OS-level capabilities still require a signed platform update.
 
