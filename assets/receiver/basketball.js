@@ -74,7 +74,7 @@
       const md=mr.ok?await mr.json():{},fd=fr.ok?await fr.json():{};
       const rows=Array.isArray(md)?md:(Array.isArray(md.events)?md.events:(Array.isArray(md.matches)?md.matches:(Array.isArray(md.data)?md.data:[])));
       const sportOf=g=>String(g.sport||g.category||g.sport_type||g.sportType||g.league||g.competition||'').toLowerCase();
-      games=rows.filter(g=>/basket|nba|wnba/i.test(sportOf(g))&&g.home&&g.away).map(normalizeBasketball).filter(Boolean).sort((a,b)=>a.kickoff-b.kickoff);
+      games=rows.filter(g=>/basket|nba|wnba/i.test(sportOf(g))).map(normalizeBasketball).filter(Boolean).sort((a,b)=>a.kickoff-b.kickoff);
       const matches=Array.isArray(fd.matches)?fd.matches:[];
       const parseGrid=test=>matches.filter(g=>test(String(g.league||g.sport||g.category||'').toUpperCase())).map(g=>{
         const date=String(g.date||''),time=String(g.time||''),kickoff=stamp(g.kickoff||g.startsAt||(date&&time?date+'T'+(time.length===5?time+':00':time):''));
