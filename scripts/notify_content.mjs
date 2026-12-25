@@ -122,7 +122,8 @@ export function buildMessage(topic, items) {
           }
         : {}),
       ...(n === 1 && topic !== "kickoff" ? { url: str(first.url) } : {}),
-      ...(n === 1 && topic === "movies" && /^\d+$/.test(str(first.tmdbId || first.tmdb_id))\n        ? { movieId: str(first.tmdbId || first.tmdb_id), tmdbId: str(first.tmdbId || first.tmdb_id), mediaType: ["tv", "series", "show"].includes(str(first.type || first.mediaType).toLowerCase()) ? "tv" : "movie" }\n        : {}),
+      ...(n === 1 && topic === "movies" && /^\d+$/.test(str(first.tmdbId || first.tmdb_id))\n        ? { movieId: str(first.tmdbId || first.tmdb_id), tmdbId: str(first.tmdbId || first.tmdb_id), mediaType: ["tv", "series", "show"].includes(str(first.type || first.mediaType).toLowerCase()) ? "tv" : "movie" }
+        : {}),
     },
     android: topic === "kickoff"
       ? { priority: "high", notification: { channelId: "kickoff" } }
