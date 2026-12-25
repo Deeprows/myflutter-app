@@ -1,13 +1,13 @@
 /// What a notification points at. Built from the FCM `data` payload.
 ///
-///   type: kickoff | highlights | movies   (what kind of content)
+///   type: kickoff | highlights | movies | subscription | social
 ///   url:  the highlight / movie link       (highlights, movies)
 ///   home, away, kickoffMs                  (a single match)
 ///
 /// With no item details (several new items at once) the app only opens the
 /// matching section.
 class PushTarget {
-  /// `kickoff` (matches), `highlights` or `movies`.
+  /// `kickoff`, `highlights`, `movies`, `subscription` or `social`.
   final String kind;
   final String url;
   final String home;
