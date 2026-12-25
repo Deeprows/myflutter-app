@@ -46,11 +46,11 @@ const str = (v) => String(v ?? "").trim();
 export function keyOf(topic, i) {
   return topic === "kickoff"
     ? `${str(i?.home)}|${str(i?.away)}|${str(i?.kickoff)}`.toLowerCase()
-    : str(i?.url);
+    : (str(i?.url) || (i?.tmdbId || i?.tmdb_id ? `${str(i?.type || i?.mediaType).toLowerCase() === "tv" ? "tv" : "movie"}:${str(i?.tmdbId || i?.tmdb_id)}` : ""));
 }
 
 function valid(topic, i, nowMs) {
-  if (topic !== "kickoff") return !!str(i?.name) && !!str(i?.url);
+  if (topic !== "kickoff") return !!str(i?.name) && (topic !== "movies" || !!str(i?.url) || /^\\d+$/.test(str(i?.tmdbId || i?.tmdb_id)));
   if (!str(i?.home) || !str(i?.away)) return false;
   const t = Date.parse(kickoffIso(i.kickoff));
   // Skip matches that already finished (old data being tidied up).
@@ -121,7 +121,7 @@ export function buildMessage(topic, items) {
               : { kickoffMs: String(Date.parse(kickoffIso(first.kickoff))) }),
           }
         : {}),
-      ...(n === 1 && topic !== "kickoff" ? { url: str(first.url) } : {}),
+      ...(n === 1 && topic !== "kickoff" ? { url: str(first.url) } : {}),\n      ...(n === 1 && topic === "movies" && /^\\d+$/.test(str(first.tmdbId || first.tmdb_id))\n        ? { movieId: str(first.tmdbId || first.tmdb_id), tmdbId: str(first.tmdbId || first.tmdb_id), mediaType: ["tv", "series", "show"].includes(str(first.type || first.mediaType).toLowerCase()) ? "tv" : "movie" }\n        : {}),
     },
     android: topic === "kickoff"
       ? { priority: "high", notification: { channelId: "kickoff" } }
