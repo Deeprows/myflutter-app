@@ -261,3 +261,24 @@ For the receiver and Windows Cinema, hosted web assets can update after the
 site deployment; Android TV's hosted receiver view benefits from the same
 deployment. The Windows packaged offline fallback changes with its next
 installer build.
+
+### Native application updates by platform
+
+- **Windows installed EXE (NSIS):** the app checks GitHub Releases in the
+  background, downloads a compatible update without interrupting use, and
+  installs it the next time the user exits Deeprowss. No update dialog is
+  required. Portable builds cannot safely replace their running executable
+  and remain manual-update builds.
+- **Android phone / Android TV APK:** remote content and supported settings
+  update automatically. A new native APK still has to pass through Android's
+  package installer, which requires user confirmation on ordinary devices.
+  The app can download the APK and open the installer, but cannot silently
+  install arbitrary updates without managed-device privileges or an approved
+  store update flow.
+- **Hosted web receiver:** deployed HTML, CSS and JavaScript changes are
+  available without reinstalling the app. WebOS and Tizen native package
+  updates remain subject to their platform installation/store rules.
+
+A silent Windows update is only available after a newer signed installer and
+its GitHub release metadata have been published. Keep the Windows package
+version higher than the installed version for the updater to detect it.
