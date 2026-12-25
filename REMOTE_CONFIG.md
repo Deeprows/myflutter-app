@@ -332,6 +332,8 @@ The same design section can also control the already-built navigation layout wit
 - `navigationLabelSize`: 8–14 logical pixels.
 - `miniPlayerVisible`: true or false.
 
+The home page can also be rearranged using `homeSections` (allowed IDs: `live`, `thread`, `decoder`), and its welcome block, ticker and vertical spacing can be controlled with `welcomeVisible`, `tickerVisible` and `homeSpacing` (8–48 logical pixels). An empty or invalid section list falls back to the default three cards so the home page remains usable.
+
 These settings are allowlisted and range-limited. Example:
 ```json
 "design": {
@@ -340,7 +342,11 @@ These settings are allowlisted and range-limited. Example:
   "navigationHeight": 64,
   "navigationIconSize": 24,
   "navigationLabelSize": 10,
-  "miniPlayerVisible": false
+  "miniPlayerVisible": false,
+  "welcomeVisible": true,
+  "tickerVisible": false,
+  "homeSpacing": 18,
+  "homeSections": ["decoder", "live", "thread"]
 }
 ```
 
