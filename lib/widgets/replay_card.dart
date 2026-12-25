@@ -43,7 +43,7 @@ class ReplayCard extends StatelessWidget {
               Container(
                 width: 124,
                 decoration: BoxDecoration(
-                  borderRadius: const BorderRadius.horizontal(
+                  borderRadius: BorderRadius.horizontal(
                     left: Radius.circular(Ui.radius),
                   ),
                   gradient: const LinearGradient(
