@@ -608,30 +608,42 @@ class FeedService {
                 ? payload['matches'] as List
                 : payload is Map && payload['data'] is List
                     ? payload['data'] as List
-                    : const [];
+                    : payload is Map && payload['results'] is List
+                        ? payload['results'] as List
+                        : const [];
+    String teamName(dynamic value) {
+      if (value is Map) {
+        return (value['name'] ?? value['title'] ?? value['team'] ?? '').toString().trim();
+      }
+      return (value ?? '').toString().trim();
+    }
     final result = <BasketballGame>[];
     for (final item in rows.whereType<Map>()) {
       final raw = Map<String, dynamic>.from(item);
       final sport = (raw['sport'] ?? raw['category'] ?? raw['sport_type'] ??
-              raw['sportType'] ?? raw['league'] ?? '')
+              raw['sportType'] ?? raw['league'] ?? raw['competition'] ?? '')
           .toString().toLowerCase();
       if (!RegExp(r'basket|nba|wnba').hasMatch(sport)) continue;
-      final home = (raw['home'] ?? raw['home_team'] ?? raw['homeTeam'] ?? '').toString().trim();
-      final away = (raw['away'] ?? raw['away_team'] ?? raw['awayTeam'] ?? '').toString().trim();
+      final home = teamName(raw['home'] ?? raw['home_team'] ??
+          raw['homeTeam'] ?? raw['team_home'] ?? raw['teamOne']);
+      final away = teamName(raw['away'] ?? raw['away_team'] ??
+          raw['awayTeam'] ?? raw['team_away'] ?? raw['teamTwo']);
       if (home.isEmpty || away.isEmpty) continue;
       raw['home'] = home;
       raw['away'] = away;
-      raw['id'] ??= '$home-$away-${raw['kickoff'] ?? raw['startsAt'] ?? ''}';
-      raw['league'] ??= 'Basketball';
-      raw['home_badge'] ??= raw['homeBadge'] ?? raw['homeLogo'];
-      raw['away_badge'] ??= raw['awayBadge'] ?? raw['awayLogo'];
-      raw['embed_url'] ??= raw['embedUrl'] ?? raw['url'];
+      raw['id'] ??= raw['eventId'] ?? '$home-$away-${raw['kickoff'] ?? raw['startsAt'] ?? ''}';
+      raw['league'] ??= raw['competition'] ?? 'Basketball';
+      raw['home_badge'] ??= raw['homeBadge'] ?? raw['homeLogo'] ?? raw['teamOneLogo'];
+      raw['away_badge'] ??= raw['awayBadge'] ?? raw['awayLogo'] ?? raw['teamTwoLogo'];
+      raw['embed_url'] ??= raw['embedUrl'] ?? raw['iframeUrl'] ?? raw['url'];
       raw['channel_count'] ??= raw['channelCount'];
-      final stamp = raw['kickoff'] ?? raw['startsAt'] ?? raw['start_time'];
+      final stamp = raw['kickoff'] ?? raw['startsAt'] ?? raw['start_time'] ??
+          raw['startTime'] ?? raw['timestamp'];
       if (stamp is num && stamp > 100000000000) {
         raw['kickoff'] = stamp.toInt() ~/ 1000;
-      } else if (stamp is String && DateTime.tryParse(stamp) != null) {
-        raw['kickoff'] = DateTime.parse(stamp).millisecondsSinceEpoch ~/ 1000;
+      } else if (stamp is String) {
+        final parsed = DateTime.tryParse(stamp);
+        if (parsed != null) raw['kickoff'] = parsed.millisecondsSinceEpoch ~/ 1000;
       }
       final game = BasketballGame.fromJson(raw);
       if (game.kickoff > 0) result.add(game);
