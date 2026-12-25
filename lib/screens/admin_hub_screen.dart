@@ -450,15 +450,26 @@ class _AdminMatchChannelsScreenState extends State<AdminMatchChannelsScreen> {
   }
 
   Future<void> _loadHidden() async {
-    final token = _token;
-    if (token == null) return;
     try {
-      final response = await http.get(
+      var token = _token;
+      if (token == null) return;
+      var response = await http.get(
         Uri.parse('${AppConfig.feedBase}/fan/hidden-channels'),
         headers: {'authorization': 'Bearer $token'},
       ).timeout(const Duration(seconds: 12));
+
+      // Admin sessions expire after 15 minutes. Renew once and retry instead
+      // of leaving the moderation screen in a stale/unauthorised state.
+      if (response.statusCode == 401) {
+        token = await _createAdminSession();
+        _token = token;
+        response = await http.get(
+          Uri.parse('${AppConfig.feedBase}/fan/hidden-channels'),
+          headers: {'authorization': 'Bearer $token'},
+        ).timeout(const Duration(seconds: 12));
+      }
       if (response.statusCode != 200) {
-        throw Exception('Hidden-channel settings returned HTTP ${response.statusCode}.');
+        throw Exception('Could not load saved channel settings (HTTP ${response.statusCode}): ${response.body}');
       }
       final data = jsonDecode(response.body);
       if (data is! Map || data['hidden_urls'] is! List) {
@@ -471,7 +482,6 @@ class _AdminMatchChannelsScreenState extends State<AdminMatchChannelsScreen> {
         _hiddenWarning = null;
       });
     } catch (e) {
-      // A failed moderation read must never hide the actual channel catalogue.
       if (mounted) setState(() {
         _hiddenWarning = 'Channel list is available, but saved hide settings could not be loaded. ${e.toString().replaceFirst('Exception: ', '')}';
       });
@@ -479,29 +489,52 @@ class _AdminMatchChannelsScreenState extends State<AdminMatchChannelsScreen> {
   }
 
   Future<void> _setHidden(_AdminChannel row, bool hide) async {
-    final token = _token;
-    if (token == null) return;
-    final response = await http.post(
-      Uri.parse('${AppConfig.feedBase}/fan/admin/channel'),
-      headers: {'content-type':'application/json','authorization':'Bearer $token'},
-      body: jsonEncode({
-        'channel_url': row.channel.url,
-        'channel_name': row.channel.name,
-        'provider': row.provider,
-        'action': hide ? 'hide' : 'restore',
-      }),
-    ).timeout(const Duration(seconds: 15));
-    final data = jsonDecode(response.body);
-    if (response.statusCode != 200 || data is! Map || data['ok'] != true) {
-      throw Exception(data is Map ? data['error'] ?? 'Could not update channel' : 'Could not update channel');
+    try {
+      var token = _token;
+      if (token == null) throw Exception('Admin session is missing. Refresh the page and try again.');
+
+      Future<http.Response> send(String value) => http.post(
+        Uri.parse('${AppConfig.feedBase}/fan/admin/channel'),
+        headers: {'content-type': 'application/json', 'authorization': 'Bearer $value'},
+        body: jsonEncode({
+          'channel_url': row.channel.url,
+          'channel_name': row.channel.name,
+          'provider': row.provider,
+          'action': hide ? 'hide' : 'restore',
+        }),
+      ).timeout(const Duration(seconds: 15));
+
+      var response = await send(token);
+      if (response.statusCode == 401) {
+        token = await _createAdminSession();
+        _token = token;
+        response = await send(token);
+      }
+
+      final dynamic data = jsonDecode(response.body);
+      if (response.statusCode != 200 || data is! Map || data['ok'] != true) {
+        final detail = data is Map ? (data['error'] ?? data['message'] ?? response.body) : response.body;
+        throw Exception('Could not ${hide ? 'hide' : 'restore'} channel (HTTP ${response.statusCode}): $detail');
+      }
+      if (!mounted) return;
+      setState(() {
+        if (hide) {
+          _hidden.add(row.channel.url);
+        } else {
+          _hidden.remove(row.channel.url);
+        }
+        _hiddenWarning = null;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(hide ? 'Channel hidden globally for Deeprowss APK users.' : 'Channel restored globally.'),
+      ));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(e.toString().replaceFirst('Exception: ', '')),
+        duration: const Duration(seconds: 5),
+      ));
     }
-    if (!mounted) return;
-    setState(() {
-      if (hide) { _hidden.add(row.channel.url); } else { _hidden.remove(row.channel.url); }
-    });
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(hide ? 'Channel hidden for all Deeprowss APK users.' : 'Channel restored for all Deeprowss APK users.'),
-    ));
   }
 
   @override
