@@ -151,6 +151,17 @@ class RemoteConfig with WidgetsBindingObserver {
     final value = _str('design', 'density', 'comfortable').toLowerCase();
     return const {'compact', 'comfortable', 'spacious'}.contains(value) ? value : 'comfortable';
   }
+  bool get designWelcomeVisible => _bool('design', 'welcomeVisible', true);
+  bool get designTickerVisible => _bool('design', 'tickerVisible', true);
+  double get designHomeSpacing => _number('design', 'homeSpacing', 26).clamp(8, 48).toDouble();
+  List<String> get designHomeSections {
+    final raw = _section('design')['homeSections'];
+    const allowed = {'live', 'thread', 'decoder'};
+    if (raw is! List) return const ['live', 'thread', 'decoder'];
+    final seen = <String>{};
+    return raw.whereType<String>().map((value) => value.trim().toLowerCase())
+        .where((value) => allowed.contains(value) && seen.add(value)).toList();
+  }
   double _number(String section, String key, double fallback) {
     final value = _section(section)[key];
     if (value is num) return value.toDouble();
