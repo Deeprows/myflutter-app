@@ -384,6 +384,7 @@ const PUBLIC_DATA_FILES = new Set([
   "notice.json", "manual_ad.json", "ticker.json", "reels_channels.json",
   "receiver_banner.json", "receiver_notice.json", "receiver_ticker.json",
   "fixtures.json", "highlights.json", "movies.json", "tv.json",
+  "api_endpoints.json", "api_providers.json",
 ]);
 const PUBLIC_RELEASE_FILES = new Set([
   "Deeprowss-v1.3.7.apk", "Deeprowss-Android-TV.apk",
