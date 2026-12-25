@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../config.dart';
 import '../models/replay.dart';
 import 'api_endpoints.dart';
+import 'remote_config.dart';
 
 /// Talks to Matchora's `GET /api/v1/replays`.
 ///  * [fetch]  - one page; `before` is the `next` cursor of the previous page.
@@ -15,7 +16,9 @@ class ReplayService {
   static const _cacheKey = 'cache_replays';
   static const _timeout = Duration(seconds: 12);
 
-  bool get enabled => ApiEndpoints.instance.matchoraReplaysEnabled;
+  bool get enabled =>
+      RemoteConfig.instance.featureEnabled('replays') &&
+      ApiEndpoints.instance.matchoraReplaysEnabled;
 
   Uri _uri({String? date, String? query, String? before}) {
     final endpoint = ApiEndpoints.instance.matchoraReplaysUrl;
