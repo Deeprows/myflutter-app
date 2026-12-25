@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config.dart';
 import '../services/ad_scheduler.dart';
+import '../services/app_updater.dart';
 import '../services/subscription_service.dart';
 import '../theme/app_theme.dart';
 import 'plans_screen.dart';
@@ -28,6 +29,9 @@ class _StartGateState extends State<StartGate> {
   void initState() {
     super.initState();
     _decide();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(AppUpdater.instance.checkOnStart(context));
+    });
   }
 
   Future<void> _decide() async {
