@@ -52,8 +52,8 @@
     const n=Date.parse(String(value||''));return Number.isFinite(n)?Math.floor(n/1000):0;
   }
   function normalizeBasketball(g){
-    const home=String(g.home||g.home_team||g.team_home||'').trim(),away=String(g.away||g.away_team||g.team_away||'').trim();
-    const kickoff=stamp(g.kickoff||g.startsAt||g.start_time||g.date);
+    const home=String(g.home||g.home_team||g.homeTeam?.name||g.homeTeam||g.team_home||g.teamOne||'').trim(),away=String(g.away||g.away_team||g.awayTeam?.name||g.awayTeam||g.team_away||g.teamTwo||'').trim();
+    const kickoff=stamp(g.kickoff||g.startsAt||g.start_time||g.startTime||g.timestamp||g.date);
     if(!home||!away||!kickoff)return null;
     const channels=Array.isArray(g.channels)?g.channels:(Array.isArray(g.sources)?g.sources:[]);
     return {...g,id:String(g.id||home+'-'+away+'-'+kickoff),home,away,kickoff,league:String(g.league||'Basketball'),sport:'basketball',
@@ -72,13 +72,13 @@
       ]);
       if(!mr.ok&&!fr.ok)throw Error('Sports feeds unavailable');
       const md=mr.ok?await mr.json():{},fd=fr.ok?await fr.json():{};
-      const rows=Array.isArray(md)?md:(Array.isArray(md.events)?md.events:(Array.isArray(md.matches)?md.matches:[]));
-      const sportOf=g=>String(g.sport||g.category||g.sport_type||g.sportType||'').toLowerCase();
+      const rows=Array.isArray(md)?md:(Array.isArray(md.events)?md.events:(Array.isArray(md.matches)?md.matches:(Array.isArray(md.data)?md.data:[])));
+      const sportOf=g=>String(g.sport||g.category||g.sport_type||g.sportType||g.league||g.competition||'').toLowerCase();
       games=rows.filter(g=>/basket|nba|wnba/i.test(sportOf(g))&&g.home&&g.away).map(normalizeBasketball).filter(Boolean).sort((a,b)=>a.kickoff-b.kickoff);
       const matches=Array.isArray(fd.matches)?fd.matches:[];
       const parseGrid=test=>matches.filter(g=>test(String(g.league||g.sport||g.category||'').toUpperCase())).map(g=>{
         const date=String(g.date||''),time=String(g.time||''),kickoff=stamp(g.kickoff||g.startsAt||(date&&time?date+'T'+(time.length===5?time+':00':time):''));
-        const home=String(g.teamOne||g.home||'').trim(),away=String(g.teamTwo||g.away||'').trim(),url=String(g.iframeUrl||g.url||'').trim();
+        const home=String(g.teamOne||g.home||g.homeTeam?.name||g.homeTeam||'').trim(),away=String(g.teamTwo||g.away||g.awayTeam?.name||g.awayTeam||'').trim(),url=String(g.iframeUrl||g.embedUrl||g.url||'').trim();
         if(!home||!away||!kickoff||!url.startsWith('https://'))return null;
         return {id:'flyembed:'+String(g.id||home+away),home,away,kickoff,league:String(g.league||'American Football'),status:String(g.status||''),
           live:/LIVE|Q[1-4]|HALF/i.test(String(g.status||'')),finished:/FINAL|FT|ENDED/i.test(String(g.status||'')),
@@ -101,8 +101,8 @@
     $('bbCount').textContent=recent.length+' games';
     const tabs=$('bbSports');if(tabs)tabs.querySelectorAll('[data-bbsport]').forEach(b=>b.classList.toggle('on',b.dataset.bbsport===activeSport));
     $('bbLeagues').innerHTML=names.length>2?names.map(n=>'<button type="button" class="chip'+(league===n?' on':'')+'" data-bbleague="'+esc(n)+'">'+esc(n)+'</button>').join(''):'';
-    if(loading&&!games.length&&!nflGames.length&&!collegeGames.length){root.innerHTML='<div class="fx-empty">Loading basketball schedule…</div>';return;}
-    if(failed&&!recent.length){root.innerHTML='<div class="fx-empty">Basketball schedule is temporarily unavailable.<br>Check your connection and refresh.</div>';return;}
+    if(loading&&!games.length&&!nflGames.length&&!collegeGames.length){root.innerHTML='<div class="fx-empty">Loading sports schedules…</div>';return;}
+    if(failed&&!recent.length){root.innerHTML='<div class="fx-empty">Sports schedule is temporarily unavailable.<br>Check your connection and refresh.</div>';return;}
     if(!list.length){root.innerHTML='<div class="fx-empty">No live or upcoming '+(activeSport==='basketball'?'basketball':activeSport==='nfl'?'NFL':'American football')+' games are listed right now.</div>';return;}
     const groups=new Map();
     list.forEach(g=>{
@@ -165,7 +165,8 @@
     });
   }
   function openGame(id){
-    const g=games.find(x=>String(x.id)===String(id));if(!g)return;
+    const source=activeSport==='basketball'?games:activeSport==='nfl'?nflGames:collegeGames;
+    const g=source.find(x=>String(x.id)===String(id));if(!g)return;
     const channels=basketballChannels(g);
     let embed=channels.length?channels[0].url:String(g.embed_url||'');
     try{const u=new URL(embed||'https://matchora.pro/embed/match/'+encodeURIComponent(g.id));if(u.protocol==='https:')embed=u.href;else embed='';}catch(_){embed='';}
