@@ -193,7 +193,9 @@ class _LiveScreenState extends State<LiveScreen> {
   }
 
   Future<void> _pollScores() async {
-    if (!mounted || _fixtures.isEmpty) return;
+    if (!mounted ||
+        _fixtures.isEmpty ||
+        !RemoteConfig.instance.featureEnabled('scores')) return;
     await ScoreService.instance.refresh(_fixtures);
   }
 
