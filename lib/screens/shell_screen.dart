@@ -407,6 +407,12 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
   // Highlight notifications still open their original content after tab 1
   // becomes Fan Zone. Wait until the notification target has been assigned.
   void _openHighlights() {
+    if (!RemoteConfig.instance.featureEnabled('highlights')) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Highlights are temporarily unavailable.')),
+      );
+      return;
+    }
     if (_highlightsOpen) return;
     _highlightsOpen = true;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -430,6 +436,12 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
 
   // Movie notifications open the Movies page on top of the current tab.
   void _openMovies() {
+    if (!RemoteConfig.instance.featureEnabled('movies')) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Movies are temporarily unavailable.')),
+      );
+      return;
+    }
     if (_moviesOpen) return;
     _moviesOpen = true;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
