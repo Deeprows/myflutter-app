@@ -381,7 +381,7 @@ ThemeData buildTheme() {
 
   final radius = BorderRadius.circular(Ui.radius);
   final outline = OutlineInputBorder(
-    borderRadius: BorderRadius.circular(Ui.radius.clamp(6, 30)),
+    borderRadius: BorderRadius.circular(Ui.radius),
     borderSide: BorderSide(color: Ui.line),
   );
   final focusedOutline = OutlineInputBorder(
