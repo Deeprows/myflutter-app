@@ -407,25 +407,54 @@ class _PlansScreenState extends State<PlansScreen> {
 
   Widget _activeCard() {
     final d = _sub.expiresAt;
+    final days = _sub.daysLeft;
     final date = d == null
         ? ''
         : '${d.day.toString().padLeft(2, '0')}/'
             '${d.month.toString().padLeft(2, '0')}/${d.year}';
+    final renewalSoon = days != null && days <= 3;
+    final remaining = days == null
+        ? 'Your Premium access is active'
+        : days == 1
+            ? '1 day remaining'
+            : '$days days remaining';
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: _box(
-        child: Row(children: [
-          Icon(Icons.verified_rounded, color: Ui.green, size: 30),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(
+            renewalSoon ? Icons.schedule_rounded : Icons.verified_rounded,
+            color: renewalSoon ? Ui.redSoft : Ui.green,
+            size: 30,
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Premium is active',
-                    style:
-                        TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-                Text('No ads until $date',
-                    style: TextStyle(color: Ui.muted, fontSize: 13)),
+                Text(
+                  renewalSoon ? 'Premium expires soon' : 'Premium is active',
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  '$remaining • No ads until $date',
+                  style: TextStyle(color: Ui.muted, fontSize: 13),
+                ),
+                if (renewalSoon) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    'Renew now to keep your Premium benefits uninterrupted.',
+                    style: TextStyle(
+                      color: Ui.redSoft,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
