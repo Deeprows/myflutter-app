@@ -42,7 +42,7 @@
   };
   async function providerUrl(adapter, fallback){
     try { const r=await fetch(DIRECTORY+'?_bb='+Date.now(),{cache:'no-store'}); if(r.ok){
-      const d=await r.json(), p=(Array.isArray(d.providers)?d.providers:[]).filter(x=>x&&x.enabled===true&&x.adapter===adapter&&/^https?:\\/\\//i.test(x.url||'')).sort((a,b)=>(Number(a.priority)||100)-(Number(b.priority)||100))[0];
+      const d=await r.json(), p=(Array.isArray(d.providers)?d.providers:[]).filter(x=>x&&x.enabled===true&&x.adapter===adapter&&String(x.url||'').startsWith('https://')).sort((a,b)=>(Number(a.priority)||100)-(Number(b.priority)||100))[0];
       if(p)return p.url;
     }} catch(_){}
     return fallback;
@@ -79,7 +79,7 @@
       const parseGrid=test=>matches.filter(g=>test(String(g.league||g.sport||g.category||'').toUpperCase())).map(g=>{
         const date=String(g.date||''),time=String(g.time||''),kickoff=stamp(g.kickoff||g.startsAt||(date&&time?date+'T'+(time.length===5?time+':00':time):''));
         const home=String(g.teamOne||g.home||'').trim(),away=String(g.teamTwo||g.away||'').trim(),url=String(g.iframeUrl||g.url||'').trim();
-        if(!home||!away||!kickoff||!/^https:\\/\\//i.test(url))return null;
+        if(!home||!away||!kickoff||!url.startsWith('https://'))return null;
         return {id:'flyembed:'+String(g.id||home+away),home,away,kickoff,league:String(g.league||'American Football'),status:String(g.status||''),
           live:/LIVE|Q[1-4]|HALF/i.test(String(g.status||'')),finished:/FINAL|FT|ENDED/i.test(String(g.status||'')),
           home_badge:String(g.teamOneLogo||''),away_badge:String(g.teamTwoLogo||''),embed_url:url,channels:[{url,name:'Live stream'}],channel_count:1};
