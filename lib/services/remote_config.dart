@@ -154,6 +154,14 @@ class RemoteConfig with WidgetsBindingObserver {
   bool get designWelcomeVisible => _bool('design', 'welcomeVisible', true);
   bool get designTickerVisible => _bool('design', 'tickerVisible', true);
   double get designHomeSpacing => _number('design', 'homeSpacing', 26).clamp(8, 48).toDouble();
+  bool get designLiveHeaderVisible => _bool('design', 'liveHeaderVisible', true);
+  bool get designLiveFiltersVisible => _bool('design', 'liveFiltersVisible', true);
+  double get designFixtureRadius => _number('design', 'fixtureRadius', 16).clamp(6, 30).toDouble();
+  bool get designMoviesHeroVisible => _bool('design', 'moviesHeroVisible', true);
+  bool get designMovieFiltersVisible => _bool('design', 'movieFiltersVisible', true);
+  bool get designPlayerControlsVisible => _bool('design', 'playerControlsVisible', true);
+  bool get designPlayerRelatedVisible => _bool('design', 'playerRelatedVisible', true);
+
   List<String> get designHomeSections {
     final raw = _section('design')['homeSections'];
     const allowed = {'live', 'thread', 'decoder'};
