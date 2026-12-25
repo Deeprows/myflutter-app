@@ -351,3 +351,17 @@ These settings are allowlisted and range-limited. Example:
 ```
 
 This is not arbitrary remote UI: new screens, structural layout changes, navigation logic, custom widgets and native capabilities still require a signed app release. The hosted receiver website can be redesigned separately and published without reinstalling Android TV or Windows clients that load that hosted page.
+
+
+### Live Events and Movies layout controls
+
+The following allowlisted values can be changed remotely under `design`:
+
+- `liveHeaderVisible`: show or hide the Live Events header and its summary.
+- `liveFiltersVisible`: show or hide the All / Live / Upcoming / Ended filter row.
+- `fixtureRadius`: fixture-card corner radius, clamped to 6–30 logical pixels.
+- `moviesHeroVisible`: show or hide the Movies hero/search header.
+- `movieFiltersVisible`: show or hide the Movies / Series / genre filter row.
+- `playerControlsVisible` and `playerRelatedVisible`: reserved remote switches for player surfaces; they only take effect in player components that explicitly consume them.
+
+These controls only rearrange or hide already-built UI. They do not remove content, entitlement checks, or native capabilities.
