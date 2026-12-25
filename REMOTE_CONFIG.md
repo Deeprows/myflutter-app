@@ -290,3 +290,37 @@ installer build.
 A silent Windows update is only available after a newer signed installer and
 its GitHub release metadata have been published. Keep the Windows package
 version higher than the installed version for the updater to detect it.
+
+
+## Remote visual redesign (no app rebuild)
+
+The Flutter app supports a remotely delivered design-token layer in app_config.json. Change the palette, shared colours and Material corner radius; cached values apply at startup and new values apply when the hosted configuration refreshes.
+
+Example:
+
+```json
+{
+  "design": {
+    "enabled": true,
+    "palette": "Ocean Blue",
+    "radius": 20,
+    "colors": {
+      "background": "#071426",
+      "panel": "#0D1D33",
+      "card": "#122744",
+      "cardDeep": "#09182A",
+      "accent": "#35A7FF",
+      "accentSoft": "#91D2FF",
+      "text": "#FFFFFF",
+      "muted": "#B8C8D9",
+      "dim": "#8296AE",
+      "line": "#334A66",
+      "green": "#35C77A",
+      "onAccent": "#06121E",
+      "isLight": false
+    }
+  }
+}
+```
+
+Built-in palette names are supported; individual colour overrides are optional. Radius is safely clamped. Set design.enabled to false to restore the user's selected built-in theme. Shared Material theme styling and the screens that use Ui palette tokens update without rebuilding. This is not arbitrary remote UI: new screens, structural layout changes, navigation logic, custom widgets and native capabilities still require a signed app release. The hosted receiver website can be redesigned separately and published without reinstalling Android TV or Windows clients that load that hosted page.
