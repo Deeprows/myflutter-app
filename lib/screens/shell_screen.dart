@@ -585,8 +585,8 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 28, color: color),
-          const SizedBox(height: 4),
+          Icon(icon, size: RemoteConfig.instance.designNavigationIconSize, color: color),
+          SizedBox(height: RemoteConfig.instance.designDensity == 'compact' ? 2 : (RemoteConfig.instance.designDensity == 'spacious' ? 7 : 4)),
           FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(
@@ -595,7 +595,7 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
               softWrap: false,
               textScaler: TextScaler.noScaling,
               style: TextStyle(
-                fontSize: 11,
+                fontSize: RemoteConfig.instance.designNavigationLabelSize,
                 height: 1.1,
                 fontWeight: FontWeight.w900,
                 color: color,
@@ -716,7 +716,7 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
         bottomNavigationBar: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const MiniPlayer(),
+            if (RemoteConfig.instance.designMiniPlayerVisible) const MiniPlayer(),
             // Keep the same bottom navigation on Live Events and Thread.
             DecoratedBox(
               decoration: BoxDecoration(
@@ -745,7 +745,7 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
                   ),
                 ),
                 child: NavigationBar(
-                height: 72,
+                height: RemoteConfig.instance.designNavigationHeight,
                 backgroundColor: Ui.isLight ? Ui.panel : Ui.bg,
                 indicatorColor: Colors.transparent,
                 // Labels are drawn by _navItem (auto-shrinking, one line).
