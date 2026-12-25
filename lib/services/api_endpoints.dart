@@ -71,7 +71,7 @@ class ApiEndpoints with WidgetsBindingObserver {
   static final ApiEndpoints instance = ApiEndpoints._();
 
   static const configUrl =
-      'https://raw.githubusercontent.com/Deeprows/myflutter-app/main/assets/data/api_endpoints.json';
+      'https://deeprowss-feed.deeprows.workers.dev/public/data/api_endpoints.json';
   static const _cacheKey = 'cache_api_endpoints_v1';
 
   Map<String, dynamic> _data = const {};
