@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/fixture.dart';
 import '../models/live_score.dart';
 import '../theme/app_theme.dart';
+import '../services/remote_config.dart';
 import '../utils/format.dart';
 import '../utils/l10n.dart';
 
@@ -39,6 +40,8 @@ class FixtureCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final f = fixture;
     final phase = f.phaseAt(now);
+    final cardRadius = RemoteConfig.instance.designFixtureRadius;
+    final compact = RemoteConfig.instance.designDensity == 'compact';
 
     // A real score from the feed decides live / ended; otherwise the clock does.
     final sc = score;
@@ -85,7 +88,7 @@ class FixtureCard extends StatelessWidget {
     // left-to-right accent glow gradient, and a faint watermark on the right.
     final Color accentTint = Ui.red;
     final BoxDecoration deco = BoxDecoration(
-      borderRadius: BorderRadius.circular(22),
+      borderRadius: BorderRadius.circular(cardRadius),
       border: Border.all(
         // Ui.red is the active palette accent, so every fixture outline
         // follows the selected app theme, including ended matches.
@@ -143,11 +146,11 @@ class FixtureCard extends StatelessWidget {
                 ),
               ),
               Padding(
-              padding: const EdgeInsets.fromLTRB(
+              padding: EdgeInsets.fromLTRB(
                 10,
-                6,
+                compact ? 4 : 6,
                 10,
-                6,
+                compact ? 4 : 6,
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
