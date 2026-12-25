@@ -1,5 +1,5 @@
 {
-  "_help": "Edit this file on GitHub (pencil icon > Commit). Phones and the receiver page refresh it regularly. A missing key = the built-in default. Keep it valid JSON (check commas and quotes).",
+  "_help": "Deeprowss Remote Control manifest. Changes sync in the background; missing settings use safe app defaults. Keep valid JSON. Never add secrets.",
   "ads": {
     "enabled": true,
     "supportUrl": "https://www.profitableratecpmnetwork.com/iqv44jk21?key=c2752cc0c9c553ac66e4fb16cdb95f60",
@@ -94,5 +94,30 @@
     "live": "Not working? Try another channel • Double-tap the player to reload • Tap ⛶ to bypass ads",
     "highlights": "Double-tap the screen to play.",
     "movie": "If the first stream doesn’t work, try an alternative stream."
+  },
+  "remoteControl": {
+    "configVersion": 2,
+    "minimumAppVersion": "1.0.0",
+    "updatePolicy": "silent-compatible"
+  },
+  "featureFlags": {
+    "liveTv": true,
+    "basketball": true,
+    "movies": true,
+    "highlights": true,
+    "thread": true,
+    "search": true,
+    "scores": true,
+    "replays": true,
+    "subscriptions": true,
+    "playerHints": true
+  },
+  "platforms": {
+    "android": true,
+    "androidTv": true,
+    "windows": true,
+    "webReceiver": true,
+    "webos": true,
+    "tizen": true
   }
 }
