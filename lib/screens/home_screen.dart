@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../services/login_gate.dart';
 import '../services/feed_service.dart';
+import '../services/remote_config.dart';
 import '../models/ticker.dart';
 import '../widgets/news_ticker.dart';
 import '../theme/app_theme.dart';
@@ -100,10 +101,10 @@ class _HomeScreenState extends State<HomeScreen> {
   }) {
     final onAccent = Ui.palette.onAccent;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: EdgeInsets.only(bottom: RemoteConfig.instance.designDensity == 'compact' ? 7 : (RemoteConfig.instance.designDensity == 'spacious' ? 18 : 12)),
       child: Container(
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.circular(Ui.radius),
           boxShadow: [
             if (featured)
               BoxShadow(
@@ -229,6 +230,63 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  List<Widget> _remoteHomeContent() {
+    final remote = RemoteConfig.instance;
+    final sections = <Widget>[];
+    var revealIndex = 0;
+    if (remote.designWelcomeVisible) {
+      sections.add(_reveal(
+        revealIndex++,
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Welcome 🤗', style: TextStyle(
+              color: Ui.text, fontSize: 32, fontWeight: FontWeight.w900, letterSpacing: -.8,
+            )),
+            const SizedBox(height: 8),
+            Text('Your entertainment. Your Community.', style: TextStyle(
+              color: Ui.muted, fontSize: 14, height: 1.45,
+            )),
+            if (remote.designTickerVisible && _ticker.visible) ...[
+              const SizedBox(height: 16),
+              NewsTicker(data: _ticker),
+            ],
+          ],
+        ),
+      ));
+      sections.add(SizedBox(height: remote.designHomeSpacing));
+    }
+    final cards = <String, Widget>{
+      'live': _featureCard(
+        icon: Icons.sensors_rounded,
+        title: 'LIVE EVENTS',
+        subtitle: 'Follow live matches, fixtures and football action.',
+        featured: true,
+        liveBadge: true,
+        onTap: () => _openSection(context, thread: false),
+      ),
+      'thread': _featureCard(
+        icon: Icons.forum_rounded,
+        title: 'DEEPROWSS THREAD',
+        subtitle: 'Join the conversation, AI predictions and Match Room.',
+        featured: true,
+        onTap: () => _openSection(context, thread: true),
+      ),
+      'decoder': _featureCard(
+        icon: Icons.cast_connected_rounded,
+        title: 'SMART DECODER',
+        subtitle: 'Connect your TV, Kodi or browser receiver.',
+        featured: true,
+        onTap: () => _openDecoder(context),
+      ),
+    };
+    for (final id in remote.designHomeSections) {
+      final card = cards[id];
+      if (card != null) sections.add(_reveal(revealIndex++, card));
+    }
+    return sections;
+  }
+
   @override
   Widget build(BuildContext context) {
     return PopScope(
@@ -286,70 +344,7 @@ class _HomeScreenState extends State<HomeScreen> {
           SafeArea(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(20, 100, 20, 30),
-              children: [
-                _reveal(
-                  0,
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Welcome 🤗',
-                        style: TextStyle(
-                          color: Ui.text,
-                          fontSize: 32,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: -.8,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Your entertainment. Your Community.',
-                        style: TextStyle(
-                          color: Ui.muted,
-                          fontSize: 14,
-                          height: 1.45,
-                        ),
-                      ),
-                      if (_ticker.visible) ...[
-                        const SizedBox(height: 16),
-                        NewsTicker(data: _ticker),
-                      ],
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 26),
-                _reveal(
-                  1,
-                  _featureCard(
-                    icon: Icons.sensors_rounded,
-                    title: 'LIVE EVENTS',
-                    subtitle: 'Follow live matches, fixtures and football action.',
-                    featured: true,
-                    liveBadge: true,
-                    onTap: () => _openSection(context, thread: false),
-                  ),
-                ),
-                _reveal(
-                  2,
-                  _featureCard(
-                    icon: Icons.forum_rounded,
-                    title: 'DEEPROWSS THREAD',
-                    subtitle: 'Join the conversation, AI predictions and Match Room.',
-                    featured: true,
-                    onTap: () => _openSection(context, thread: true),
-                  ),
-                ),
-                _reveal(
-                  3,
-                  _featureCard(
-                    icon: Icons.cast_connected_rounded,
-                    title: 'SMART DECODER',
-                    subtitle: 'Connect your TV, Kodi or browser receiver.',
-                    featured: true,
-                    onTap: () => _openDecoder(context),
-                  ),
-                ),
-              ],
+              children: _remoteHomeContent(),
             ),
           ),
         ],
