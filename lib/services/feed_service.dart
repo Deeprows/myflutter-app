@@ -467,25 +467,50 @@ class FeedService {
     if (payload is! Map || payload['matches'] is! List) return const [];
     final result = <Fixture>[];
     for (final raw in (payload['matches'] as List).whereType<Map>()) {
-      final league = (raw['league'] ?? '').toString().toUpperCase().trim();
+      final league = (raw['league'] ?? raw['sport'] ?? raw['category'] ?? '')
+          .toString().toUpperCase().trim();
       final isNfl = league.contains('NFL');
-      final isCollege = league.contains('NCAAF') || league.contains('NCAA') || league.contains('COLLEGE');
+      final isCollege = league.contains('NCAAF') || league.contains('NCAA') ||
+          league.contains('COLLEGE') || league.contains('AMERICAN FOOTBALL');
       if (!isNfl && !isCollege) continue;
-      String value(String key) => (raw[key] ?? '').toString().trim();
-      final home=value('teamOne'), away=value('teamTwo'), id=value('id');
-      final stream=value('iframeUrl'), date=value('date'), time=value('time');
-      final uri=Uri.tryParse(stream);
-      if (home.isEmpty || away.isEmpty || id.isEmpty || date.isEmpty ||
-          time.isEmpty || uri == null || uri.scheme != 'https') continue;
-      final timePart=time.length==5 ? '$time:00' : time;
-      final kickoff=DateTime.tryParse('${date}T${timePart}');
-      if (kickoff==null) continue;
-      result.add(Fixture(id:'flyembed:$id',home:home,away:away,
-        homeLogo:value('teamOneLogo'),awayLogo:value('teamTwoLogo'),
-        league:league.isEmpty ? (isNfl?'NFL':'NCAAF') : league,
-        kickoff:kickoff,durationMin:210,url:stream));
+      String value(String key, [String fallback = '']) =>
+          (raw[key] ?? fallback).toString().trim();
+      final home = value('teamOne', value('home', value('homeTeam')));
+      final away = value('teamTwo', value('away', value('awayTeam')));
+      final id = value('id', '$home-$away');
+      final stream = value('iframeUrl', value('embedUrl', value('url')));
+      final uri = Uri.tryParse(stream);
+      DateTime? kickoff;
+      final rawKickoff = raw['kickoff'] ?? raw['startsAt'] ?? raw['startTime'];
+      if (rawKickoff is num) {
+        final stamp = rawKickoff.toInt();
+        kickoff = DateTime.fromMillisecondsSinceEpoch(
+            stamp > 100000000000 ? stamp : stamp * 1000, isUtc: true);
+      } else if (rawKickoff != null) {
+        kickoff = DateTime.tryParse(rawKickoff.toString());
+      }
+      if (kickoff == null) {
+        final date = value('date');
+        final time = value('time');
+        if (date.isNotEmpty && time.isNotEmpty) {
+          kickoff = DateTime.tryParse('${date}T${time.length == 5 ? '$time:00' : time}');
+        }
+      }
+      if (home.isEmpty || away.isEmpty || stream.isEmpty || id.isEmpty ||
+          kickoff == null || uri == null || uri.scheme != 'https') continue;
+      result.add(Fixture(
+        id: 'flyembed:$id',
+        home: home,
+        away: away,
+        homeLogo: value('teamOneLogo', value('homeLogo')),
+        awayLogo: value('teamTwoLogo', value('awayLogo')),
+        league: league.isEmpty ? (isNfl ? 'NFL' : 'NCAAF') : league,
+        kickoff: kickoff,
+        durationMin: 210,
+        url: stream,
+      ));
     }
-    return result..sort((a,b)=>a.kickoff.compareTo(b.kickoff));
+    return result..sort((a, b) => a.kickoff.compareTo(b.kickoff));
   }
 
   bool _isFlyEmbedSoccer(Map raw) {
@@ -581,17 +606,37 @@ class FeedService {
             ? payload['events'] as List
             : payload is Map && payload['matches'] is List
                 ? payload['matches'] as List
-                : const [];
-    return rows
-        .whereType<Map>()
-        .where((raw) =>
-            (raw['sport'] ?? '').toString().toLowerCase().contains('basketball') &&
-            (raw['home'] ?? '').toString().trim().isNotEmpty &&
-            (raw['away'] ?? '').toString().trim().isNotEmpty)
-        .map(BasketballGame.fromJson)
-        .where((game) => game.kickoff > 0)
-        .toList()
-      ..sort((a, b) => a.kickoff.compareTo(b.kickoff));
+                : payload is Map && payload['data'] is List
+                    ? payload['data'] as List
+                    : const [];
+    final result = <BasketballGame>[];
+    for (final item in rows.whereType<Map>()) {
+      final raw = Map<String, dynamic>.from(item);
+      final sport = (raw['sport'] ?? raw['category'] ?? raw['sport_type'] ??
+              raw['sportType'] ?? raw['league'] ?? '')
+          .toString().toLowerCase();
+      if (!RegExp(r'basket|nba|wnba').hasMatch(sport)) continue;
+      final home = (raw['home'] ?? raw['home_team'] ?? raw['homeTeam'] ?? '').toString().trim();
+      final away = (raw['away'] ?? raw['away_team'] ?? raw['awayTeam'] ?? '').toString().trim();
+      if (home.isEmpty || away.isEmpty) continue;
+      raw['home'] = home;
+      raw['away'] = away;
+      raw['id'] ??= '$home-$away-${raw['kickoff'] ?? raw['startsAt'] ?? ''}';
+      raw['league'] ??= 'Basketball';
+      raw['home_badge'] ??= raw['homeBadge'] ?? raw['homeLogo'];
+      raw['away_badge'] ??= raw['awayBadge'] ?? raw['awayLogo'];
+      raw['embed_url'] ??= raw['embedUrl'] ?? raw['url'];
+      raw['channel_count'] ??= raw['channelCount'];
+      final stamp = raw['kickoff'] ?? raw['startsAt'] ?? raw['start_time'];
+      if (stamp is num && stamp > 100000000000) {
+        raw['kickoff'] = stamp.toInt() ~/ 1000;
+      } else if (stamp is String && DateTime.tryParse(stamp) != null) {
+        raw['kickoff'] = DateTime.parse(stamp).millisecondsSinceEpoch ~/ 1000;
+      }
+      final game = BasketballGame.fromJson(raw);
+      if (game.kickoff > 0) result.add(game);
+    }
+    return result..sort((a, b) => a.kickoff.compareTo(b.kickoff));
   }
 
   static const _abisnewsBasketballCacheKey = 'cache_abisnews_basketball_schedule';
