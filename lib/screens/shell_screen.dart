@@ -78,7 +78,18 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
       'home': 0, 'basketball': 10, 'tv': 2, 'movies': 7,
       'thread': 3, 'search': 8,
     };
-    final configured = RemoteConfig.instance.bottomBarItems;
+    final remote = RemoteConfig.instance;
+    const featureForTab = <String, String>{
+      'basketball': 'basketball',
+      'tv': 'liveTv',
+      'movies': 'movies',
+      'thread': 'thread',
+      'search': 'search',
+    };
+    final configured = remote.bottomBarItems.where((id) {
+      final feature = featureForTab[id];
+      return feature == null || remote.featureEnabled(feature);
+    });
     final visible = configured.map((id) => slots[id]).whereType<int>().toList();
     // Keep a usable navigation bar if the remote file is accidentally empty.
     if (visible.isEmpty) return widget.liveOnly ? const [-1] : const [0];
