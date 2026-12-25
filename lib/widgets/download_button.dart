@@ -70,7 +70,7 @@ class _DownloadButtonState extends State<DownloadButton> {
       backgroundColor: Ui.panel,
       isScrollControlled: true,
       showDragHandle: true,
-      shape: const RoundedRectangleBorder(
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(Ui.radius)),
       ),
       builder: (_) => _OptionsSheet(title: widget.name, options: result.options),
