@@ -3114,6 +3114,12 @@ async function fanZone(request, env, url, ctx) {
     if (url.pathname.startsWith('/fan/admin/')) {
       const bearer = String(request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
       if (!(await fanAdminTokenValid(db, bearer, env))) return fail('Unauthorized', 401);
+      if (url.pathname === '/fan/admin/hidden-channels' && request.method === 'GET') {
+        const rows = await db.prepare('SELECT channel_url FROM fan_hidden_global_channels ORDER BY hidden_at DESC').all();
+        const response = json({ok:true, hidden_urls:(rows.results || []).map(r => r.channel_url)});
+        response.headers.set('cache-control','no-store, no-cache, must-revalidate');
+        return response;
+      }
       if (url.pathname === '/fan/admin/channel' && request.method === 'POST') {
         const body = await request.json().catch(() => ({}));
         const channelUrl = String(body.channel_url || '').trim();
