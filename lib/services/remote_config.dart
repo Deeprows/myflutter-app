@@ -100,12 +100,45 @@ class RemoteConfig with WidgetsBindingObserver {
     try {
       final decoded = source is String ? jsonDecode(source) : source;
       if (decoded is! Map) return false;
-      _data = Map<String, dynamic>.from(decoded);
+      final candidate = Map<String, dynamic>.from(decoded);
+      // Reject empty, unrelated, or malformed documents. Keep the previous
+      // known-good configuration instead of replacing it with an empty map.
+      const knownSections = {
+        'ads', 'movies', 'update', 'chat', 'scores', 'player', 'share',
+        'site', 'streamHint', 'bottomBar', 'playerHints', 'downloads',
+        'tmdb', 'featureFlags', 'platforms', 'remoteControl',
+      };
+      if (!candidate.keys.any(knownSections.contains)) return false;
+      final flags = candidate['featureFlags'];
+      if (flags != null && flags is! Map) return false;
+      final platforms = candidate['platforms'];
+      if (platforms != null && platforms is! Map) return false;
+      _data = candidate;
       changed.value++;
       return true;
     } catch (_) {
       return false;
     }
+  }
+
+  /// Remote manifest metadata and safe feature switches. These switches only
+  /// control capabilities already present in this installed build.
+  int get configVersion {
+    final value = _section('remoteControl')['configVersion'];
+    return value is num ? value.toInt().clamp(1, 2147483647) : 1;
+  }
+
+  String get minimumAppVersion =>
+      _str('remoteControl', 'minimumAppVersion', '');
+
+  bool featureEnabled(String id, {bool fallback = true}) {
+    final value = _section('featureFlags')[id];
+    return value is bool ? value : fallback;
+  }
+
+  bool platformEnabled(String id, {bool fallback = true}) {
+    final value = _section('platforms')[id];
+    return value is bool ? value : fallback;
   }
 
   /// Forget everything (tests): every getter returns its [AppConfig] default.
