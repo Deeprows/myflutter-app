@@ -157,7 +157,7 @@ class RemoteConfig with WidgetsBindingObserver {
   List<String> get designHomeSections {
     final raw = _section('design')['homeSections'];
     const allowed = {'live', 'thread', 'decoder'};
-    if (raw is! List) return const ['live', 'thread', 'decoder'];
+    if (raw is! List || raw.isEmpty) return const ['live', 'thread', 'decoder'];
     final seen = <String>{};
     return raw.whereType<String>().map((value) => value.trim().toLowerCase())
         .where((value) => allowed.contains(value) && seen.add(value)).toList();
