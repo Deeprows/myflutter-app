@@ -213,6 +213,7 @@ class _PlayerScreenState extends State<PlayerScreen>
   late final List<String?> _referers = [for (final e in _entries) e.ref];
   late final List<String?> _agents = [for (final e in _entries) e.ua];
   int _srcIdx = 0;
+  final Set<int> _failedSourceIndices = <int>{};
   bool _showAllRelated = false;
   bool _relatedMatchesLoading = false;
   List<Fixture> _relatedFootballMatches = const [];
@@ -243,7 +244,40 @@ class _PlayerScreenState extends State<PlayerScreen>
       ? origin.replaceFirst('https://', 'http://')
       : origin;
 
+  /// Automatically moves to the next untried source after a confirmed
+  /// playback failure. It never loops back to a source that already failed.
+  void _failoverToNextSource() {
+    if (!mounted) return;
+    _failedSourceIndices.add(_srcIdx);
+    for (var i = 0; i < _sources.length; i++) {
+      if (_failedSourceIndices.contains(i)) continue;
+      setState(() {
+        _srcIdx = i;
+        _error = false;
+        _streamReady = false;
+        _pageLoading = true;
+        _waitingForEmbedFrame = false;
+      });
+      _attempt = 0;
+      _embedMode = AppConfig.cleanEmbedFirst ? 0 : 1;
+      _start();
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 2),
+          content: Text('Trying alternative stream ${i + 1}/${_sources.length}…'),
+        ),
+      );
+      return;
+    }
+    setState(() {
+      _error = true;
+      _pageLoading = false;
+      _streamReady = false;
+    });
+  }
+
   void _reload() {
+    _failedSourceIndices.remove(_srcIdx);
     if (_stream.kind == StreamKind.embed) {
       if (_isMatchoraSource(_srcIdx)) {
         // Matchora channel URLs must stay embedded. Opening the channel URL
@@ -386,11 +420,7 @@ class _PlayerScreenState extends State<PlayerScreen>
           if (_attempt < 2) {
             _start(attempt: _attempt + 1);
           } else {
-            setState(() {
-              _error = true;
-              _pageLoading = false;
-              _streamReady = false;
-            });
+            _failoverToNextSource();
           }
         }
       })
@@ -409,10 +439,7 @@ class _PlayerScreenState extends State<PlayerScreen>
         },
         onWebResourceError: (e) {
           if (e.isForMainFrame == true && mounted) {
-            setState(() {
-              _error = true;
-              _pageLoading = false;
-            });
+            _failoverToNextSource();
           }
         },
         onNavigationRequest: _onNavigation,
@@ -579,11 +606,7 @@ class _PlayerScreenState extends State<PlayerScreen>
         final promotional = result == true || result.toString() == 'true';
         if (!mounted) return;
         if (promotional) {
-          setState(() {
-            _error = true;
-            _pageLoading = false;
-            _streamReady = false;
-          });
+          _failoverToNextSource();
           return;
         }
       } catch (_) {
@@ -618,10 +641,7 @@ class _PlayerScreenState extends State<PlayerScreen>
       _streamReady = false;
     });
     if (s.kind == StreamKind.invalid) {
-      setState(() {
-        _error = true;
-        _pageLoading = false;
-      });
+      _failoverToNextSource();
       return;
     }
     _initialHost = Uri.tryParse(s.url)?.host ?? '';
@@ -652,11 +672,7 @@ class _PlayerScreenState extends State<PlayerScreen>
         final loaded = await _loadCleanEmbed(s.url);
         if (!loaded && _isMatchoraSource(_srcIdx)) {
           if (mounted) {
-            setState(() {
-              _error = true;
-              _pageLoading = false;
-              _streamReady = false;
-            });
+            _failoverToNextSource();
           }
           return; // Do not fall back to Matchora's promotional landing page.
         }
@@ -692,10 +708,7 @@ class _PlayerScreenState extends State<PlayerScreen>
       }
     } catch (_) {
       if (mounted) {
-        setState(() {
-          _error = true;
-          _pageLoading = false;
-        });
+        _failoverToNextSource();
       }
     }
   }
@@ -956,7 +969,9 @@ class _PlayerScreenState extends State<PlayerScreen>
   }
 
   void _switchSource() {
-    setState(() => _srcIdx = (_srcIdx + 1) % _sources.length);
+    final next = (_srcIdx + 1) % _sources.length;
+    _failedSourceIndices.remove(next);
+    setState(() => _srcIdx = next);
     _embedMode = AppConfig.cleanEmbedFirst ? 0 : 1;
     _start();
   }
@@ -967,6 +982,7 @@ class _PlayerScreenState extends State<PlayerScreen>
       _dismissLandscapeStreamPicker(resume: true);
       return;
     }
+    _failedSourceIndices.remove(i);
     setState(() {
       _srcIdx = i;
       _showLandscapeStreamPicker = false;
