@@ -26,7 +26,7 @@ class AppConfig {
   /// edit assets/data/app_config.json in your GitHub repo (see
   /// REMOTE_CONFIG.md). Empty = only the bundled copy and the defaults below.
   static const remoteConfigUrl =
-      'https://raw.githubusercontent.com/Deeprows/myflutter-app/main/assets/data/app_config.json';
+      'https://deeprowss-feed.deeprows.workers.dev/public/data/app_config.json';
 
   /// Notice you can change without a new APK: edit assets/data/notice.json in
   /// your GitHub repo (see NOTICE.md). Shown in the menu's "Notice" item and,
