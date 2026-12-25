@@ -10,6 +10,7 @@ import '../config.dart';
 import '../utils/currency_map.dart';
 import 'auth_service.dart';
 import 'install_id.dart';
+import 'remote_config.dart';
 
 /// What the plans page shows. The Worker answers with the naira price and,
 /// for people outside Nigeria, the same price in their own currency.
@@ -239,10 +240,16 @@ class SubscriptionService extends ChangeNotifier {
       AppConfig.plansEnabled && AppConfig.feedBase.trim().isNotEmpty;
 
   /// Whether Premium is shown to people (AppConfig.showSubscriptions).
-  bool get visible => enabled && AppConfig.showSubscriptions;
+  bool get visible =>
+      enabled &&
+      AppConfig.showSubscriptions &&
+      RemoteConfig.instance.featureEnabled('subscriptions');
 
   /// Whether the "Remove ads" (token) feature is shown to people.
-  bool get tokensVisible => enabled && AppConfig.showRemoveAds;
+  bool get tokensVisible =>
+      enabled &&
+      AppConfig.showRemoveAds &&
+      RemoteConfig.instance.featureEnabled('subscriptions');
 
   /// The phone's clock, but never earlier than the latest time we have already
   /// seen (or the Worker told us). Setting the date back does not help.
