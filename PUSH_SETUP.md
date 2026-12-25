@@ -7,11 +7,11 @@ the drawer: **Notifications**.
 |--------------|---------------------------------------------------|-------------------------------------------|
 | `kickoff`    | 5 minutes before kick-off, and at kick-off        | Cloud Function `kickoffReminders` (every minute) |
 | `highlights` | a commit adds a new highlight                     | `.github/workflows/notify-content.yml`    |
-| `movies`     | a commit adds a new movie (with poster)           | `.github/workflows/notify-content.yml`    |
+| `movies`     | one new trending movie/series daily, plus new catalogue additions | `.github/workflows/trending-movies.yml` and `.github/workflows/notify-content.yml` |
 
 Firebase project: `deeprows-4d37c` (same as the Footbolive website).
 
-## One-time setup
+## Trending movie notifications\n\nThe app checks the `movies` topic (enabled by default). GitHub Actions runs daily at 11:00 UTC, reads TMDB's current trending list, and sends one unseen title with its poster. Firestore stores recently sent TMDB IDs to prevent repeat alerts. Tapping the push opens that exact movie or series details page in the Movies tab. The same topic also receives pushes when a new title is added to `assets/data/movies.json`.\n\nThe workflow uses the existing `FIREBASE_SERVICE_ACCOUNT` secret and the same public TMDB API key used by the app. An optional `TMDB_API_KEY` Actions secret can override the built-in key. To preview without sending, open Actions → Daily Trending Movies push → Run workflow and enable **dry_run**.\n\n## One-time setup
 
 1. **Firebase console > Project settings > Your apps > Add app > Android**
    Package name: `com.deeprows.footbolive`. You do not need to download
