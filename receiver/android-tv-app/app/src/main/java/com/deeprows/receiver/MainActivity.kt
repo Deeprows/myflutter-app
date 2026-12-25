@@ -61,7 +61,7 @@ import java.net.URL
  */
 class MainActivity : Activity() {
     companion object {
-        private const val RECEIVER_BASE = "https://deeprows.github.io/myflutter-app/receiver/"
+        private const val RECEIVER_BASE = "https://deeprowss.pages.dev/"
         private const val RECEIVER_PAGE = RECEIVER_BASE + "#landing"
         private const val RECEIVER_LAYOUT = "desktop"
 
