@@ -38,30 +38,67 @@
     catch (_) { return null; } finally { clearTimeout(t); }
   }
   /* Safe remote design tokens; never load remote scripts or markup. */
-  async function loadRemoteDesign() {
-    const config = await getJson('https://deeprowss-feed.deeprows.workers.dev/public/data/app_config.json');
+  const REMOTE_CONFIG_URL = 'https://deeprowss-feed.deeprows.workers.dev/public/data/app_config.json';
+  const REMOTE_DESIGN_CACHE = 'dw_remote_design_v2';
+  let remoteDesignBusy = false;
+  function applyRemoteDesign(config) {
     const design = config && config.design;
-    if (!design || design.enabled === false) return;
-    const colors = design.colors && typeof design.colors === 'object' ? design.colors : {};
+    if (!design || typeof design !== 'object') return false;
     const root = document.documentElement;
-    const set = (key, value) => {
-      if (typeof value === 'string' && /^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(value.trim())) {
-        root.style.setProperty(key, value.trim());
-      }
+    if (design.enabled === false) {
+      root.removeAttribute('data-density');
+      return true;
+    }
+    const colors = design.colors && typeof design.colors === 'object' ? design.colors : {};
+    const allowed = {
+      background: '--bg', panel: '--s1', card: '--card', line: '--line',
+      accent: '--amber', onAccent: '--ink', text: '--text', muted: '--muted'
     };
-    set('--bg', colors.background); set('--s1', colors.panel);
-    set('--card', colors.card); set('--line', colors.line);
-    set('--amber', colors.accent); set('--accent', colors.accent);
-    set('--ink', colors.onAccent); set('--text', colors.text);
-    set('--muted', colors.muted);
+    for (const [name, variable] of Object.entries(allowed)) {
+      const value = colors[name];
+      if (typeof value === 'string' && /^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(value.trim())) {
+        root.style.setProperty(variable, value.trim());
+      }
+    }
     const radius = Number(design.radius);
     if (Number.isFinite(radius)) {
       const safe = Math.max(6, Math.min(30, radius));
       root.style.setProperty('--radius', safe + 'px');
       root.style.setProperty('--radius-sm', Math.max(4, safe - 4) + 'px');
     }
+    const density = ['compact', 'comfortable', 'spacious'].includes(String(design.density || '').toLowerCase())
+      ? String(design.density).toLowerCase() : 'comfortable';
+    root.dataset.density = density;
+    const homeSpacing = Number(design.homeSpacing);
+    if (Number.isFinite(homeSpacing)) {
+      root.style.setProperty('--home-spacing', Math.max(8, Math.min(48, homeSpacing)) + 'px');
+    }
+    return true;
+  }
+  async function loadRemoteDesign() {
+    if (remoteDesignBusy) return;
+    remoteDesignBusy = true;
+    try {
+      const config = await getJson(REMOTE_CONFIG_URL + '?_refresh=' + Date.now());
+      if (config && applyRemoteDesign(config)) {
+        try { localStorage.setItem(REMOTE_DESIGN_CACHE, JSON.stringify(config)); } catch (_) {}
+        return;
+      }
+      if (config) return;
+    } finally {
+      remoteDesignBusy = false;
+    }
+    try {
+      const cached = JSON.parse(localStorage.getItem(REMOTE_DESIGN_CACHE) || 'null');
+      if (cached) applyRemoteDesign(cached);
+    } catch (_) {}
   }
   loadRemoteDesign();
+  setInterval(loadRemoteDesign, 5 * 60 * 1000);
+  window.addEventListener('online', loadRemoteDesign);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') loadRemoteDesign();
+  });
 
   async function loadPlace() {
     let saved = null;
