@@ -323,4 +323,25 @@ Example:
 }
 ```
 
-Built-in palette names are supported; individual colour overrides are optional. Radius is safely clamped. Set design.enabled to false to restore the user's selected built-in theme. Shared Material theme styling and the screens that use Ui palette tokens update without rebuilding. This is not arbitrary remote UI: new screens, structural layout changes, navigation logic, custom widgets and native capabilities still require a signed app release. The hosted receiver website can be redesigned separately and published without reinstalling Android TV or Windows clients that load that hosted page.
+Built-in palette names are supported; individual colour overrides are optional. Radius is safely clamped. Set design.enabled to false to restore the user's selected built-in theme. Shared Material theme styling and the screens that use Ui palette tokens update without rebuilding.
+
+The same design section can also control the already-built navigation layout without a rebuild:
+- `density`: `compact`, `comfortable` or `spacious`.
+- `navigationHeight`: 56–92 logical pixels.
+- `navigationIconSize`: 18–34 logical pixels.
+- `navigationLabelSize`: 8–14 logical pixels.
+- `miniPlayerVisible`: true or false.
+
+These settings are allowlisted and range-limited. Example:
+```json
+"design": {
+  "enabled": true,
+  "density": "compact",
+  "navigationHeight": 64,
+  "navigationIconSize": 24,
+  "navigationLabelSize": 10,
+  "miniPlayerVisible": false
+}
+```
+
+This is not arbitrary remote UI: new screens, structural layout changes, navigation logic, custom widgets and native capabilities still require a signed app release. The hosted receiver website can be redesigned separately and published without reinstalling Android TV or Windows clients that load that hosted page.
