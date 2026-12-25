@@ -105,6 +105,26 @@ flow; do not use it to activate Premium or Smart Decoder.
   downloads but not for a Play Store release.
 
 
+## Premium lifecycle notifications
+
+After a verified Paystack payment or a successful manual admin grant, the
+Worker sends a best-effort push notification to the customer's registered
+Deeprowss devices. The message confirms activation even if Decoder-number
+creation needs to be retried. When an admin stops or revokes a subscription,
+the Worker sends a separate Premium-ended notification.
+
+For delivery, the customer must have signed in to the Deeprowss app, allowed
+notifications, and registered an active FCM device token. The Worker needs
+the `FIREBASE_SERVICE_ACCOUNT` secret containing the Firebase service-account
+JSON. Push delivery is best-effort: entitlement changes are saved in D1 first
+and are never rolled back if Firebase is unavailable.
+
+The Worker remains the source of truth. Revocation and expiry are enforced
+when the app refreshes subscription status or requests protected access; a
+push message is informational and never grants Premium. This means an offline
+device may receive the message later or not at all, but it cannot keep using
+server-protected Premium features after the entitlement has ended.
+
 ## Receiver / EXE / Android TV Premium gate
 
 The hosted receiver page (used by the website, Windows EXE and Android TV app)
