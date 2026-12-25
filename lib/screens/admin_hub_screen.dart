@@ -673,8 +673,8 @@ class _AdminMatchChannelsScreenState extends State<AdminMatchChannelsScreen> {
         token = await _createAdminSession();
         _token = token;
         response = await http.get(
-          Uri.parse('${AppConfig.feedBase}/fan/hidden-channels'),
-          headers: {'authorization': 'Bearer $token'},
+          Uri.parse('${AppConfig.feedBase}/fan/admin/hidden-channels'),
+          headers: {'authorization': 'Bearer $token', 'cache-control': 'no-cache'},
         ).timeout(const Duration(seconds: 12));
       }
       if (response.statusCode != 200) {
