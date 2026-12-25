@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../services/settings_service.dart';
+import '../services/remote_config.dart';
 
 /// One complete colour set. `accent` is the brand colour (used where the
 /// code says `Ui.red`), `accentSoft` its lighter companion.
@@ -222,7 +223,7 @@ class Ui {
   /// Colour of unselected bottom-bar icons and labels (darker on light
   /// themes so they stay bold and readable).
   static Color get navOff => palette.isLight ? palette.muted : palette.dim;
-  static const radius = 16.0;
+  static double radius = 16.0;
 }
 
 /// Holds the selected theme, saves it, and repaints the whole app when it
@@ -230,6 +231,7 @@ class Ui {
 class ThemeController {
   static final ValueNotifier<int> index = ValueNotifier<int>(Palettes.defaultIndex);
   static Timer? _seasonEndTimer;
+  static int _selectedIndex = Palettes.defaultIndex;
 
   /// Christmas is the scheduled default from 1 December 2026 through
   /// 10 January 2027 (device-local time), then automatically returns to CR7.
@@ -298,8 +300,37 @@ class ThemeController {
   }
 
   static void _apply(int i) {
-    Ui.palette = Palettes.all[i];
-    index.value = i;
+    _selectedIndex = i.clamp(0, Palettes.all.length - 1);
+    final base = Palettes.all[_selectedIndex];
+    final remote = RemoteConfig.instance;
+    Ui.radius = remote.designEnabled ? remote.designRadius : 16.0;
+    final paletteName = remote.designEnabled ? remote.designPalette.trim().toLowerCase() : '';
+    Palette? named;
+    for (final item in Palettes.all) { if (item.name.toLowerCase() == paletteName) { named = item; break; } }
+    final source = named ?? base;
+    final colors = remote.designEnabled ? remote.designColors : const <String, dynamic>{};
+    Color color(String key, Color fallback) {
+      final raw = colors[key];
+      if (raw is! String) return fallback;
+      var value = raw.trim().replaceFirst('#', '');
+      if (value.length == 6) value = 'FF$value';
+      if (value.length != 8) return fallback;
+      final parsed = int.tryParse(value, radix: 16);
+      return parsed == null ? fallback : Color(parsed);
+    }
+    Ui.palette = Palette(
+      name: source.name, tagline: source.tagline,
+      bg: color('background', source.bg), panel: color('panel', source.panel),
+      card: color('card', source.card), cardDeep: color('cardDeep', source.cardDeep),
+      accent: color('accent', source.accent), accentSoft: color('accentSoft', source.accentSoft),
+      muted: color('muted', source.muted), dim: color('dim', source.dim),
+      line: color('line', source.line), green: color('green', source.green),
+      onAccent: color('onAccent', source.onAccent), text: color('text', source.text),
+      isLight: colors['isLight'] is bool ? colors['isLight'] as bool : source.isLight,
+      watermark: source.watermark, stripes: source.stripes, stripeColor: source.stripeColor,
+      backdropAsset: source.backdropAsset, christmas: source.christmas,
+    );
+    index.value = _selectedIndex;
     final icons = Ui.isLight ? Brightness.dark : Brightness.light;
     SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
@@ -309,6 +340,8 @@ class ThemeController {
       systemNavigationBarIconBrightness: icons,
     ));
   }
+
+  static void applyRemoteDesign() => _apply(_selectedIndex);
 
   static Future<void> set(int i) async {
     _apply(i);
@@ -346,9 +379,9 @@ ThemeData buildTheme() {
           error: Ui.red,
         );
 
-  final radius = BorderRadius.circular(16);
+  final radius = BorderRadius.circular(Ui.radius);
   final outline = OutlineInputBorder(
-    borderRadius: BorderRadius.circular(14),
+    borderRadius: BorderRadius.circular(Ui.radius.clamp(6, 30)),
     borderSide: BorderSide(color: Ui.line),
   );
   final focusedOutline = OutlineInputBorder(
