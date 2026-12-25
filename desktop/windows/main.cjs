@@ -505,21 +505,17 @@ ipcMain.handle('app:install-update', async (event, rawUrl) => {
 });
 
 function configureAutoUpdates() {
-  // Auto-update the installed NSIS build. Portable builds cannot safely
-  // replace their running executable, so they remain manual-download builds.
+  // Installed NSIS builds download updates silently and install them when the
+  // user next exits Deeprowss. Portable builds cannot safely replace their
+  // running executable, so they remain manual-download builds.
   if (!app.isPackaged || process.env.PORTABLE_EXECUTABLE_DIR) return;
   autoUpdater.autoDownload = true;
   autoUpdater.autoInstallOnAppQuit = true;
-  autoUpdater.on('update-downloaded', async () => {
-    const choice = await dialog.showMessageBox({
-      type: 'info', buttons: ['Restart and install', 'Later'], defaultId: 0, cancelId: 1,
-      title: 'Deeprowss Cinema update ready', message: 'A new version has been downloaded.',
-      detail: 'Restart Deeprowss Cinema to install the update.'
-    });
-    if (choice.response === 0) autoUpdater.quitAndInstall();
+  autoUpdater.on('update-downloaded', () => {
+    console.log('Deeprowss update downloaded; it will be installed on app exit.');
   });
   autoUpdater.on('error', (error) => console.error('Deeprowss auto-update error:', error));
-  setTimeout(() => autoUpdater.checkForUpdatesAndNotify().catch((error) => {
+  setTimeout(() => autoUpdater.checkForUpdates().catch((error) => {
     console.error('Deeprowss update check failed:', error);
   }), 8000);
 }
@@ -545,8 +541,9 @@ if (!app.requestSingleInstanceLock()) {
     loadAdBlock();
     configureNetwork(session.defaultSession);
     configureDownloads(session.defaultSession);
-    // The receiver's URL-change updater handles Windows updates from download_links.json.
-    // Avoid a second GitHub-release popup competing with that in-app flow.
+    // Installed Windows builds check GitHub releases in the background.
+    // Compatible updates download silently and install on the next app exit.
+    configureAutoUpdates();
     createWindow();
     app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
   });
