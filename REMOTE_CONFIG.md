@@ -197,3 +197,67 @@ The Windows package workflow is triggered when the API directory or receiver fil
 change, so its next packaged installer includes the latest local fallback.
 
 Basketball schedules and any non-Matchora schedule formats still require a dedicated receiver parser and schedule view. The registry does not make an incompatible API response work automatically; add a provider only when it matches one of the listed adapters.
+
+
+## Deeprowss Remote Control manifest
+
+The hosted configuration is delivered through the stable Cloudflare endpoint:
+
+`https://deeprowss-feed.deeprows.workers.dev/public/data/app_config.json`
+
+The Flutter app loads its last-known-good copy immediately, refreshes the hosted
+copy in the background, and retries when the app resumes. A network failure or
+invalid JSON must never replace a valid cached configuration.
+
+The root-level controls are:
+
+| Key | Purpose |
+|---|---|
+| `remoteControl.configVersion` | Integer revision for the configuration document |
+| `remoteControl.minimumAppVersion` | Minimum compatible app version label |
+| `remoteControl.updatePolicy` | Describes the compatible-update policy; it does not install native code |
+| `featureFlags` | Boolean switches for capabilities that have been wired to read them |
+| `platforms` | Boolean availability values for each supported platform |
+
+Example:
+
+```json
+{
+  "remoteControl": {
+    "configVersion": 2,
+    "minimumAppVersion": "1.0.0",
+    "updatePolicy": "silent-compatible"
+  },
+  "featureFlags": {
+    "liveTv": true,
+    "basketball": true,
+    "movies": true,
+    "highlights": true,
+    "thread": true,
+    "search": true,
+    "scores": true,
+    "replays": true,
+    "subscriptions": true,
+    "playerHints": true
+  },
+  "platforms": {
+    "android": true,
+    "androidTv": true,
+    "windows": true,
+    "webReceiver": true,
+    "webos": true,
+    "tizen": true
+  }
+}
+```
+
+The client exposes typed-safe accessors for feature and platform values. A flag
+only changes behaviour after the relevant screen/service is connected to it;
+unknown flags default to the caller's safe fallback. Never use these flags to
+download or execute code. New parsers, native player integrations, permissions,
+and OS-level capabilities still require a signed platform update.
+
+For the receiver and Windows Cinema, hosted web assets can update after the
+site deployment; Android TV's hosted receiver view benefits from the same
+deployment. The Windows packaged offline fallback changes with its next
+installer build.
