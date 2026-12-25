@@ -341,7 +341,18 @@ class ThemeController {
     ));
   }
 
-  static void applyRemoteDesign() => _apply(_selectedIndex);
+  static void applyRemoteDesign() {
+    _apply(_selectedIndex);
+    // The palette is read directly by many widgets; force those widgets to
+    // rebuild even when the selected palette index itself has not changed.
+    final root = WidgetsBinding.instance.rootElement;
+    if (root == null) return;
+    void mark(Element element) {
+      element.markNeedsBuild();
+      element.visitChildren(mark);
+    }
+    root.visitChildren(mark);
+  }
 
   static Future<void> set(int i) async {
     _apply(i);
