@@ -2616,6 +2616,16 @@ async function subAdmin(request, env, url) {
       const decoder = issuedData.active && issuedData.code ? String(issuedData.code) : "";
       note = `Premium until ${new Date(e).toISOString().slice(0, 10)} for ${id}` +
         (decoder ? `. Decoder number: ${decoder}` : `. Premium is active, but Decoder number generation failed; retry from the receiver.`);
+      // Notify the customer's registered Deeprowss devices after a successful
+      // manual subscription grant / extension. Push delivery is best-effort.
+      if (decoder) {
+        await fanPush(env, id, {
+          type: "subscription",
+          kind: "decoder_activated",
+          title: "Your Decoder Is Now Activated! 🎉",
+          body: "Your Deeprowss Decoder subscription is active. Enjoy premium entertainment, live sports and more. Thank you for choosing Deeprowss!"
+        });
+      }
     }
   }
 
@@ -5385,7 +5395,7 @@ async function fanPush(env,userId,note) {
       const res=await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`,{method:'POST',
         headers:{authorization:`Bearer ${access}`,'content-type':'application/json'},signal:AbortSignal.timeout(10000),
         body:JSON.stringify({message:{token:d.token,notification:{title:note.title,body:note.body},
-          data:{type:'social',kind:note.kind,postId:note.postId || '',actorId:note.actorId || '',nid:note.nid || '',title:note.title,body:note.body},
+          data:{type:note.type || 'social',kind:note.kind || '',postId:note.postId || '',actorId:note.actorId || '',nid:note.nid || '',title:note.title,body:note.body},
           android:{priority:'HIGH',notification:{channel_id:'social'}}}})});
       if(!res.ok) {
         const text=await res.text().catch(()=>'');
