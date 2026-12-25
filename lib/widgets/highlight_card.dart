@@ -82,7 +82,7 @@ class HighlightCard extends StatelessWidget {
               crest: 42,
               play: 30,
               radius:
-                  const BorderRadius.vertical(top: Radius.circular(Ui.radius)),
+                  BorderRadius.vertical(top: Radius.circular(Ui.radius)),
               tags: [if (_isNew(item)) _Tag('New'.tr.toUpperCase(), Ui.red)],
             ),
           ),
@@ -142,7 +142,7 @@ class HighlightCard extends StatelessWidget {
               colors: _pal,
               crest: 34,
               play: 0,
-              radius: const BorderRadius.horizontal(
+              radius: BorderRadius.horizontal(
                 left: Radius.circular(Ui.radius),
               ),
             ),
