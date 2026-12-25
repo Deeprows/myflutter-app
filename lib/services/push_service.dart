@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/push_target.dart';
 import '../screens/fan_profile_screen.dart';
 import '../screens/fan_thread_screen.dart';
+import '../screens/plans_screen.dart';
 import 'app_lock.dart';
 import 'app_nav.dart';
 import 'auth_service.dart';
@@ -142,9 +143,25 @@ class PushService {
       unawaited(_openSocial(t));
       return;
     }
+    if (t.kind == 'subscription') {
+      unawaited(_openSubscription());
+      return;
+    }
     tabRequest.value = null;
     tabRequest.value = t.tab;
     target.value = t.hasItem ? t : null;
+  }
+
+  /// Subscription status and Decoder details after an activation notice.
+  Future<void> _openSubscription() async {
+    for (var i = 0; i < 20; i++) {
+      final nav = AppNav.key.currentState;
+      if (nav != null) {
+        nav.push(MaterialPageRoute<void>(builder: (_) => const PlansScreen()));
+        return;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+    }
   }
 
   /// New follower -> that fan's profile; like / comment -> the post.
