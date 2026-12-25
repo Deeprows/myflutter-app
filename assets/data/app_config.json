@@ -130,6 +130,10 @@
     "navigationIconSize": 28,
     "navigationLabelSize": 11,
     "miniPlayerVisible": true,
+    "welcomeVisible": true,
+    "tickerVisible": true,
+    "homeSpacing": 26,
+    "homeSections": ["live", "thread", "decoder"],
     "colors": {}
   }
 }
