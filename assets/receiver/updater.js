@@ -8,7 +8,8 @@
   const PENDING = KEY + '_pending_' + (window.DeeprowssTv ? 'androidTv' : 'windows');
   const desktop = window.deeprowssDesktop || null;
   const tv = window.DeeprowssTv || null;
-  const platform = desktop ? 'windows' : (tv ? 'androidTv' : '');
+  // Windows uses Electron's native background updater; this URL prompt is for Android TV only.
+  const platform = tv ? 'androidTv' : '';
   if (!platform) return;
   const esc = s => String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const css = document.createElement('style');
