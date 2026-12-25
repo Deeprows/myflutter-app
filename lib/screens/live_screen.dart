@@ -636,6 +636,7 @@ class _LiveScreenState extends State<LiveScreen> {
   @override
   Widget build(BuildContext context) {
     final now = DateTime.now();
+    final remoteDesign = RemoteConfig.instance;
 
     final live = _fixtures
         .where((f) => f.phaseAt(now) == MatchPhase.live)
@@ -665,62 +666,42 @@ class _LiveScreenState extends State<LiveScreen> {
         controller: _scroll,
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
-          SliverToBoxAdapter(
-            child: _Header(
-              ticker: _ticker,
-              live: live,
-              upcoming: upcoming,
-              onRefresh: () async {
-                await _load(remote: true);
-
-                if (!context.mounted) return;
-
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('Fixtures updated'.tr),
-                  ),
-                );
-              },
-            ),
-          ),
-
-          // Compact filters
-          SliverToBoxAdapter(
-            child: SizedBox(
-              height: 39,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.fromLTRB(14, 3, 14, 5),
-                children: [
-                  _FilterChip(
-                    'All'.tr,
-                    _fixtures.length,
-                    _filter == _Filter.all,
-                    () => setState(() => _filter = _Filter.all),
-                  ),
-                  _FilterChip(
-                    'Live'.tr,
-                    live,
-                    _filter == _Filter.live,
-                    () => setState(() => _filter = _Filter.live),
-                    accent: true,
-                  ),
-                  _FilterChip(
-                    'Upcoming'.tr,
-                    upcoming,
-                    _filter == _Filter.upcoming,
-                    () => setState(() => _filter = _Filter.upcoming),
-                  ),
-                  _FilterChip(
-                    'Ended'.tr,
-                    ended,
-                    _filter == _Filter.ended,
-                    () => setState(() => _filter = _Filter.ended),
-                  ),
-                ],
+          if (remoteDesign.designLiveHeaderVisible)
+            SliverToBoxAdapter(
+              child: _Header(
+                ticker: _ticker,
+                live: live,
+                upcoming: upcoming,
+                onRefresh: () async {
+                  await _load(remote: true);
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Fixtures updated'.tr)),
+                  );
+                },
               ),
             ),
-          ),
+
+          if (remoteDesign.designLiveFiltersVisible)
+            SliverToBoxAdapter(
+              child: SizedBox(
+                height: 39,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.fromLTRB(14, 3, 14, 5),
+                  children: [
+                    _FilterChip('All'.tr, _fixtures.length, _filter == _Filter.all,
+                        () => setState(() => _filter = _Filter.all)),
+                    _FilterChip('Live'.tr, live, _filter == _Filter.live,
+                        () => setState(() => _filter = _Filter.live), accent: true),
+                    _FilterChip('Upcoming'.tr, upcoming, _filter == _Filter.upcoming,
+                        () => setState(() => _filter = _Filter.upcoming)),
+                    _FilterChip('Ended'.tr, ended, _filter == _Filter.ended,
+                        () => setState(() => _filter = _Filter.ended)),
+                  ],
+                ),
+              ),
+            ),
 
           if (_loading)
             const SliverPadding(
