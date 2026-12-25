@@ -1555,7 +1555,8 @@ class _PlayerScreenState extends State<PlayerScreen>
       padding: const EdgeInsets.only(bottom: 28),
       children: [
         _movieHeader(info),
-        _compactControls(side: 16, top: 6),
+        if (RemoteConfig.instance.designPlayerControlsVisible)
+          _compactControls(side: 16, top: 6),
         if (RemoteConfig.instance.playerHintsEnabled)
           _playerHintBoard('movie'),
         MovieInfoPanel(
@@ -2010,15 +2011,17 @@ class _PlayerScreenState extends State<PlayerScreen>
   /// content. Players opened without suggestions keep the title block.
   Widget _defaultBody() {
     final current = widget.url.trim();
-    final related =
-        widget.related.where((r) => r.url.trim() != current).toList();
+    final related = RemoteConfig.instance.designPlayerRelatedVisible
+        ? widget.related.where((r) => r.url.trim() != current).toList()
+        : const <PlayerRelated>[];
     final visibleCount = _showAllRelated || related.length <= 8
         ? related.length
         : 8;
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
       children: [
-        _compactControls(side: 0, top: 8),
+        if (RemoteConfig.instance.designPlayerControlsVisible)
+          _compactControls(side: 0, top: 8),
         if (_isHighlightsOrReplay && RemoteConfig.instance.playerHintsEnabled)
           _playerHintBoard('highlights'),
         const SizedBox(height: 12),
