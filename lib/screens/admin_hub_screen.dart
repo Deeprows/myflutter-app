@@ -24,6 +24,7 @@ class _AdminSection {
   final Color tint;
   final String Function(String base, String token) url;
   final bool native;
+  final bool health;
   const _AdminSection({
     required this.title,
     required this.subtitle,
@@ -31,6 +32,7 @@ class _AdminSection {
     required this.tint,
     required this.url,
     this.native = false,
+    this.health = false,
   });
 }
 
@@ -63,6 +65,14 @@ final List<_AdminSection> _sections = [
     icon: Icons.insights_rounded,
     tint: const Color(0xFF22E07A),
     url: (b, t) => '$b/stats?token=$t',
+  ),
+  _AdminSection(
+    title: 'Platform health',
+    subtitle: 'Check subscription, payments, Fan Zone, notifications and backend configuration.',
+    icon: Icons.health_and_safety_rounded,
+    tint: const Color(0xFF36C9B5),
+    url: (b, t) => '$b/health',
+    health: true,
   ),
 ];
 
@@ -126,9 +136,11 @@ class AdminHubScreen extends StatelessWidget {
                     section: s,
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute(
-                        builder: (_) => s.native
-                            ? const AdminMatchChannelsScreen()
-                            : AdminPageScreen(section: s),
+                        builder: (_) => s.health
+                            ? const AdminServiceHealthScreen()
+                            : s.native
+                                ? const AdminMatchChannelsScreen()
+                                : AdminPageScreen(section: s),
                       ),
                     ),
                   ),
@@ -330,6 +342,203 @@ class _AdminPageScreenState extends State<AdminPageScreen> {
           : (_web == null || (_loading && _progress == 0))
               ? const Center(child: CircularProgressIndicator())
               : SafeArea(top: false, child: WebViewWidget(controller: _web!)),
+    );
+  }
+}
+
+
+/// Read-only diagnostics from the Worker health endpoint. The endpoint reports
+/// configuration booleans only; it never returns secret values.
+class AdminServiceHealthScreen extends StatefulWidget {
+  const AdminServiceHealthScreen({super.key});
+
+  @override
+  State<AdminServiceHealthScreen> createState() => _AdminServiceHealthScreenState();
+}
+
+class _AdminServiceHealthScreenState extends State<AdminServiceHealthScreen> {
+  Map<String, dynamic>? _health;
+  String? _error;
+  bool _loading = true;
+
+  static const _checks = <({String key, String title, String detail})>[
+    (key: 'analytics', title: 'Usage analytics', detail: 'App activity and usage reporting'),
+    (key: 'stats', title: 'Statistics service', detail: 'Backend statistics integration'),
+    (key: 'subscriptions', title: 'Subscription database', detail: 'Premium entitlement storage'),
+    (key: 'paystack', title: 'Paystack payments', detail: 'Online subscription payments'),
+    (key: 'fan_zone', title: 'Fan Zone', detail: 'Community account services'),
+    (key: 'ai_quota_admin', title: 'AI quota administration', detail: 'Admin controls for prediction limits'),
+    (key: 'ai_quota_push', title: 'Admin push delivery', detail: 'Push alerts for AI quota requests'),
+    (key: 'tokens', title: 'Decoder token management', detail: 'Manual Premium and Decoder tokens'),
+    (key: 'telegram_notifications', title: 'Telegram alerts', detail: 'Operational notifications'),
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final response = await http
+          .get(Uri.parse('${AppConfig.feedBase}/health'),
+              headers: const {'cache-control': 'no-cache'})
+          .timeout(const Duration(seconds: 15));
+      final decoded = jsonDecode(response.body);
+      if (response.statusCode != 200 || decoded is! Map) {
+        throw Exception('Health check returned HTTP ${response.statusCode}.');
+      }
+      if (mounted) {
+        setState(() {
+          _health = Map<String, dynamic>.from(decoded);
+          _loading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = e.toString().replaceFirst('Exception: ', '');
+          _loading = false;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final h = _health;
+    final configured = h == null
+        ? 0
+        : _checks.where((item) => h[item.key] == true).length;
+    return Scaffold(
+      backgroundColor: Ui.bg,
+      appBar: AppBar(
+        backgroundColor: Ui.panel,
+        title: const Text('Platform health'),
+        actions: [
+          IconButton(
+            tooltip: 'Refresh health checks',
+            onPressed: _loading ? null : _load,
+            icon: const Icon(Icons.refresh_rounded),
+          ),
+        ],
+      ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.cloud_off_rounded, size: 42, color: Ui.muted),
+                        const SizedBox(height: 12),
+                        Text(_error!, textAlign: TextAlign.center,
+                            style: TextStyle(color: Ui.text)),
+                        const SizedBox(height: 14),
+                        FilledButton.icon(
+                          onPressed: _load,
+                          icon: const Icon(Icons.refresh_rounded),
+                          label: const Text('Try again'),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : RefreshIndicator(
+                  onRefresh: _load,
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(18),
+                        decoration: BoxDecoration(
+                          color: Ui.card,
+                          borderRadius: BorderRadius.circular(22),
+                          border: Border.all(color: Ui.line),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              h?['ok'] == true
+                                  ? Icons.check_circle_rounded
+                                  : Icons.warning_amber_rounded,
+                              color: h?['ok'] == true ? Ui.green : Ui.redSoft,
+                              size: 30,
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('Backend is responding',
+                                      style: TextStyle(color: Ui.text,
+                                          fontSize: 16, fontWeight: FontWeight.w900)),
+                                  const SizedBox(height: 3),
+                                  Text('$configured of ${_checks.length} services configured',
+                                      style: TextStyle(color: Ui.muted, fontSize: 12.5)),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      for (final item in _checks)
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 9),
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                          decoration: BoxDecoration(
+                            color: Ui.card,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: Ui.line),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                h?[item.key] == true
+                                    ? Icons.check_circle_rounded
+                                    : Icons.error_outline_rounded,
+                                color: h?[item.key] == true ? Ui.green : Ui.redSoft,
+                                size: 21,
+                              ),
+                              const SizedBox(width: 11),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(item.title,
+                                        style: TextStyle(color: Ui.text,
+                                            fontWeight: FontWeight.w800, fontSize: 13.5)),
+                                    const SizedBox(height: 2),
+                                    Text(item.detail,
+                                        style: TextStyle(color: Ui.muted, fontSize: 11.5)),
+                                  ],
+                                ),
+                              ),
+                              Text(h?[item.key] == true ? 'Ready' : 'Not configured',
+                                  style: TextStyle(
+                                    color: h?[item.key] == true ? Ui.green : Ui.redSoft,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w800,
+                                  )),
+                            ],
+                          ),
+                        ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'This screen checks whether backend integrations are configured. It does not test third-party provider uptime or guarantee that a stream is playable.',
+                        style: TextStyle(color: Ui.muted, fontSize: 11.5, height: 1.4),
+                      ),
+                    ],
+                  ),
+                ),
     );
   }
 }
