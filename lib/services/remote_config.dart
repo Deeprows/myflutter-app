@@ -106,7 +106,7 @@ class RemoteConfig with WidgetsBindingObserver {
       const knownSections = {
         'ads', 'movies', 'update', 'chat', 'scores', 'player', 'share',
         'site', 'streamHint', 'bottomBar', 'playerHints', 'downloads',
-        'tmdb', 'featureFlags', 'platforms', 'remoteControl',
+        'tmdb', 'featureFlags', 'platforms', 'remoteControl', 'design',
       };
       if (!candidate.keys.any(knownSections.contains)) return false;
       final flags = candidate['featureFlags'];
@@ -136,6 +136,19 @@ class RemoteConfig with WidgetsBindingObserver {
     return value is bool ? value : fallback;
   }
 
+  /// Safe visual tokens for restyling already-built screens.
+  bool get designEnabled => _bool('design', 'enabled', true);
+  String get designPalette => _str('design', 'palette', '');
+  Map<String, dynamic> get designColors => _section('design')['colors'] is Map
+      ? Map<String, dynamic>.from(_section('design')['colors'] as Map)
+      : const {};
+  double get designRadius => _number('design', 'radius', 16).clamp(6, 30).toDouble();
+  double _number(String section, String key, double fallback) {
+    final value = _section(section)[key];
+    if (value is num) return value.toDouble();
+    if (value is String) return double.tryParse(value.trim()) ?? fallback;
+    return fallback;
+  }
   bool platformEnabled(String id, {bool fallback = true}) {
     final value = _section('platforms')[id];
     return value is bool ? value : fallback;
