@@ -143,6 +143,14 @@ class RemoteConfig with WidgetsBindingObserver {
       ? Map<String, dynamic>.from(_section('design')['colors'] as Map)
       : const {};
   double get designRadius => _number('design', 'radius', 16).clamp(6, 30).toDouble();
+  double get designNavigationHeight => _number('design', 'navigationHeight', 72).clamp(56, 92).toDouble();
+  double get designNavigationIconSize => _number('design', 'navigationIconSize', 28).clamp(18, 34).toDouble();
+  double get designNavigationLabelSize => _number('design', 'navigationLabelSize', 11).clamp(8, 14).toDouble();
+  bool get designMiniPlayerVisible => _bool('design', 'miniPlayerVisible', true);
+  String get designDensity {
+    final value = _str('design', 'density', 'comfortable').toLowerCase();
+    return const {'compact', 'comfortable', 'spacious'}.contains(value) ? value : 'comfortable';
+  }
   double _number(String section, String key, double fallback) {
     final value = _section(section)[key];
     if (value is num) return value.toDouble();
