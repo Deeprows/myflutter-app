@@ -125,6 +125,11 @@
     "enabled": true,
     "palette": "CR7",
     "radius": 16,
+    "density": "comfortable",
+    "navigationHeight": 72,
+    "navigationIconSize": 28,
+    "navigationLabelSize": 11,
+    "miniPlayerVisible": true,
     "colors": {}
   }
 }
