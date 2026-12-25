@@ -454,8 +454,8 @@ class _AdminMatchChannelsScreenState extends State<AdminMatchChannelsScreen> {
       var token = _token;
       if (token == null) return;
       var response = await http.get(
-        Uri.parse('${AppConfig.feedBase}/fan/hidden-channels'),
-        headers: {'authorization': 'Bearer $token'},
+        Uri.parse('${AppConfig.feedBase}/fan/admin/hidden-channels'),
+        headers: {'authorization': 'Bearer $token', 'cache-control': 'no-cache'},
       ).timeout(const Duration(seconds: 12));
 
       // Admin sessions expire after 15 minutes. Renew once and retry instead
