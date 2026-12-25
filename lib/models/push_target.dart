@@ -62,6 +62,7 @@ class PushTarget {
     if (kind != 'kickoff' &&
         kind != 'highlights' &&
         kind != 'movies' &&
+        kind != 'subscription' &&
         kind != 'social') {
       return null;
     }
