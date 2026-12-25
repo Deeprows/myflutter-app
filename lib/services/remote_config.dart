@@ -113,6 +113,8 @@ class RemoteConfig with WidgetsBindingObserver {
       if (flags != null && flags is! Map) return false;
       final platforms = candidate['platforms'];
       if (platforms != null && platforms is! Map) return false;
+      final design = candidate['design'];
+      if (design != null && design is! Map) return false;
       _data = candidate;
       changed.value++;
       return true;
@@ -167,8 +169,11 @@ class RemoteConfig with WidgetsBindingObserver {
     const allowed = {'live', 'thread', 'decoder'};
     if (raw is! List || raw.isEmpty) return const ['live', 'thread', 'decoder'];
     final seen = <String>{};
-    return raw.whereType<String>().map((value) => value.trim().toLowerCase())
-        .where((value) => allowed.contains(value) && seen.add(value)).toList();
+    final valid = raw.whereType<String>()
+        .map((value) => value.trim().toLowerCase())
+        .where((value) => allowed.contains(value) && seen.add(value))
+        .toList();
+    return valid.isEmpty ? const ['live', 'thread', 'decoder'] : valid;
   }
   double _number(String section, String key, double fallback) {
     final value = _section(section)[key];
