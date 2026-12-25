@@ -37,6 +37,8 @@ Future<void> main() async {
   // Ad / movie / update / chat settings: saved copy now, fresh copy in the
   // background (never blocks start-up).
   await RemoteConfig.instance.init();
+  ThemeController.applyRemoteDesign();
+  RemoteConfig.instance.changed.addListener(ThemeController.applyRemoteDesign);
   await ApiEndpoints.instance.init();
 
   // Keep cloud-controlled settings and content synchronized while the app
