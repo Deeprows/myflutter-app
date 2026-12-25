@@ -15,6 +15,7 @@ import '../services/push_service.dart';
 import '../services/support_gate.dart';
 import '../services/tmdb_service.dart';
 import '../services/locale_service.dart';
+import '../services/remote_config.dart';
 import '../services/content_sync.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_refresh.dart';
@@ -566,7 +567,8 @@ class _MoviesScreenState extends State<MoviesScreen> {
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
-          SliverToBoxAdapter(
+          if (RemoteConfig.instance.designMoviesHeroVisible)
+            SliverToBoxAdapter(
             child: Stack(
               children: [
                 Positioned.fill(child: _headerBackdrop()),
@@ -692,7 +694,8 @@ class _MoviesScreenState extends State<MoviesScreen> {
               ],
             ),
           ),
-          SliverToBoxAdapter(
+          if (RemoteConfig.instance.designMovieFiltersVisible)
+            SliverToBoxAdapter(
             child: SizedBox(
               height: 46,
               child: ListView(
