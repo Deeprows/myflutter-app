@@ -362,6 +362,7 @@ The following allowlisted values can be changed remotely under `design`:
 - `fixtureRadius`: fixture-card corner radius, clamped to 6–30 logical pixels.
 - `moviesHeroVisible`: show or hide the Movies hero/search header.
 - `movieFiltersVisible`: show or hide the Movies / Series / genre filter row.
-- `playerControlsVisible` and `playerRelatedVisible`: reserved remote switches for player surfaces; they only take effect in player components that explicitly consume them.
+- `playerControlsVisible`: show or hide the built-in stream/action controls in the standard and movie player layouts.
+- `playerRelatedVisible`: show or hide related TV channel suggestions in the standard player layout.
 
 These controls only rearrange or hide already-built UI. They do not remove content, entitlement checks, or native capabilities.
