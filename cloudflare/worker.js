@@ -2104,6 +2104,15 @@ async function settle(env, tx) {
   await env.DB.prepare(
     "UPDATE decoder_codes SET expires_at = ? WHERE owner_id = ? AND expires_at > ?"
   ).bind(expires, installId, Date.now()).run();
+
+  // Notify only after the payment reference and entitlement have been saved.
+  // Duplicate webhook/verify calls return above and cannot send a second alert.
+  await fanPush(env, installId, {
+    type: "subscription",
+    kind: "premium_activated",
+    title: "Deeprowss Premium is Active 🎉",
+    body: "Your Premium subscription has been confirmed. Enjoy your upgraded Deeprowss experience."
+  });
   return { installId, expires };
 }
 
@@ -2537,7 +2546,13 @@ async function subAdmin(request, env, url) {
         note = "Check the ID (letters/numbers only).";
       } else {
         await stopPhone(env, id);
-        note = `Subscription stopped for ${id.slice(0, 12)}… Ads come back on that phone within minutes.`;
+        await fanPush(env, id, {
+          type: "subscription",
+          kind: "subscription_revoked",
+          title: "Your Deeprowss Premium Has Ended",
+          body: "Your Premium access has been stopped. You can renew anytime from the Deeprowss app."
+        });
+        note = `Subscription stopped for ${id.slice(0, 12)}… Premium access has been revoked.`;
       }
     } else if (action === "void") {
       const code = normToken(form.get("code"));
@@ -2602,6 +2617,12 @@ async function subAdmin(request, env, url) {
       note = "Check the ID (letters/numbers only) and the days (0-3650).";
     } else if (days === 0) {
       await stopPhone(env, id);
+      await fanPush(env, id, {
+        type: "subscription",
+        kind: "subscription_revoked",
+        title: "Your Deeprowss Premium Has Ended",
+        body: "Your Premium access has been stopped. You can renew anytime from the Deeprowss app."
+      });
       note = `Subscription stopped for ${id}`;
     } else {
       const e = await addDays(env, id, { email: null, source: "manual", days });
@@ -2617,16 +2638,14 @@ async function subAdmin(request, env, url) {
       const decoder = issuedData.active && issuedData.code ? String(issuedData.code) : "";
       note = `Premium until ${new Date(e).toISOString().slice(0, 10)} for ${id}` +
         (decoder ? `. Decoder number: ${decoder}` : `. Premium is active, but Decoder number generation failed; retry from the receiver.`);
-      // Notify the customer's registered Deeprowss devices after a successful
-      // manual subscription grant / extension. Push delivery is best-effort.
-      if (decoder) {
-        await fanPush(env, id, {
-          type: "subscription",
-          kind: "decoder_activated",
-          title: "Your Decoder Is Now Activated! 🎉",
-          body: "Your Deeprowss Decoder subscription is active. Enjoy premium entertainment, live sports and more. Thank you for choosing Deeprowss!"
-        });
-      }
+      // Notify after the entitlement is committed. Decoder-code creation is
+      // separate and must not suppress the Premium activation message.
+      await fanPush(env, id, {
+        type: "subscription",
+        kind: "premium_activated",
+        title: "Your Deeprowss Premium Is Active! 🎉",
+        body: "Your subscription is now active. Enjoy premium entertainment, live sports and more. Thank you for choosing Deeprowss!"
+      });
     }
   }
 
