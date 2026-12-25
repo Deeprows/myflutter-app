@@ -36,6 +36,11 @@ jobs:
           distribution: temurin
           java-version: 21
 
+      # Cache Gradle distributions and resolved dependencies between builds.
+      # This reduces repeated Maven requests and makes transient rate limits less disruptive.
+      - name: Set up Gradle dependency cache
+        uses: gradle/actions/setup-gradle@v4
+
       - name: Verify Java runtime
         run: java -version
 
@@ -348,15 +353,27 @@ jobs:
           # Size: ship only the two ABIs real phones use (32-bit + 64-bit ARM).
           # The default also bundles x86_64 (emulators only) which adds ~20 MB.
           # --split-debug-info strips debug symbols from the Dart code.
-          flutter build apk --release \
-            --target-platform android-arm,android-arm64 \
-            --split-debug-info=build/symbols \
-            --build-name="${{ steps.ver.outputs.version }}" \
-            --build-number="${{ github.run_number }}" \
-            --dart-define=FIREBASE_ANDROID_APP_ID="$FIREBASE_ANDROID_APP_ID" \
-            --dart-define=FIREBASE_ANDROID_API_KEY="$FIREBASE_ANDROID_API_KEY" \
-            --dart-define=GOOGLE_WEB_CLIENT_ID="$GOOGLE_WEB_CLIENT_ID" \
-            --dart-define=APP_VERSION="${{ steps.ver.outputs.version }}"
+          # Retry transient Maven/Gradle repository failures (for example HTTP 429).
+          for attempt in 1 2 3; do
+            if flutter build apk --release \
+              --target-platform android-arm,android-arm64 \
+              --split-debug-info=build/symbols \
+              --build-name="${{ steps.ver.outputs.version }}" \
+              --build-number="${{ github.run_number }}" \
+              --dart-define=FIREBASE_ANDROID_APP_ID="$FIREBASE_ANDROID_APP_ID" \
+              --dart-define=FIREBASE_ANDROID_API_KEY="$FIREBASE_ANDROID_API_KEY" \
+              --dart-define=GOOGLE_WEB_CLIENT_ID="$GOOGLE_WEB_CLIENT_ID" \
+              --dart-define=APP_VERSION="${{ steps.ver.outputs.version }}"; then
+              exit 0
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "::error::APK build failed after 3 attempts."
+              exit 1
+            fi
+            delay=$((attempt * 30))
+            echo "Build attempt $attempt failed; retrying in ${delay}s..."
+            sleep "$delay"
+          done
 
       # ---------------------------------------------------------------
       # Verify output
