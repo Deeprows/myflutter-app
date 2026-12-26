@@ -459,6 +459,36 @@ class SubscriptionService extends ChangeNotifier {
     return base.replace(path: path, queryParameters: query);
   }
 
+  /// Claims the festive Premium gift through the authenticated Worker.
+  /// Eligibility and the one-time claim ledger are enforced in Cloudflare D1,
+  /// never by local preferences or a device identifier.
+  Future<Map<String, dynamic>> claimFestiveGift() async {
+    final r = await _signed(
+      (h) => http.post(_uri('/sub/festive-gift/claim'),
+          headers: h, body: jsonEncode({'install_id': accountId})),
+      json: true,
+      timeout: const Duration(seconds: 20),
+    );
+    if (r == null) {
+      return {'success': false, 'message': 'Sign in with Gmail to claim this gift.'};
+    }
+    final Map<String, dynamic> data;
+    try {
+      data = jsonDecode(r.body) as Map<String, dynamic>;
+    } catch (_) {
+      return {'success': false, 'message': 'The gift service returned an invalid response.'};
+    }
+    if (r.statusCode == 200 && data['success'] == true) {
+      await refresh(force: true);
+      return data;
+    }
+    return {
+      ...data,
+      'success': false,
+      'message': (data['error'] ?? 'The gift could not be claimed. Please try again.').toString(),
+    };
+  }
+
   /// Asks the Worker whether this install is premium. Failing (offline) keeps
   /// whatever the phone already knows.
   Future<void> refresh({bool force = false}) async {
