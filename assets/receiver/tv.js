@@ -784,7 +784,10 @@
         url: fixture[key], referer: fixture[key.replace(/^altUrl/i,'altReferer')], ua: fixture[key.replace(/^altUrl/i,'altUa')]
       }))
     ].filter(x => x && x.url);
-    const selectedUrl = streams[useBackup ? 1 : 0] && streams[useBackup ? 1 : 0].url;
+    const selectedIndex = typeof useBackup === 'number'
+      ? Math.max(0, Math.min(streams.length - 1, Math.floor(useBackup)))
+      : (useBackup ? 1 : 0);
+    const selectedUrl = streams[selectedIndex] && streams[selectedIndex].url;
     if (!/^https?:\/\//i.test(String(selectedUrl || ''))) return false;
     build();
     document.body.classList.add('fixture-streaming');
@@ -795,7 +798,7 @@
       referer: String(fixture.referer || ''), userAgent: String(fixture.ua || ''),
       streams, category: 'sports', country: '', logo: ''
     };
-    play(item, !!useBackup);
+    play(item, selectedIndex);
     return true;
   };
   window.deeprowssGetTvSession = () => {
