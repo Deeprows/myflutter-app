@@ -209,11 +209,11 @@
     const [lists, conf] = await Promise.all([providerPayloads('deeprowssFixtures', 'fixtures.json'), getJson('app_config.json')]);
     if (conf) cfg = conf;
     const list = lists.flatMap(x => Array.isArray(x) ? x : (Array.isArray(x.fixtures) ? x.fixtures : []));
-    if (list.length) {
-      const unique = new Map();
-      list.map(parse).filter(Boolean).forEach(f => unique.set(f.id, f));
-      const merged = [...unique.values()];
-      await Promise.all([loadFlyEmbedMatches(merged), loadMatchApiChannels(merged)]);
+    const unique = new Map();
+    list.map(parse).filter(Boolean).forEach(f => unique.set(f.id, f));
+    const merged = [...unique.values()];
+    await Promise.all([loadFlyEmbedMatches(merged), loadMatchApiChannels(merged)]);
+    if (merged.length) {
       fixtures = merged; loaded = true; failed = false;
     } else if (!loaded) failed = true;
     render(false);
