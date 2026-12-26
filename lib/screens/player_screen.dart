@@ -1847,6 +1847,7 @@ class _PlayerScreenState extends State<PlayerScreen>
               ),
             ] else
               _matchEmpty('No channels are currently available for this match.'),
+            _playerHintBoard('live'),
             if (_entries.length <= 2) ...[
               if (_relatedMatchesLoading)
                 const Padding(
