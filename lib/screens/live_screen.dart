@@ -199,9 +199,9 @@ class _LiveScreenState extends State<LiveScreen> {
     super.dispose();
   }
 
-  static const String _festiveSeenKey = 'festive_live_popup_seen_v1';
 
   Future<void> _restoreFestiveAcceptance() async {
+    await AuthService.instance.restore();
     final claimed = await SubscriptionService.instance.hasClaimedFestiveGift();
     if (!mounted) return;
     setState(() => _festiveAccepted = claimed);
@@ -213,11 +213,12 @@ class _LiveScreenState extends State<LiveScreen> {
     if (!mounted || _festiveAccepted) return;
     _festiveDialogShowing = true;
     final prefs = await SharedPreferences.getInstance();
-    if (!mounted || prefs.getBool(_festiveSeenKey) == true) {
+    final seenKey = 'festive_live_popup_seen_${AuthService.instance.user?.id ?? 'guest'}';
+    if (!mounted || prefs.getBool(seenKey) == true) {
       _festiveDialogShowing = false;
       return;
     }
-    await prefs.setBool(_festiveSeenKey, true);
+    await prefs.setBool(seenKey, true);
     if (!mounted) {
       _festiveDialogShowing = false;
       return;
