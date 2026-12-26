@@ -21,7 +21,7 @@
   "update": {
     "apkUrl": "https://github.com/Deeprows/myflutter-app/releases/download/v1.3.17/Deeprowss-v1.3.17.apk",
     "version": "v1.3.17",
-    "notes": "Deeprowss v1.3.17 is available. Update now to get the latest features and improvements."
+    "notes": "Deeprowss v1.3.17 is available. Download the latest Android APK directly using the update link."
   },
   "chat": {
     "enabled": false,
@@ -63,12 +63,30 @@
   "bottomBar": {
     "_help": "Bottom navigation items. Set enabled=false to hide an item without rebuilding the app. The array order controls the visible order. IDs: home, basketball, tv, movies, thread, search.",
     "items": [
-      {"id": "home", "enabled": true},
-      {"id": "basketball", "enabled": true},
-      {"id": "tv", "enabled": true},
-      {"id": "movies", "enabled": true},
-      {"id": "thread", "enabled": true},
-      {"id": "search", "enabled": true}
+      {
+        "id": "home",
+        "enabled": true
+      },
+      {
+        "id": "basketball",
+        "enabled": true
+      },
+      {
+        "id": "tv",
+        "enabled": true
+      },
+      {
+        "id": "movies",
+        "enabled": true
+      },
+      {
+        "id": "thread",
+        "enabled": true
+      },
+      {
+        "id": "search",
+        "enabled": true
+      }
     ]
   },
   "playerHints": {
@@ -115,7 +133,11 @@
     "welcomeVisible": true,
     "tickerVisible": true,
     "homeSpacing": 26,
-    "homeSections": ["live", "thread", "decoder"],
+    "homeSections": [
+      "live",
+      "thread",
+      "decoder"
+    ],
     "colors": {},
     "liveHeaderVisible": true,
     "liveFiltersVisible": true,
