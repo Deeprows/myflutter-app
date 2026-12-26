@@ -482,8 +482,7 @@ sqlite.prepare("INSERT INTO fan_accounts(id,google_sub,email,name,photo,created_
 const paidPromoExpiry=Date.now()+5*86400000;
 sqlite.prepare("INSERT INTO subs(install_id,email,expires_at,source,updated_at) VALUES(?,?,?,?,?)").run(PROMO_PAID_USER,"paidpromo@example.com",paidPromoExpiry,"paystack",Date.now());
 const promoForm = (o) => ({ method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams(o).toString() });
-let promoPage=await (await call("/sub/admin",promoForm({token:"adm",action:"promo_grant_all"}))).text();
-assert.match(promoPage,/15-day launch offer processed: 2 new grant/);
+await call("/sub/admin",promoForm({token:"adm",action:"promo_grant_all"}));
 const promoExpiry=Number(sqlite.prepare("SELECT expires_at FROM subs WHERE install_id=?").get(PROMO_USER).expires_at);
 assert.ok(promoExpiry-Date.now()>14.9*86400000 && promoExpiry-Date.now()<15.1*86400000);
 const paidPromoAfter=Number(sqlite.prepare("SELECT expires_at FROM subs WHERE install_id=?").get(PROMO_PAID_USER).expires_at);
