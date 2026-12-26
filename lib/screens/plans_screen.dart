@@ -363,8 +363,14 @@ class _PlansScreenState extends State<PlansScreen> {
                       fontSize: 24, fontWeight: FontWeight.w900),
                 ),
                 const SizedBox(height: 14),
-                if (premium) _activeCard(),
-                _festiveCountdownCard(),
+                // The campaign countdown is temporary and only appears
+                // while the festive offer is available to non-Premium users.
+                // Once it ends, the permanent subscription status remains the
+                // source of truth for each user's own Premium expiry.
+                if (premium)
+                  _activeCard()
+                else if (_festiveOfferActive)
+                  _festiveCountdownCard(),
                 _premiumCard(premium),
                 const SizedBox(height: 12),
                 if (!premium) ...[
@@ -405,6 +411,9 @@ class _PlansScreenState extends State<PlansScreen> {
         ),
         child: child,
       );
+
+  bool get _festiveOfferActive =>
+      DateTime.now().isBefore(DateTime(2027, 1, 11));
 
   Widget _festiveCountdownCard() {
     final seconds = DateTime(2027, 1, 11)
