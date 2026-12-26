@@ -436,7 +436,6 @@ jobs:
   prepare-tv-receivers:
     name: Prepare Deeprowss TV Receivers
     runs-on: ubuntu-latest
-    continue-on-error: true
     outputs:
       artifact_ready: ${{ steps.upload_pages.outcome == 'success' }}
     steps:
@@ -478,7 +477,6 @@ jobs:
     needs: prepare-tv-receivers
     if: ${{ needs.prepare-tv-receivers.outputs.artifact_ready == 'true' }}
     runs-on: ubuntu-latest
-    continue-on-error: true
     permissions:
       pages: write
       id-token: write
@@ -487,7 +485,7 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     concurrency:
       group: github-pages
-      cancel-in-progress: true
+      cancel-in-progress: false
     steps:
       - name: Deploy receiver website to GitHub Pages
         id: deployment
