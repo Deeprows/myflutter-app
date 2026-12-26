@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/login_gate.dart';
 import '../services/feed_service.dart';
@@ -10,6 +11,8 @@ import '../models/ticker.dart';
 import '../widgets/news_ticker.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_drawer.dart';
+import '../services/subscription_service.dart';
+import 'plans_screen.dart';
 import 'cast_screen.dart';
 import 'shell_screen.dart';
 
@@ -24,11 +27,107 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   DateTime? _lastBack;
   TickerData _ticker = TickerData.empty;
+  bool _festiveDialogShowing = false;
+  final _subscription = SubscriptionService.instance;
 
   @override
   void initState() {
     super.initState();
     _loadHomeTicker();
+    _subscription.addListener(_checkFestiveWelcome);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkFestiveWelcome());
+  }
+
+  @override
+  void dispose() {
+    _subscription.removeListener(_checkFestiveWelcome);
+    super.dispose();
+  }
+
+  Future<void> _checkFestiveWelcome() async {
+    if (!mounted || _festiveDialogShowing || !_subscription.isFestivePremium) return;
+    final account = _subscription.accountId;
+    if (account == null) return;
+    final prefs = await SharedPreferences.getInstance();
+    final key = 'festive_premium_welcome_seen_$account';
+    if (prefs.getBool(key) == true || !mounted || _festiveDialogShowing) return;
+    _festiveDialogShowing = true;
+    await prefs.setBool(key, true);
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      builder: (dialogContext) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(22, 24, 22, 20),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(28),
+            border: Border.all(color: const Color(0xFFFFD889).withValues(alpha: .65)),
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF243C35), Color(0xFF111D1A), Color(0xFF171923)],
+            ),
+            boxShadow: [
+              BoxShadow(color: Colors.black.withValues(alpha: .35), blurRadius: 30, offset: const Offset(0, 14)),
+            ],
+          ),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Container(
+              width: 66, height: 66,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: const Color(0xFFFFD889).withValues(alpha: .16),
+                border: Border.all(color: const Color(0xFFFFD889).withValues(alpha: .5)),
+              ),
+              child: const Icon(Icons.card_giftcard_rounded, color: Color(0xFFFFD889), size: 34),
+            ),
+            const SizedBox(height: 16),
+            const Text('A festive gift for you!',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Color(0xFFFFE4AE), fontSize: 23, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 10),
+            const Text(
+              'Celebrate the season with 15 days of Deeprowss Premium, on us! Your complimentary access has been added to your account.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.white, fontSize: 14, height: 1.5, fontWeight: FontWeight.w500),
+            ),
+            const SizedBox(height: 10),
+            const Text('Enjoy uninterrupted entertainment, Premium movies and Smart Decoder benefits. Happy holidays!',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Color(0xFFD5E1DA), fontSize: 12.5, height: 1.45)),
+            const SizedBox(height: 18),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: () {
+                  Navigator.of(dialogContext).pop();
+                  Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => const PlansScreen(),
+                  ));
+                },
+                icon: const Icon(Icons.workspace_premium_rounded),
+                label: const Text('View my Premium'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFFFFD889),
+                  foregroundColor: const Color(0xFF1B2923),
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                  textStyle: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w900),
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Enjoy Deeprowss', style: TextStyle(color: Color(0xFFD5E1DA), fontWeight: FontWeight.w700)),
+            ),
+          ]),
+        ),
+      ),
+    );
+    _festiveDialogShowing = false;
   }
 
   Future<void> _loadHomeTicker() async {
