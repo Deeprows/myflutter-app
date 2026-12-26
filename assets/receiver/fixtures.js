@@ -65,6 +65,9 @@
           { url: s('url'), name: 'Main stream', referer: s('referer'), ua: s('ua') },
           ...Object.keys(raw).filter(key => /^altUrl\d*$/i.test(key)).sort((a,b) => Number(a.replace(/\D/g,'')) - Number(b.replace(/\D/g,''))).map((key,i) => ({ url: s(key), name: 'Alternative stream ' + (i + 1), referer: s(key.replace(/^altUrl/i,'altReferer')), ua: s(key.replace(/^altUrl/i,'altUa')) }))
         ].filter(x => x.url);
+    if (s('url') && !streams.some(x => x.url === s('url'))) {
+      streams.unshift({url:s('url'),name:'Main stream',referer:s('referer'),ua:s('ua')});
+    }
     return {
       id: s('id') || s('home') + '-' + s('away') + '-' + s('kickoff'),
       home: s('home'), away: s('away'), homeLogo: s('homeLogo'), awayLogo: s('awayLogo'),
