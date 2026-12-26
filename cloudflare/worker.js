@@ -1623,6 +1623,9 @@ async function subscriptions(request, env, url, ctx = null) {
         // Premium bought before accounts existed lived on the phone's install
         // id: hand it to the Gmail it was paid with (never to another one).
         await claimLegacyPremium(env, who, legacyInstall);
+        // Ensure existing Gmail accounts receive the festive gift on their
+        // first subscription refresh, even before opening Fan Zone.
+        await grantWelcomePremium(env, who);
       }
     }
 
