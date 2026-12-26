@@ -77,7 +77,7 @@ function fanSetTsdbKey(env) {
 export default {
   async scheduled(controller,env,ctx) {
     fanSetTsdbKey(env);
-    const task=(async()=>{if(!env.DB)return;await fanInit(env.DB);await fanSyncResults(env);})();
+    const task=(async()=>{if(!env.DB)return;await fanInit(env.DB);await ensureSchema(env);await grantWelcomePremiumToAll(env);await fanSyncResults(env);})();
     ctx.waitUntil(task);
   },
   async fetch(request, env, ctx) {
@@ -1155,6 +1155,9 @@ async function ensureSchema(env) {
       "CREATE TABLE IF NOT EXISTS payments (reference TEXT PRIMARY KEY, install_id TEXT, email TEXT, amount INTEGER, created_at INTEGER NOT NULL DEFAULT 0)"
     ),
     env.DB.prepare(
+      "CREATE TABLE IF NOT EXISTS welcome_premium_grants (user_id TEXT PRIMARY KEY, granted_at INTEGER NOT NULL, expires_at INTEGER NOT NULL)"
+    ),
+    env.DB.prepare(
       "CREATE TABLE IF NOT EXISTS tokens (token TEXT PRIMARY KEY, days INTEGER NOT NULL, bound_to TEXT, note TEXT, created_at INTEGER NOT NULL DEFAULT 0, redeemed_by TEXT, redeemed_at INTEGER)"
     ),
     env.DB.prepare(
@@ -2057,6 +2060,35 @@ async function addDays(env, installId, { email, source, days }) {
   return expires;
 }
 
+/** One-time 15-day launch benefit for every Gmail account. The grant ledger
+ * and entitlement update run in one D1 batch, so retries cannot double-credit
+ * an account and existing paid time is always preserved. */
+async function grantWelcomePremium(env, userId) {
+  const id=String(userId||'');
+  if(!/^[a-f0-9]{64}$/.test(id))return false;
+  const now=Date.now(), expires=now+15*DAY_MS;
+  const results=await env.DB.batch([
+    env.DB.prepare("INSERT OR IGNORE INTO welcome_premium_grants(user_id,granted_at,expires_at) SELECT id,?,MAX(?,COALESCE((SELECT expires_at FROM subs WHERE install_id=fan_accounts.id),0))+? FROM fan_accounts WHERE id=?")
+      .bind(now,now,15*DAY_MS,id),
+    env.DB.prepare("INSERT INTO subs(install_id,email,expires_at,source,updated_at) SELECT g.user_id,a.email,g.expires_at,'launch_promo',g.granted_at FROM welcome_premium_grants g JOIN fan_accounts a ON a.id=g.user_id WHERE g.user_id=? AND g.granted_at=? ON CONFLICT(install_id) DO UPDATE SET expires_at=MAX(subs.expires_at,excluded.expires_at),email=COALESCE(excluded.email,subs.email),source='launch_promo',updated_at=excluded.updated_at")
+      .bind(id,now),
+  ]);
+  const inserted=Number(results?.[0]?.meta?.changes ?? results?.[0]?.changes ?? 0)===1;
+  if(inserted)await fanPush(env,id,{
+    type:"subscription",kind:"premium_activated",
+    title:"Your 15 Days of Deeprowss Premium Are Here 🎁",
+    body:"Enjoy 15 days of Premium access, on us. Your existing paid time is preserved."
+  });
+  return inserted;
+}
+
+async function grantWelcomePremiumToAll(env) {
+  const rows=await env.DB.prepare("SELECT id FROM fan_accounts ORDER BY created_at ASC").all();
+  let granted=0;
+  for(const row of rows.results||[])if(await grantWelcomePremium(env,row.id))granted++;
+  return {eligible:(rows.results||[]).length,granted};
+}
+
 /** Turns a successful Paystack transaction into premium time, once. */
 async function settle(env, tx) {
   if (!tx || tx.status !== "success") return null;
@@ -2508,7 +2540,10 @@ async function subAdmin(request, env, url) {
     }
     const daysOk = days >= 0 && days <= MAX_TOKEN_DAYS;
 
-    if (action === "mint") {
+    if (action === "promo_grant_all") {
+      const result=await grantWelcomePremiumToAll(env);
+      note=`15-day launch offer processed: ${result.granted} new grant(s) across ${result.eligible} registered account(s). Repeat runs do not duplicate grants.`;
+    } else if (action === "mint") {
       const count = Math.min(
         20,
         Math.max(1, parseInt(String(form.get("count") || "1"), 10) || 1)
@@ -3840,6 +3875,7 @@ async function fanAccountAuth(request,env) {
     await db.prepare('UPDATE fan_accounts SET email=?,name=?,photo=? WHERE id=?').bind(identity.email,identity.name,identity.photo,id).run();
   }
   await fanMigrateInstall(db,body.legacyToken,id,isNew);
+  if(isNew)await grantWelcomePremium(env,id);
   return json({ok:true,user:{id,email:identity.email,name:identity.name,photo:identity.photo}});
 }
 
