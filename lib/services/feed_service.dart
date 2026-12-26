@@ -751,12 +751,6 @@ class FeedService {
 
   static const _hiddenChannelCacheKey = 'cache_global_hidden_channel_urls';
 
-  /// Reads global moderation state. Keep the last successful response locally
-  /// so a temporary Worker/network failure cannot make hidden streams reappear.
-  Future<Set<String>> globallyHiddenChannelUrls({bool refresh = true}) async {
-    final prefs = await SharedPreferences.getInstance();
-    final base = AppConfig.feedBase.trim().replaceAll(RegExp(r'/+
-
   Future<List<MatchoraEvent>> _applyGlobalChannelHides(
       List<MatchoraEvent> events) async {
     final hidden = await _globallyHiddenChannelUrls();
