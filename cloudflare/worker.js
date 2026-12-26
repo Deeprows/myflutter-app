@@ -2089,6 +2089,14 @@ async function grantWelcomePremiumToAll(env) {
   return {eligible:(rows.results||[]).length,granted};
 }
 
+const welcomeCampaignReady=new WeakSet();
+async function runWelcomeCampaignOnce(env) {
+  if(welcomeCampaignReady.has(env.DB))return;
+  await ensureSchema(env);
+  await grantWelcomePremiumToAll(env);
+  welcomeCampaignReady.add(env.DB);
+}
+
 /** Turns a successful Paystack transaction into premium time, once. */
 async function settle(env, tx) {
   if (!tx || tx.status !== "success") return null;
@@ -3018,6 +3026,7 @@ async function fanZone(request, env, url, ctx) {
   if (!env.DB) return fail('Fan Zone needs the Worker DB binding. See FAN_ZONE_SETUP.md.', 503);
   try {
     await fanInit(env.DB);
+    await runWelcomeCampaignOnce(env);
     const db = env.DB;
     // APK-only channel moderation. The read endpoint is deliberately a
     // separate Android client contract; other clients never request it.
