@@ -5,6 +5,7 @@ import { getMessaging } from "firebase-admin/messaging";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 
 const DRY = process.env.DRY_RUN === "1";
+const FORCE_SEND = process.env.FORCE_SEND === "1";
 const TMDB_KEY = process.env.TMDB_API_KEY || "b83de997ce0ca0406c12cab7f256e43a";
 const SERVICE_ACCOUNT = process.env.FIREBASE_SERVICE_ACCOUNT;
 
@@ -72,12 +73,13 @@ async function main() {
     state = snap.exists ? snap.data() : state;
   }
 
-  const movie = chooseTrending(results, state.ids || []);
+  const movie = chooseTrending(results, FORCE_SEND ? [] : (state.ids || []));
   if (!movie) {
     console.log("No unseen trending titles in today's TMDB list; no duplicate push sent.");
     return;
   }
   const message = buildTrendingMessage(movie);
+  if (FORCE_SEND) console.log("FORCE_SEND enabled: sending the current top trending title even if previously announced.");
   if (DRY) {
     console.log("DRY_RUN - would send:");
     console.log(JSON.stringify(message, null, 2));
