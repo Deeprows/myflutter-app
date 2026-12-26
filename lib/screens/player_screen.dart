@@ -1,5 +1,6 @@
 import 'dart:convert' show HtmlEscape, HtmlEscapeMode, utf8;
 import 'dart:ui' show ImageFilter;
+import 'dart:ui' as ui show TextDirection;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show Factory, defaultTargetPlatform, TargetPlatform;
@@ -2286,7 +2287,7 @@ class _PlayerHintMarqueeState extends State<_PlayerHintMarquee>
     );
     final painter = TextPainter(
       text: TextSpan(text: widget.text, style: style),
-      textDirection: TextDirection.ltr,
+      textDirection: ui.TextDirection.ltr,
       maxLines: 1,
     )..layout();
     final textWidth = painter.width;
