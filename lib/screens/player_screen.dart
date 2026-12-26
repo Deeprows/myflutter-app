@@ -1802,28 +1802,14 @@ class _PlayerScreenState extends State<PlayerScreen>
   /// Compact playback actions and guidance directly under the match video.
   Widget _matchPlayerTools() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 7, 14, 7),
-      child: Row(
-        children: [
-          Expanded(
-            child: Container(
-              height: 31,
-              padding: const EdgeInsets.symmetric(horizontal: 9),
-              decoration: BoxDecoration(
-                color: Ui.card,
-                borderRadius: BorderRadius.circular(99),
-                border: Border.all(color: Ui.line),
-              ),
-              child: const SizedBox.shrink(),
-            ),
-          ),
-          const SizedBox(width: 7),
-          _IconAction(
-            icon: Icons.fullscreen_rounded,
-            tooltip: 'Full screen',
-            onTap: _toggleLandscape,
-          ),
-        ],
+      padding: const EdgeInsets.fromLTRB(14, 5, 14, 5),
+      child: Align(
+        alignment: Alignment.centerRight,
+        child: _IconAction(
+          icon: Icons.fullscreen_rounded,
+          tooltip: 'Full screen',
+          onTap: _toggleLandscape,
+        ),
       ),
     );
   }
