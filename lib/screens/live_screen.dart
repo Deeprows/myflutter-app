@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config.dart';
 import '../models/fixture.dart';
@@ -37,6 +38,8 @@ import 'support_browser_screen.dart';
 import '../utils/l10n.dart';
 import '../services/subscription_service.dart';
 import 'plans_screen.dart';
+import 'auth_screen.dart';
+import '../services/auth_service.dart';
 import 'remove_ads_screen.dart';
 
 enum _Filter { all, live, upcoming, ended }
@@ -56,6 +59,8 @@ class _LiveScreenState extends State<LiveScreen> {
   bool _loading = true;
   _Filter _filter = _Filter.all;
   TickerData _ticker = TickerData.empty;
+  bool _festiveAccepted = false;
+  bool _festiveDialogShowing = false;
 
   final ValueNotifier<DateTime> _now = ValueNotifier(DateTime.now());
   Timer? _timer;
@@ -78,6 +83,8 @@ class _LiveScreenState extends State<LiveScreen> {
   @override
   void initState() {
     super.initState();
+    _restoreFestiveAcceptance();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _showFestiveGiftPopup());
     _scroll.addListener(() => _scrollMemory.save(_scroll.offset));
 
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
@@ -190,6 +197,142 @@ class _LiveScreenState extends State<LiveScreen> {
     _scroll.dispose();
 
     super.dispose();
+  }
+
+  static const String _festiveSeenKey = 'festive_live_popup_seen_v1';
+  static const String _festiveAcceptedKey = 'festive_live_gift_accepted_v1';
+
+  Future<void> _restoreFestiveAcceptance() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() => _festiveAccepted = prefs.getBool(_festiveAcceptedKey) ?? false);
+  }
+
+  Future<void> _showFestiveGiftPopup() async {
+    if (!mounted || _festiveDialogShowing) return;
+    _festiveDialogShowing = true;
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted || prefs.getBool(_festiveSeenKey) == true) {
+      _festiveDialogShowing = false;
+      return;
+    }
+    await prefs.setBool(_festiveSeenKey, true);
+    if (!mounted) {
+      _festiveDialogShowing = false;
+      return;
+    }
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      builder: (dialogContext) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(22, 22, 22, 18),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(26),
+            border: Border.all(color: const Color(0xFFFFD889).withValues(alpha: .7)),
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF243C35), Color(0xFF111D1A), Color(0xFF171923)],
+            ),
+            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .4), blurRadius: 28, offset: const Offset(0, 12))],
+          ),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Container(
+              width: 62, height: 62,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xFFFFD889).withValues(alpha: .16)),
+              child: const Icon(Icons.card_giftcard_rounded, color: Color(0xFFFFD889), size: 32),
+            ),
+            const SizedBox(height: 14),
+            const Text('YOUR FESTIVE PREMIUM GIFT',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Color(0xFFFFE4AE), fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: .8)),
+            const SizedBox(height: 8),
+            const Text('Get 15 days of Premium FREE',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 9),
+            Text(
+              AuthService.instance.signedIn
+                  ? 'Accept your festive gift and continue to your Premium account.'
+                  : 'Register for free to claim your 15-day Deeprowss Premium gift.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Color(0xFFD5E1DA), fontSize: 13, height: 1.45, fontWeight: FontWeight.w500),
+            ),
+            const SizedBox(height: 18),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: () async {
+                  Navigator.of(dialogContext).pop();
+                  final acceptedPrefs = await SharedPreferences.getInstance();
+                  await acceptedPrefs.setBool(_festiveAcceptedKey, true);
+                  if (mounted) setState(() => _festiveAccepted = true);
+                  await _claimFestiveGift();
+                },
+                icon: const Icon(Icons.card_giftcard_rounded),
+                label: const Text('ACCEPT GIFT'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFFFFD889),
+                  foregroundColor: const Color(0xFF1B2923),
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, letterSpacing: .5),
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Maybe later', style: TextStyle(color: Color(0xFFD5E1DA), fontWeight: FontWeight.w700)),
+            ),
+          ]),
+        ),
+      ),
+    );
+    _festiveDialogShowing = false;
+  }
+
+  Future<void> _claimFestiveGift() async {
+    if (!AuthService.instance.signedIn) {
+      final registered = await Navigator.of(context).push<bool>(
+        MaterialPageRoute<bool>(builder: (_) => const AuthScreen()),
+      );
+      if (registered != true || !mounted) return;
+    }
+    await SubscriptionService.instance.refresh(force: true);
+    if (!mounted) return;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(builder: (_) => const PlansScreen()),
+    );
+  }
+
+  Widget _festiveCountdownOverlay() {
+    final remaining = DateTime(2027, 1, 11).difference(DateTime.now()).inSeconds;
+    final days = remaining <= 0 ? 0 : (remaining / Duration.secondsPerDay).ceil();
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: _claimFestiveGift,
+        borderRadius: BorderRadius.circular(30),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+          decoration: BoxDecoration(
+            color: const Color(0xE91A211F),
+            borderRadius: BorderRadius.circular(30),
+            border: Border.all(color: const Color(0xFFFFD889).withValues(alpha: .72)),
+            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .28), blurRadius: 12, offset: const Offset(0, 4))],
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.card_giftcard_rounded, color: Color(0xFFFFD889), size: 15),
+            const SizedBox(width: 6),
+            Text('$days days to go',
+              style: const TextStyle(color: Color(0xFFFFE4AE), fontSize: 10.5, fontWeight: FontWeight.w900)),
+          ]),
+        ),
+      ),
+    );
   }
 
   Future<void> _pollScores() async {
