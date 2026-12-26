@@ -8,6 +8,7 @@
   'use strict';
   const $ = id => document.getElementById(id);
   const ROOT = 'https://raw.githubusercontent.com/Deeprows/myflutter-app/main/assets/data/';
+  const API_DIRECTORY_URL = 'https://deeprowss-feed.deeprows.workers.dev/public/data/api_endpoints.json';
   const DEFAULT_MIN = 130;
   const REFRESH_MS = 2 * 60 * 1000;
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -18,7 +19,7 @@
   let apiDirectory = {};
   async function loadApiDirectory() {
     try {
-      const r = await fetch(ROOT + 'api_endpoints.json?_f=' + Date.now(), { cache: 'no-store' });
+      const r = await fetch(API_DIRECTORY_URL + '?_refresh=' + Date.now(), { cache: 'no-store', headers: { 'Cache-Control': 'no-cache' } });
       if (r.ok) apiDirectory = await r.json();
     } catch (_) {}
   }
@@ -43,11 +44,15 @@
     return null;
   }
   async function providerPayloads(adapter, fallbackName) {
+    const hasDirectory = Array.isArray(apiDirectory.providers);
     const sources = providersFor(adapter);
     if (sources.length) {
       const rows = await Promise.all(sources.map(p => getJsonUrl(p.url)));
       return rows.filter(x => x != null);
     }
+    // Once the central directory is present, an empty/disabled provider list
+    // means OFF. Do not silently resurrect the bundled JSON as a fallback.
+    if (hasDirectory) return [];
     const legacy = await getJson(fallbackName);
     return legacy == null ? [] : [legacy];
   }
@@ -78,8 +83,9 @@
     };
   }
   const providerEnabled = id => {
-    const row = (Array.isArray(apiDirectory.providers) ? apiDirectory.providers : []).find(p => p && p.id === id);
-    return !row || row.enabled !== false;
+    const hasDirectory = Array.isArray(apiDirectory.providers);
+    const row = (hasDirectory ? apiDirectory.providers : []).find(p => p && p.id === id);
+    return row ? row.enabled === true : !hasDirectory;
   };
   const sectionEnabled = (section, key) => !apiDirectory[section] || apiDirectory[section][key] !== false;
   const providerUrl = (id, fallback) => {
@@ -361,7 +367,9 @@
     if (!force && now - espnAt < scorePollMs()) return;
     espnBusy = true;
     try {
+      const hasProviderDirectory = Array.isArray(apiDirectory.providers);
       const configured = providersFor('espnScoreboard');
+      if (hasProviderDirectory && !configured.length) return;
       const bases = configured.length ? configured.map(p => p.url) : [scoreFeedUrl()];
       const dates = scoreDates(list);
       const boards = await Promise.all(bases.flatMap(base => dates.map(d => fetchScoreboard(base,d))));
