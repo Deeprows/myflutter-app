@@ -2098,7 +2098,8 @@ async function grantWelcomePremium(env, userId) {
  * reinstalls, cleared app data, or concurrent requests from granting it twice. */
 async function claimFestiveGift(env, url, request) {
   if (request.method !== "POST") return json({ error: "method not allowed" }, 405);
-  const id = String(url.searchParams.get("install") || "");
+  const body = await request.json().catch(() => ({}));
+  const id = String(body.install_id || url.searchParams.get("install") || "");
   if (!/^[a-f0-9]{64}$/.test(id)) return json({ error: "bad account id" }, 400);
   const now = Date.now();
   const results = await env.DB.batch([
