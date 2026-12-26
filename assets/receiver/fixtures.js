@@ -60,10 +60,10 @@
     const t = Date.parse(k);
     if (!s('home') || !s('away') || Number.isNaN(t)) return null;
     const streams = Array.isArray(raw.streams)
-      ? raw.streams.map(x => ({ url: String(x && x.url || '').trim(), referer: String(x && (x.referer || x.referrer) || '').trim(), ua: String(x && (x.ua || x.userAgent || x.user_agent) || '').trim() })).filter(x => x.url)
+      ? raw.streams.map(x => ({ url: String(x && x.url || '').trim(), name: String(x && (x.name || x.label) || '').trim(), referer: String(x && (x.referer || x.referrer) || '').trim(), ua: String(x && (x.ua || x.userAgent || x.user_agent) || '').trim() })).filter(x => x.url)
       : [
-          { url: s('url'), referer: s('referer'), ua: s('ua') },
-          ...Object.keys(raw).filter(key => /^altUrl\d*$/i.test(key)).sort((a,b) => Number(a.replace(/\D/g,'')) - Number(b.replace(/\D/g,''))).map(key => ({ url: s(key), referer: s(key.replace(/^altUrl/i,'altReferer')), ua: s(key.replace(/^altUrl/i,'altUa')) }))
+          { url: s('url'), name: 'Main stream', referer: s('referer'), ua: s('ua') },
+          ...Object.keys(raw).filter(key => /^altUrl\d*$/i.test(key)).sort((a,b) => Number(a.replace(/\D/g,'')) - Number(b.replace(/\D/g,''))).map((key,i) => ({ url: s(key), name: 'Alternative stream ' + (i + 1), referer: s(key.replace(/^altUrl/i,'altReferer')), ua: s(key.replace(/^altUrl/i,'altUa')) }))
         ].filter(x => x.url);
     return {
       id: s('id') || s('home') + '-' + s('away') + '-' + s('kickoff'),
@@ -74,6 +74,136 @@
       streams
     };
   }
+  const providerEnabled = id => {
+    const row = (Array.isArray(apiDirectory.providers) ? apiDirectory.providers : []).find(p => p && p.id === id);
+    return !row || row.enabled !== false;
+  };
+  const sectionEnabled = (section, key) => !apiDirectory[section] || apiDirectory[section][key] !== false;
+  const providerUrl = (id, fallback) => {
+    const row = (Array.isArray(apiDirectory.providers) ? apiDirectory.providers : []).find(p => p && p.id === id);
+    return row && row.enabled !== false && /^https?:\/\//i.test(String(row.url || '')) ? row.url : fallback;
+  };
+  const fetchPayload = async url => {
+    if (!url || !/^https?:\/\//i.test(url)) return null;
+    return getJsonUrl(url);
+  };
+  const teamKey = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+    .toLowerCase().replace(/\b(?:football club|soccer club|fc|cf|afc|sc|ac|as|rcd|cd|club)\b/g,' ')
+    .replace(/[^a-z0-9]/g,'');
+  const eventTime = value => {
+    if (typeof value === 'number') return value > 100000000000 ? value : value * 1000;
+    const parsed = Date.parse(String(value || ''));
+    return Number.isFinite(parsed) ? parsed : 0;
+  };
+  const eventMatches = (fixture, home, away, kickoff) => {
+    const a = teamKey(fixture.home), b = teamKey(fixture.away), x = teamKey(home), y = teamKey(away);
+    if (!a || !b || !x || !y || !((a === x && b === y) || (a === y && b === x))) return false;
+    return !kickoff || Math.abs(fixture.start - kickoff) <= 24 * 3600000;
+  };
+  function appendEventChannels(list, home, away, kickoff, channels) {
+    const target = list.find(f => eventMatches(f, home, away, kickoff));
+    if (!target) return;
+    const seen = new Set(target.streams.map(s => s.url));
+    channels.forEach(channel => {
+      const url = String(channel.url || '').trim();
+      if (!url || !/^https?:\/\//i.test(url) || seen.has(url)) return;
+      seen.add(url);
+      target.streams.push({
+        url, name: String(channel.name || channel.label || 'Live channel'),
+        referer: String(channel.referer || ''), ua: String(channel.ua || '')
+      });
+    });
+  }
+  async function loadMatchApiChannels(list) {
+    const tasks = [];
+    const matchora = apiDirectory.matchora || {};
+    if (sectionEnabled('matchora','scheduleEnabled') && providerEnabled('matchora_schedule')) {
+      const url = providerUrl('matchora_schedule', matchora.scheduleUrl || '');
+      tasks.push((async () => {
+        const payload = await fetchPayload(url);
+        const rows = payload && Array.isArray(payload.events) ? payload.events : (payload && payload.home ? [payload] : []);
+        rows.forEach(ev => {
+          const channels = (Array.isArray(ev.channels) ? ev.channels : []).map(ch => ({
+            name: ch && (ch.name || ch.label) || 'Matchora',
+            url: ch && ch.url, referer: ch && (ch.referer || ch.referrer) || matchora.referer || ''
+          }));
+          appendEventChannels(list, ev.home, ev.away, eventTime(ev.kickoff), channels);
+        });
+      })());
+    }
+    const sg = apiDirectory.sportsguru || {};
+    if (sectionEnabled('sportsguru','enabled') && providerEnabled('sportsguru_schedule')) {
+      const url = providerUrl('sportsguru_schedule', sg.scheduleUrl || '');
+      tasks.push((async () => {
+        const payload = await fetchPayload(url);
+        (payload && Array.isArray(payload.events) ? payload.events : []).forEach(ev => {
+          const sources = Array.isArray(ev.sources) ? ev.sources.slice() : [];
+          sources.sort((a,b) => (b && b.isPrimary === true ? 1 : 0) - (a && a.isPrimary === true ? 1 : 0));
+          appendEventChannels(list, ev.home, ev.away, eventTime(ev.startsAt), sources.map(s => ({
+            name: 'Sportsguru · ' + String(s && (s.name || 'Stream') || 'Stream'),
+            url: s && s.url, referer: sg.referer || 'https://sportsguru.st/'
+          })));
+        });
+      })());
+    }
+    const ab = apiDirectory.abisnews || {};
+    if (sectionEnabled('abisnews','enabled') && providerEnabled('abisnews_schedule')) {
+      const url = providerUrl('abisnews_schedule', ab.scheduleUrl || '');
+      tasks.push((async () => {
+        const payload = await fetchPayload(url);
+        if (!payload || !Array.isArray(payload.events)) return;
+        const names = new Map();
+        (Array.isArray(payload.channels) ? payload.channels : []).forEach(ch => {
+          try { names.set(new URL(ch.url).pathname.split('/').pop().toLowerCase(), String(ch.name || '')); } catch (_) {}
+        });
+        payload.events.forEach(ev => {
+          let title = String(ev.event || '').trim();
+          if (title.includes(':')) title = title.slice(title.indexOf(':') + 1).trim();
+          const at = title.toLowerCase().indexOf(' vs ');
+          if (at <= 0) return;
+          const home = title.slice(0,at).trim(), away = title.slice(at+4).trim();
+          let kickoff = eventTime(ev.timestamp);
+          if (!kickoff) kickoff = eventTime(ev.date && ev.time ? ev.date + 'T' + ev.time + ':00Z' : '');
+          const links = Array.isArray(ev.links) ? ev.links : [];
+          appendEventChannels(list, home, away, kickoff, links.map((raw,i) => {
+            const url = String(raw || '').trim();
+            let key = ''; try { key = new URL(url).pathname.split('/').pop().toLowerCase(); } catch (_) {}
+            return {name:'Abisnews · ' + (names.get(key) || ('Stream ' + (i+1))),url,referer:ab.referer || 'https://abisnews.com/'};
+          }));
+        });
+      })());
+    }
+    await Promise.all(tasks);
+  }
+  async function loadFlyEmbedMatches(list) {
+    if (!sectionEnabled('flyembed','enabled') || !providerEnabled('flyembed_matches')) return;
+    const section = apiDirectory.flyembed || {};
+    const url = providerUrl('flyembed_matches', section.matchesUrl || '');
+    const payload = await fetchPayload(url);
+    const rows = payload && Array.isArray(payload.matches) ? payload.matches : [];
+    rows.forEach(raw => {
+      const sport = String(raw.sport || raw.category || '').toLowerCase();
+      const leagueName = String(raw.league || '');
+      if (sport && !/soccer|football/.test(sport)) return;
+      if (!sport && !/(premier|la liga|serie|bundesliga|ligue|champions league|europa|fa cup|efl|copa|world cup|mls|pro league|eredivisie|primeira|scottish|championship|league|afcon|uefa|fifa|libertadores|sudamericana|football|soccer|friendly|qualifying)/i.test(leagueName)) return;
+      const home = String(raw.teamOne || '').trim(), away = String(raw.teamTwo || '').trim();
+      const id = String(raw.id || '').trim(), stream = String(raw.iframeUrl || '').trim();
+      const kickoff = eventTime(String(raw.date || '') + 'T' + String(raw.time || '') + (String(raw.time || '').length === 5 ? ':00' : ''));
+      if (!home || !away || !id || !/^https:\/\//i.test(stream) || !kickoff) return;
+      const existing = list.find(f => eventMatches(f, home, away, kickoff));
+      if (existing) {
+        if (!existing.streams.some(s => s.url === stream)) existing.streams.push({url:stream,name:'FlyEmbed',referer:section.referer || 'https://flyembed-panel.pages.dev/'});
+      } else {
+        list.push({
+          id:'flyembed:' + id, home, away,
+          homeLogo:String(raw.teamOneLogo || ''), awayLogo:String(raw.teamTwoLogo || ''),
+          league:leagueName || 'Football', scoreLeague:'', start:kickoff, mins:DEFAULT_MIN,
+          url:stream, altUrl:'', referer:section.referer || 'https://flyembed-panel.pages.dev/', ua:'',
+          streams:[{url:stream,name:'FlyEmbed',referer:section.referer || 'https://flyembed-panel.pages.dev/',ua:''}]
+        });
+      }
+    });
+  }
   async function load() {
     await loadApiDirectory();
     const [lists, conf] = await Promise.all([providerPayloads('deeprowssFixtures', 'fixtures.json'), getJson('app_config.json')]);
@@ -82,7 +212,9 @@
     if (list.length) {
       const unique = new Map();
       list.map(parse).filter(Boolean).forEach(f => unique.set(f.id, f));
-      fixtures = [...unique.values()]; loaded = true; failed = false;
+      const merged = [...unique.values()];
+      await Promise.all([loadFlyEmbedMatches(merged), loadMatchApiChannels(merged)]);
+      fixtures = merged; loaded = true; failed = false;
     } else if (!loaded) failed = true;
     render(false);
     espnLoad(false);
@@ -364,6 +496,10 @@
   .fx-pop .fx-dl{width:100%;min-height:52px;font-size:16px;margin-bottom:10px}
   .fx-stream-choices{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
   .fx-stream-choices .fx-dl{margin:0}
+  .fx-api-channel-list{display:grid;gap:7px;margin:0 0 12px}
+  .fx-api-channel-list>b{font-size:12px;color:#aebdce;letter-spacing:.08em;text-transform:uppercase}
+  .fx-api-channel{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:42px;padding:9px 12px;border-radius:11px;background:#101b28;border:1px solid #2c4960;color:#fff;text-align:left;font:700 13px inherit}
+  .fx-api-channel strong{color:var(--accent2,#6fd6fb);font-size:14px}
   @media(max-width:420px){.fx-stream-choices{grid-template-columns:1fr 1fr}.fx-stream-choices .fx-dl{font-size:15px}}
   .fx-pop .fx-connect{width:100%;min-height:46px}
   .fx-ver{margin-top:12px;text-align:center;font-size:11px;letter-spacing:.08em;color:#7f90a5}
@@ -511,7 +647,7 @@
     const m = espnFor(f, now), has = hasScore(m);
     const desktopApp = !!window.deeprowssDesktop && window.deeprowssDesktop.platform === 'win32';
     const hasStreams = Array.isArray(f.streams) ? f.streams.some(s => /^https?:\/\//i.test(String(s && s.url || ''))) : /^https?:\/\//i.test(f.url || '');
-    const allowAdPlayback = location.hostname === 'deeprowss.pages.dev' && !!f.url;
+    const allowAdPlayback = location.hostname === 'deeprowss.pages.dev' && hasStreams;
     const hasAlt = /^https?:\/\//i.test(f.altUrl || '');
     const download = desktopApp ? '' : (url ? '<button type="button" class="fx-dl" id="fxDl">⬇ Download Deeprowss App</button>' : '<p class="fx-meta">The download link is not available right now. Please try again in a moment.</p>');
     const watch = desktopApp && hasStreams
@@ -530,11 +666,32 @@
         '<div class="fx-opt"><span class="ic">📺</span><div><b>Use the original connection option</b><p>Non-subscribers can still use the existing <b>Connect with App</b> option: open <b>Smart Decoder</b> in the app, tap <b>Send to receiver page</b>, then scan the QR code here. You can also use the other existing viewing options in the app.</p><p class="fx-tip"><b>Direct playback:</b> Windows Premium subscribers can use <b>Watch here</b> to play immediately on this PC. If you are not subscribed, choose <b>Subscribe to watch directly</b> or continue with the original connection option.</p></div></div>' +
       '</div></section><section class="fx-actions">' +
       download + watch +
+      (hasStreams && (desktopApp || allowAdPlayback)
+        ? '<div class="fx-api-channel-list"><b>Available match channels</b>' +
+          f.streams.map((s,i) => '<button type="button" class="fx-api-channel" data-stream-index="' + i + '"><span>' + esc(s.name || (i === 0 ? 'Main stream' : 'Alternative stream ' + (i+1))) + '</span><strong>▶</strong></button>').join('') +
+          '</div>'
+        : '') +
       '<button type="button" class="secondary fx-connect" id="fxConnect">Connect with App</button>' +
       (ver ? '<div class="fx-ver">LATEST VERSION ' + esc(ver) + '</div>' : '') + '</section></div></div>';
     $('fxX').onclick = closeModal;
     const play = backup => () => { closeModal(); if (window.deeprowssPlayFixture) window.deeprowssPlayFixture(f, backup); else { const s = document.getElementById('playState'); if (s) s.textContent = 'Player is unavailable. Please refresh and try again.'; } };
     const watchAds = $('fxWatchAds'); if (watchAds) watchAds.onclick = play(false);
+    modal.querySelectorAll('[data-stream-index]').forEach(button => {
+      button.onclick = async () => {
+        const index = Number(button.dataset.streamIndex) || 0;
+        if (desktopApp) {
+          button.disabled = true;
+          const allowed = typeof window.deeprowssFixtureAccess === 'function' &&
+            await window.deeprowssFixtureAccess();
+          if (!allowed) { button.disabled = false; return; }
+        }
+        closeModal();
+        if (!window.deeprowssPlayFixture || !window.deeprowssPlayFixture(f, index)) {
+          const state = document.getElementById('playState');
+          if (state) state.textContent = 'The selected match channel could not be opened. Please refresh and try again.';
+        }
+      };
+    });
     const watchWindows = $('fxWatchWindows');
     if (watchWindows) watchWindows.onclick = async () => {
       watchWindows.disabled = true;
