@@ -219,6 +219,7 @@ class SubscriptionService extends ChangeNotifier {
   static const _kVerified = 'sub_verified_ms'; // last time the Worker confirmed
   static const _kHigh = 'sub_clock_high_ms'; // latest time ever seen
   static const _kAccount = 'sub_account_id'; // Gmail account the saved copy is for
+  static const _kSource = 'sub_entitlement_source';
 
   /// How long the saved copy is trusted without hearing from the Worker. After
   /// this, ad-free switches off until the phone is online again, so a phone
@@ -230,6 +231,7 @@ class SubscriptionService extends ChangeNotifier {
   DateTime? _verified; // last successful answer from the Worker
   DateTime? _high; // clock high-water mark: stops "set the date back" tricks
   String? _account; // the Gmail account the saved copy belongs to
+  String _source = '';
   Timer? _watch;
   bool _wasPremium = false;
   int _ticks = 0;
@@ -279,6 +281,9 @@ class SubscriptionService extends ChangeNotifier {
 
   DateTime? get expiresAt => _expires;
 
+  /// True only for the complimentary festive-season launch entitlement.
+  bool get isFestivePremium => isPremium && _source == 'launch_promo';
+
   /// "09/11/2026" while ad-free is active, else null.
   String? get expiresLabel {
     final d = _expires;
@@ -311,6 +316,7 @@ class SubscriptionService extends ChangeNotifier {
       final h = prefs.getInt(_kHigh);
       if (h != null && h > 0) _high = DateTime.fromMillisecondsSinceEpoch(h);
       _account = prefs.getString(_kAccount);
+      _source = prefs.getString(_kSource) ?? '';
       // Phones updated from an older version have no "verified" stamp yet:
       // give them one grace period, the Worker check below renews it.
       if (_expires != null && _verified == null) {
@@ -342,6 +348,8 @@ class SubscriptionService extends ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_kExpires);
       await prefs.remove(_kVerified);
+      await prefs.remove(_kSource);
+      _source = '';
       if (id == null) {
         await prefs.remove(_kAccount);
       } else {
@@ -433,6 +441,15 @@ class SubscriptionService extends ChangeNotifier {
         : DateTime.now();
     _verified = trusted;
     _high = trusted;
+    _source = (j['source'] ?? '').toString();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (_source.isEmpty) {
+        await prefs.remove(_kSource);
+      } else {
+        await prefs.setString(_kSource, _source);
+      }
+    } catch (_) {}
     await _saveInt(_kVerified, trusted.millisecondsSinceEpoch);
     await _saveInt(_kHigh, trusted.millisecondsSinceEpoch);
   }
