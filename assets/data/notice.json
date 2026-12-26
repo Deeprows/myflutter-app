@@ -1,11 +1,11 @@
 {
   "enabled": true,
-  "id": "App Update",
-  "title": "🏀 BASKETBALL",
-  "message": "Basketball is temporarily unavailable and will return in the next app update. You can still watch them on the PC & Android tv versions. Thank you for your patience!",
+  "id": "Latest Update",
+  "title": "🎉 DEEPROWSS UPDATE",
+  "message": "Upgrade to the latest Deeprowss version and enjoy the return of basketball, streaming improvements, refreshed features and more. Claim your 15 days of FREE Premium access from the Premium section while this offer is available. Update now and enjoy the full Deeprowss experience!",
   "popup": true,
-  "button_text": "",
-  "button_url": "",
+  "button_text": "Update now",
+  "button_url": "https://github.com/Deeprows/myflutter-app/releases",
   "ok_text": "I understand",
   "expires": ""
 }
