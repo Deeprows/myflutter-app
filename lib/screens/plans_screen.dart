@@ -48,6 +48,8 @@ class _PlansScreenState extends State<PlansScreen> {
   int _days = 30;
   bool _loadingPlans = true;
   bool _busy = false;
+  bool _refreshingSubscription = false;
+  String? _decoderNumber;
 
   // "Request a token" card (replaces the old Free card).
   final _contact = TextEditingController();
@@ -97,9 +99,33 @@ class _PlansScreenState extends State<PlansScreen> {
     final id = _sub.accountId ?? await InstallId.get();
     if (!mounted) return;
     setState(() => _installId = id);
-    unawaited(_sub.refresh(force: true));
+    unawaited(_refreshSubscriptionStatus());
     unawaited(_checkToken());
     await _loadPlans();
+  }
+
+  Future<void> _refreshSubscriptionStatus() async {
+    if (_refreshingSubscription) return;
+    if (mounted) setState(() => _refreshingSubscription = true);
+    await _sub.refresh(force: true);
+    String? decoder;
+    if (_sub.isPremium) {
+      decoder = await _sub.issueDecoderNumber();
+    }
+    if (!mounted) return;
+    setState(() {
+      _decoderNumber = decoder;
+      _refreshingSubscription = false;
+    });
+  }
+
+  String _formatExpiry(DateTime value) {
+    final d = value.toLocal();
+    final hour = d.hour % 12 == 0 ? 12 : d.hour % 12;
+    final minute = d.minute.toString().padLeft(2, '0');
+    final second = d.second.toString().padLeft(2, '0');
+    final period = d.hour >= 12 ? 'PM' : 'AM';
+    return '${d.month}/${d.day}/${d.year}, $hour:$minute:$second $period';
   }
 
   // ------------------------------------------------------ token request
@@ -450,63 +476,122 @@ class _PlansScreenState extends State<PlansScreen> {
   }
 
   Widget _activeCard() {
-    final d = _sub.expiresAt;
+    final expiry = _sub.expiresAt;
     final days = _sub.daysLeft;
-    final date = d == null
-        ? ''
-        : '${d.day.toString().padLeft(2, '0')}/'
-            '${d.month.toString().padLeft(2, '0')}/${d.year}';
     final renewalSoon = days != null && days <= 3;
-    final remaining = days == null
-        ? 'Your Premium access is active'
-        : days == 1
-            ? '1 day remaining'
-            : '$days days remaining';
+    final green = const Color(0xFF18C78B);
+    final softGreen = const Color(0xFFB5FFE4);
+    final decoder = _decoderNumber;
+    final formattedDecoder = decoder != null && decoder.length == 10
+        ? '${decoder.substring(0, 3)} ${decoder.substring(3, 6)} ${decoder.substring(6)}'
+        : 'Not issued yet';
+
+    Widget detail(String label, String value, {bool copyable = false}) {
+      return Expanded(
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 72),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: .075),
+            borderRadius: BorderRadius.circular(15),
+            border: Border.all(color: Colors.white.withValues(alpha: .08)),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(label, style: TextStyle(color: softGreen.withValues(alpha: .85), fontSize: 10.5, fontWeight: FontWeight.w900, letterSpacing: .55)),
+            const SizedBox(height: 7),
+            Row(children: [
+              Expanded(child: SelectableText(value, maxLines: 2,
+                style: const TextStyle(color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w900))),
+              if (copyable && decoder != null)
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  constraints: const BoxConstraints.tightFor(width: 28, height: 28),
+                  padding: EdgeInsets.zero,
+                  onPressed: () async {
+                    await Clipboard.setData(ClipboardData(text: decoder));
+                    if (mounted) _toast('Decoder number copied');
+                  },
+                  icon: const Icon(Icons.copy_rounded, size: 15, color: Colors.white70),
+                ),
+            ]),
+          ]),
+        ),
+      );
+    }
+
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: _box(
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(
-            renewalSoon ? Icons.schedule_rounded : Icons.verified_rounded,
-            color: renewalSoon ? Ui.redSoft : Ui.green,
-            size: 30,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(16, 15, 16, 15),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(25),
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft, end: Alignment.bottomRight,
+            colors: [Color(0xFF075C46), Color(0xFF063B31), Color(0xFF092B29)],
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  renewalSoon ? 'Premium expires soon' : 'Premium is active',
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  '$remaining • No ads until $date',
-                  style: TextStyle(color: Ui.muted, fontSize: 13),
-                ),
-                if (_sub.isFestivePremium) ...[
-                  const SizedBox(height: 7),
-                  Text(
-                    'Festive-season gift: your complimentary 15-day Premium access is included.',
-                    style: TextStyle(color: Ui.green, fontSize: 12, fontWeight: FontWeight.w700, height: 1.35),
-                  ),
-                ],
-                if (renewalSoon) ...[
-                  const SizedBox(height: 6),
-                  Text(
-                    'Renew now to keep your Premium benefits uninterrupted.',
-                    style: TextStyle(
-                      color: Ui.redSoft,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
-              ],
+          border: Border.all(color: green.withValues(alpha: .72), width: 1.25),
+          boxShadow: [BoxShadow(color: green.withValues(alpha: .10), blurRadius: 24, offset: const Offset(0, 8))],
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            const Expanded(child: Text('My subscription', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900))),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+              decoration: BoxDecoration(color: green.withValues(alpha: .24), borderRadius: BorderRadius.circular(99), border: Border.all(color: softGreen.withValues(alpha: .25))),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Container(width: 7, height: 7, decoration: const BoxDecoration(color: Color(0xFFB5FFE4), shape: BoxShape.circle)),
+                const SizedBox(width: 7),
+                const Text('ACTIVE', style: TextStyle(color: Color(0xFFB5FFE4), fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: .5)),
+              ]),
+            ),
+          ]),
+          const SizedBox(height: 17),
+          Row(children: [
+            Container(
+              width: 82, height: 82,
+              decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: softGreen, width: 4)),
+              alignment: Alignment.center,
+              child: Text(days?.toString() ?? '✓', style: const TextStyle(color: Colors.white, fontSize: 29, fontWeight: FontWeight.w900)),
+            ),
+            const SizedBox(width: 15),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(days == null ? 'Premium is active' : '$days days remaining',
+                style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w900, height: 1.1)),
+              const SizedBox(height: 5),
+              Text(renewalSoon ? 'Renew soon to avoid interruption' : 'Premium is running smoothly',
+                style: TextStyle(color: softGreen.withValues(alpha: .9), fontSize: 13, fontWeight: FontWeight.w600)),
+            ])),
+          ]),
+          const SizedBox(height: 16),
+          Row(children: [
+            detail('EXPIRY DATE', expiry == null ? 'Unavailable' : _formatExpiry(expiry)),
+            const SizedBox(width: 9),
+            detail('DECODER NUMBER', formattedDecoder, copyable: true),
+          ]),
+          const SizedBox(height: 13),
+          Text(
+            'Your Premium access is checked against the Deeprowss server. Renew before this date to avoid interruption.',
+            style: TextStyle(color: softGreen.withValues(alpha: .9), fontSize: 12.5, height: 1.45, fontWeight: FontWeight.w600),
+          ),
+          if (_sub.isFestivePremium) ...[
+            const SizedBox(height: 7),
+            const Text('Your complimentary Premium access is included.',
+              style: TextStyle(color: Color(0xFFB5FFE4), fontSize: 12, fontWeight: FontWeight.w800)),
+          ],
+          const SizedBox(height: 13),
+          SizedBox(
+            width: double.infinity, height: 46,
+            child: OutlinedButton(
+              onPressed: _refreshingSubscription ? null : _refreshSubscriptionStatus,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Colors.white,
+                backgroundColor: Colors.white.withValues(alpha: .07),
+                side: BorderSide(color: softGreen.withValues(alpha: .28)),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+              child: _refreshingSubscription
+                  ? const SizedBox(width: 19, height: 19, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                  : const Text('Refresh subscription status', style: TextStyle(fontWeight: FontWeight.w900)),
             ),
           ),
         ]),
