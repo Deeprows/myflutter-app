@@ -175,8 +175,31 @@ class _PlayerScreenState extends State<PlayerScreen>
     return out;
   }();
   late final List<String> _sources = [for (final e in _entries) e.url];
-  String _sourceName(int i) => _displayChannelName(_entries[i].name);
+  bool _isFlyEmbedSource(int i) {
+    if (i < 0 || i >= _entries.length) return false;
+    final url = _entries[i].url.toLowerCase();
+    final referer = (_entries[i].ref ?? '').toLowerCase();
+    final name = _entries[i].name.toLowerCase();
+    return url.contains('flyembed') ||
+        referer.contains('flyembed') ||
+        name.contains('flyembed');
+  }
+
+  String _sourceName(int i) {
+    if (_isFlyEmbedSource(i)) {
+      var number = 0;
+      for (var n = 0; n <= i; n++) {
+        if (_isFlyEmbedSource(n)) number++;
+      }
+      return 'Stream $number';
+    }
+    return _displayChannelName(_entries[i].name);
+  }
+
   String _sourceLogoUrl(int i) {
+    // Matchora is a feed/provider, not the broadcaster. Its brand must never
+    // be exposed on public alternative-stream cards. The tray uses our logo.
+    if (_isMatchoraSource(i)) return '';
     final name = _sourceName(i).toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), ' ').trim();
     // Prefer the broadcaster's own brand domain over the streaming host:
     // stream URLs often point to generic embed providers, not channel logos.
@@ -1268,9 +1291,15 @@ class _PlayerScreenState extends State<PlayerScreen>
                                       width: 30, height: 30,
                                       padding: const EdgeInsets.all(3),
                                       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8)),
-                                      child: logo.isEmpty
-                                        ? const Icon(Icons.live_tv_rounded, color: Colors.black87, size: 21)
-                                        : Image.network(logo, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.live_tv_rounded, color: Colors.black87, size: 21)),
+                                      child: _isMatchoraSource(i)
+                                        ? Image.asset(
+                                            'assets/icon/logo_header.png',
+                                            fit: BoxFit.contain,
+                                            errorBuilder: (_, __, ___) => const Icon(Icons.live_tv_rounded, color: Colors.black87, size: 21),
+                                          )
+                                        : logo.isEmpty
+                                            ? const Icon(Icons.live_tv_rounded, color: Colors.black87, size: 21)
+                                            : Image.network(logo, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.live_tv_rounded, color: Colors.black87, size: 21)),
                                     ),
                                     const SizedBox(width: 7),
                                     Expanded(child: Column(
