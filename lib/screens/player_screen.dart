@@ -1798,7 +1798,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                 ),
               for (final game in _relatedBasketballMatches)
                 _relatedBasketballTile(
-                  title: '\${game.home} vs \${game.away}',
+                  title: game.home + ' vs ' + game.away,
                   subtitle: game.league,
                   live: game.live,
                   onTap: () => _openRelatedBasketball(game),
