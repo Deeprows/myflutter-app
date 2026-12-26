@@ -1693,7 +1693,7 @@ class _PlayerScreenState extends State<PlayerScreen>
         decoration: BoxDecoration(
           color: Ui.card,
           borderRadius: BorderRadius.circular(99),
-          border: Border.all(color: Ui.line),
+          border: Border.all(color: Ui.line, width: 1.2),
         ),
         child: Row(children: [
           Icon(Icons.info_outline_rounded, size: 15, color: Ui.redSoft),
@@ -1767,29 +1767,53 @@ class _PlayerScreenState extends State<PlayerScreen>
         ListView(
           padding: const EdgeInsets.fromLTRB(12, 4, 12, 104),
           children: [
-            if (RemoteConfig.instance.streamHintVisible) ...[
-              _tipBoard(),
-              const SizedBox(height: 8),
-            ],
             if (channels.isNotEmpty)
               SizedBox(
-                height: 54,
+                height: 42,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   physics: const BouncingScrollPhysics(),
                   itemCount: channels.length,
                   separatorBuilder: (_, __) => const SizedBox(width: 8),
-                  itemBuilder: (context, index) => SizedBox(
-                    width: 164,
-                    child: _matchChannelTile(
-                      name: _sourceName(index),
-                      url: channels[index].url,
-                      quality: '',
-                      detail: '',
-                      playing: index == _srcIdx,
-                      compact: true,
-                    ),
-                  ),
+                  itemBuilder: (context, index) {
+                    final selected = index == _srcIdx;
+                    final logo = _sourceLogoUrl(index);
+                    return Material(
+                      color: selected ? Ui.red : Ui.card,
+                      borderRadius: BorderRadius.circular(9),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(9),
+                        onTap: () => _pickSource(index),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(9),
+                            border: Border.all(
+                              color: selected ? Ui.red : Ui.line,
+                              width: 1,
+                            ),
+                          ),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            if (logo.isNotEmpty) ...[
+                              Image.network(logo, width: 17, height: 17,
+                                errorBuilder: (_, __, ___) => const Icon(Icons.live_tv_rounded, size: 16)),
+                              const SizedBox(width: 6),
+                            ] else ...[
+                              const Icon(Icons.live_tv_rounded, size: 16),
+                              const SizedBox(width: 6),
+                            ],
+                            Text(_sourceName(index), maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: selected ? Colors.white : Ui.text,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w800,
+                              )),
+                          ]),
+                        ),
+                      ),
+                    );
+                  },
                 ),
               )
             else
@@ -1864,8 +1888,8 @@ class _PlayerScreenState extends State<PlayerScreen>
       final uri = Uri.tryParse(logo);
       final valid = uri != null && (uri.scheme == 'https' || uri.scheme == 'http') && uri.host.isNotEmpty;
       return SizedBox(
-        width: 46,
-        height: 46,
+        width: 36,
+        height: 36,
         child: valid
             ? Image.network(logo, fit: BoxFit.contain,
                 errorBuilder: (_, __, ___) => _relatedTeamInitials(name))
@@ -1873,48 +1897,48 @@ class _PlayerScreenState extends State<PlayerScreen>
       );
     }
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: 8),
       child: Material(
         color: Ui.card,
-        borderRadius: BorderRadius.circular(17),
+        borderRadius: BorderRadius.circular(13),
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(17),
+          borderRadius: BorderRadius.circular(13),
           child: Container(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+            padding: const EdgeInsets.fromLTRB(9, 6, 9, 6),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(17),
-              border: Border.all(color: Ui.red.withValues(alpha: .82), width: 1.5),
+              borderRadius: BorderRadius.circular(13),
+              border: Border.all(color: Ui.red.withValues(alpha: .82), width: 1.2),
             ),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
                 decoration: BoxDecoration(color: Ui.cardDeep, borderRadius: BorderRadius.circular(99)),
                 child: Text(league, maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: Ui.text, fontSize: 10, fontWeight: FontWeight.w800)),
+                  style: TextStyle(color: Ui.text, fontSize: 9, fontWeight: FontWeight.w800)),
               ),
-              const SizedBox(height: 7),
+              const SizedBox(height: 3),
               Row(children: [
-                Expanded(child: Column(children: [
+                Expanded(child: Column(mainAxisSize: MainAxisSize.min, children: [
                   crest(home, homeLogo),
-                  const SizedBox(height: 3),
+                  const SizedBox(height: 1),
                   Text(home, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700)),
+                    style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w700)),
                 ])),
-                Expanded(child: Column(children: [
+                Expanded(child: Column(mainAxisSize: MainAxisSize.min, children: [
                   Text(live ? 'LIVE' : timeLabel,
                     style: TextStyle(color: live ? Ui.red : Ui.text,
-                      fontSize: 13, fontWeight: FontWeight.w900)),
-                  const SizedBox(height: 4),
-                  Text(dateLabel, style: TextStyle(color: Ui.redSoft, fontSize: 11, fontWeight: FontWeight.w700)),
+                      fontSize: 12, fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 2),
+                  Text(dateLabel, style: TextStyle(color: Ui.redSoft, fontSize: 10, fontWeight: FontWeight.w700)),
                   if (!live) ...[
-                    const SizedBox(height: 5),
-                    const Text('Upcoming match', style: TextStyle(color: Colors.white70, fontSize: 9)),
+                    const SizedBox(height: 2),
+                    const Text('Upcoming match', style: TextStyle(color: Colors.white70, fontSize: 8.5)),
                   ],
                 ])),
-                Expanded(child: Column(children: [
+                Expanded(child: Column(mainAxisSize: MainAxisSize.min, children: [
                   crest(away, awayLogo),
-                  const SizedBox(height: 3),
+                  const SizedBox(height: 1),
                   Text(away, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
                     style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w700)),
                 ])),
