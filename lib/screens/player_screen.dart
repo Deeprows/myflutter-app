@@ -532,15 +532,20 @@ class _PlayerScreenState extends State<PlayerScreen>
         for (final game in [...results[0], ...results[1]]) {
           final key = '${game.home.toLowerCase()}|${game.away.toLowerCase()}';
           if (key == '${widget.title.toLowerCase()}' || !seen.add(key)) continue;
+          final nowSeconds = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+          final upcomingOrLive = !game.finished &&
+              (game.live || (game.kickoff > nowSeconds));
           final available = game.channels.isNotEmpty || game.embedUrl.trim().isNotEmpty;
-          if (available) games.add(game);
+          if (upcomingOrLive && available) games.add(game);
         }
         if (mounted) setState(() => _relatedBasketballMatches = games.take(12).toList());
       } else {
         final fixtures = await FeedService().loadFixtures(remote: true);
         final current = widget.chatMatch ?? widget.title;
+        final now = DateTime.now();
         final matches = fixtures.where((f) =>
           f.title.toLowerCase() != current.toLowerCase() &&
+          f.phaseAt(now) != MatchPhase.ended &&
           f.hasStream &&
           (f.url.trim().isNotEmpty || f.manualStreams.any((m) => m.url.trim().isNotEmpty))
         ).toList();
