@@ -1737,13 +1737,31 @@ class _PlayerScreenState extends State<PlayerScreen>
     }
     Widget team(String name, String logo) {
       final value = logo.trim();
-      final imageUrl = RegExp(r'^\\d+
-        const SizedBox(height: 5),
-        Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
-          textAlign: TextAlign.center,
-          style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w800)),
-      ]),
-    );
+      final imageUrl = RegExp(r'^\d+$').hasMatch(value)
+          ? 'https://media.api-sports.io/football/teams/$value.png'
+          : value;
+      final uri = Uri.tryParse(imageUrl);
+      final validImage = uri != null &&
+          (uri.scheme == 'https' || uri.scheme == 'http') && uri.host.isNotEmpty;
+      return Expanded(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          CircleAvatar(
+            radius: 22,
+            backgroundColor: Colors.white.withValues(alpha: .09),
+            child: validImage
+                ? ClipOval(child: Image.network(imageUrl, width: 40, height: 40,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, __, ___) => Text(initials(name),
+                      style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900))))
+                : Text(initials(name), style: const TextStyle(
+                    color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900)),
+          ),
+          const SizedBox(height: 5),
+          Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w800)),
+        ]),
+      );
     }
     return Container(
       color: Colors.black,
