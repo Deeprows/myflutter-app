@@ -1814,15 +1814,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                 borderRadius: BorderRadius.circular(99),
                 border: Border.all(color: Ui.line),
               ),
-              child: Row(
-                children: [
-                  Icon(Icons.info_outline_rounded, size: 14, color: Ui.redSoft),
-                  const SizedBox(width: 7),
-                  Expanded(
-                    child: _playerHintMarquee('live'),
-                  ),
-                ],
-              ),
+              child: const SizedBox.shrink(),
             ),
           ),
           const SizedBox(width: 7),
@@ -2483,6 +2475,7 @@ class _PlayerHintMarqueeState extends State<_PlayerHintMarquee>
               ))
             else
               _matchEmpty('No channels are currently available for this match.'),
+            _playerHintBoard('live'),
             if (_entries.length <= 2) ...[
               if (_relatedMatchesLoading)
                 const Padding(
