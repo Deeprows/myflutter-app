@@ -459,6 +459,21 @@ class SubscriptionService extends ChangeNotifier {
     return base.replace(path: path, queryParameters: query);
   }
 
+  /// Reads festive gift eligibility from the authenticated account ledger.
+  Future<bool> hasClaimedFestiveGift() async {
+    final r = await _signed(
+      (h) => http.get(_uri('/sub/festive-gift/status'), headers: h),
+      timeout: const Duration(seconds: 12),
+    );
+    if (r == null || r.statusCode != 200) return false;
+    try {
+      final j = jsonDecode(r.body) as Map<String, dynamic>;
+      return j['claimed'] == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Claims the festive Premium gift through the authenticated Worker.
   /// Eligibility and the one-time claim ledger are enforced in Cloudflare D1,
   /// never by local preferences or a device identifier.
