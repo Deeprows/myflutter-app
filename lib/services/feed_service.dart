@@ -51,7 +51,7 @@ class FeedService {
     if (remote && !prefetch && early != null) {
       _early = null;
       if (DateTime.now().difference(_earlyAt) < const Duration(seconds: 20)) {
-        return early;
+        return filterFixturesByGlobalHides(await early);
       }
     }
 
