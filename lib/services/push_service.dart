@@ -97,8 +97,8 @@ enum PushTopic {
   ),
   movies(
     'movies',
-    'New movies',
-    'When a new movie is added',
+    'Trending movies & new releases',
+    'TMDB trending films and series, plus newly added movies',
     Icons.movie_rounded,
   );
 
