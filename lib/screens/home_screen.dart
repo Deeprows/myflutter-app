@@ -48,10 +48,13 @@ class _HomeScreenState extends State<HomeScreen> {
     if (!mounted || _festiveDialogShowing || !_subscription.isFestivePremium) return;
     final account = _subscription.accountId;
     if (account == null) return;
+    _festiveDialogShowing = true;
     final prefs = await SharedPreferences.getInstance();
     final key = 'festive_premium_welcome_seen_$account';
-    if (prefs.getBool(key) == true || !mounted || _festiveDialogShowing) return;
-    _festiveDialogShowing = true;
+    if (prefs.getBool(key) == true || !mounted) {
+      _festiveDialogShowing = false;
+      return;
+    }
     await prefs.setBool(key, true);
     if (!mounted) return;
     await showDialog<void>(
