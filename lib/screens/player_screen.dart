@@ -1685,10 +1685,10 @@ class _PlayerScreenState extends State<PlayerScreen>
   Widget _playerHintBoard(String type) => ValueListenableBuilder<int>(
     valueListenable: RemoteConfig.instance.changed,
     builder: (context, _, __) => Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 5),
       child: Container(
-        height: 34,
-        padding: const EdgeInsets.symmetric(horizontal: 10),
+        height: 27,
+        padding: const EdgeInsets.symmetric(horizontal: 9),
         decoration: BoxDecoration(
           color: Ui.card,
           borderRadius: BorderRadius.circular(99),
@@ -1797,16 +1797,30 @@ class _PlayerScreenState extends State<PlayerScreen>
                     child: CircularProgressIndicator(strokeWidth: 2))),
                 ),
               for (final game in _relatedBasketballMatches)
-                _relatedBasketballTile(
-                  title: game.home + ' vs ' + game.away,
-                  subtitle: game.league,
+                _relatedMatchCard(
+                  home: game.home,
+                  away: game.away,
+                  league: game.league,
+                  timeLabel: game.kickoff > 0
+                      ? DateFormat('hh:mm a').format(DateTime.fromMillisecondsSinceEpoch(game.kickoff * 1000).toLocal())
+                      : game.status.isNotEmpty ? game.status : 'TBD',
+                  dateLabel: game.kickoff > 0
+                      ? DateFormat('dd/MM/yyyy').format(DateTime.fromMillisecondsSinceEpoch(game.kickoff * 1000).toLocal())
+                      : 'Schedule pending',
+                  homeLogo: game.homeBadge,
+                  awayLogo: game.awayBadge,
                   live: game.live,
                   onTap: () => _openRelatedBasketball(game),
                 ),
               for (final game in _relatedFootballMatches)
-                _relatedBasketballTile(
-                  title: game.title,
-                  subtitle: game.league,
+                _relatedMatchCard(
+                  home: game.home,
+                  away: game.away,
+                  league: game.league,
+                  timeLabel: DateFormat('hh:mm a').format(game.kickoff.toLocal()),
+                  dateLabel: DateFormat('dd/MM/yyyy').format(game.kickoff.toLocal()),
+                  homeLogo: game.homeLogo,
+                  awayLogo: game.awayLogo,
                   live: game.phaseAt(DateTime.now()) == MatchPhase.live,
                   onTap: () => _openRelatedFootball(game),
                 ),
@@ -1832,48 +1846,90 @@ class _PlayerScreenState extends State<PlayerScreen>
     ]),
   );
 
-  Widget _relatedBasketballTile({
-    required String title,
-    required String subtitle,
+  Widget _relatedMatchCard({
+    required String home,
+    required String away,
+    required String league,
+    required String timeLabel,
+    required String dateLabel,
+    required String homeLogo,
+    required String awayLogo,
     required bool live,
     required VoidCallback onTap,
-  }) => Padding(
-    padding: const EdgeInsets.only(bottom: 8),
-    child: Material(
-      color: Ui.card,
-      borderRadius: BorderRadius.circular(13),
-      child: InkWell(
-        onTap: onTap,
+  }) {
+    Widget crest(String name, String logo) {
+      final uri = Uri.tryParse(logo);
+      final valid = uri != null && (uri.scheme == 'https' || uri.scheme == 'http') && uri.host.isNotEmpty;
+      return SizedBox(
+        width: 38,
+        height: 38,
+        child: valid
+            ? Image.network(logo, fit: BoxFit.contain,
+                errorBuilder: (_, __, ___) => _relatedTeamInitials(name))
+            : _relatedTeamInitials(name),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: const Color(0xFF191919),
         borderRadius: BorderRadius.circular(13),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(13),
-            border: Border.all(color: live ? Ui.red.withValues(alpha: .65) : Ui.line),
-          ),
-          child: Row(children: [
-            Container(width: 34, height: 34,
-              decoration: BoxDecoration(color: Ui.red.withValues(alpha: .12), borderRadius: BorderRadius.circular(9)),
-              child: Icon(Icons.sports_basketball_rounded, color: Ui.redSoft, size: 19)),
-            const SizedBox(width: 10),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
-              const SizedBox(height: 3),
-              Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: Ui.muted, fontSize: 10)),
-            ])),
-            if (live) const Padding(
-              padding: EdgeInsets.only(left: 8),
-              child: Text('LIVE', style: TextStyle(color: Color(0xFFFF6477), fontSize: 9, fontWeight: FontWeight.w900)),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(13),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(9, 8, 9, 8),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(13),
+              border: Border.all(color: const Color(0xFF45B9E8), width: 1.1),
             ),
-            const SizedBox(width: 5),
-            Icon(Icons.play_circle_outline_rounded, color: Ui.redSoft, size: 20),
-          ]),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                decoration: BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(99)),
+                child: Text(league, maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800)),
+              ),
+              const SizedBox(height: 7),
+              Row(children: [
+                Expanded(child: Column(children: [
+                  crest(home, homeLogo),
+                  const SizedBox(height: 3),
+                  Text(home, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w700)),
+                ])),
+                Expanded(child: Column(children: [
+                  Text(live ? 'LIVE' : timeLabel,
+                    style: TextStyle(color: live ? const Color(0xFFFF6477) : Colors.white,
+                      fontSize: 12, fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 4),
+                  Text(dateLabel, style: const TextStyle(color: Color(0xFF63C8ED), fontSize: 10, fontWeight: FontWeight.w700)),
+                  if (!live) ...[
+                    const SizedBox(height: 5),
+                    const Text('Upcoming match', style: TextStyle(color: Colors.white70, fontSize: 9)),
+                  ],
+                ])),
+                Expanded(child: Column(children: [
+                  crest(away, awayLogo),
+                  const SizedBox(height: 3),
+                  Text(away, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w700)),
+                ])),
+              ]),
+            ]),
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
+
+  Widget _relatedTeamInitials(String name) {
+    final words = name.trim().split(RegExp(r'\s+')).where((v) => v.isNotEmpty).toList();
+    final initials = words.isEmpty ? '•' : words.length == 1
+        ? words.first.substring(0, 1).toUpperCase()
+        : (words.first.substring(0, 1) + words.last.substring(0, 1)).toUpperCase();
+    return Center(child: Text(initials, style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900)));
+  }
 
   void _openRelatedBasketball(BasketballGame game) {
     final url = game.embedUrl.trim().isNotEmpty
