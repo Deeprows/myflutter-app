@@ -191,7 +191,7 @@ class _PlayerScreenState extends State<PlayerScreen>
       for (var n = 0; n <= i; n++) {
         if (_isFlyEmbedSource(n)) number++;
       }
-      return 'Stream $number';
+      return 'Channel $number';
     }
     return _displayChannelName(_entries[i].name);
   }
