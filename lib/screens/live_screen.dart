@@ -376,8 +376,13 @@ class _LiveScreenState extends State<LiveScreen> {
     await ApiEndpoints.instance.init();
     final flyEmbedMatches = await feed.loadFlyEmbedMatches(remote: remote);
     final mergedFixtures = _mergeFlyEmbedMatches(list, flyEmbedMatches);
+    final matchoraEnabled =
+        RemoteConfig.instance.featureEnabled('matchoraLive', fallback: false);
     final results = await Future.wait([
-      feed.loadMatchoraSchedule(remote: true),
+      if (matchoraEnabled)
+        feed.loadMatchoraSchedule(remote: true)
+      else
+        Future.value(<MatchoraEvent>[]),
       feed.loadSportsguruSchedule(fixtures: list, remote: true),
       feed.loadAbisnewsSchedule(fixtures: list, remote: true),
     ]);
