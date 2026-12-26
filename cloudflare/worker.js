@@ -2162,7 +2162,8 @@ async function subStatus(url, env) {
   const id = url.searchParams.get("install") || "";
   if (!ID_RE.test(id)) return json({ error: "bad install id" }, 400);
   const expires = await expiryOf(env, id);
-  return json({ active: expires > Date.now(), expires_at: expires, now: Date.now() });
+  const row = await env.DB.prepare("SELECT source FROM subs WHERE install_id = ?").bind(id).first();
+  return json({ active: expires > Date.now(), expires_at: expires, source: String(row?.source || ""), now: Date.now() });
 }
 
 async function subStart(request, env, url, ctx = null) {
