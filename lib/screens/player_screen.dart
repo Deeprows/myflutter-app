@@ -1374,21 +1374,20 @@ class _PlayerScreenState extends State<PlayerScreen>
   /// Slim instruction board between the stream / reload / rotate row and the
   /// live chat.
   Widget _tipBoard() {
-    const blue = Color(0xFF1877F2);
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: blue.withValues(alpha: Ui.isLight ? .08 : .16),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: blue.withValues(alpha: .35)),
+        color: Ui.card,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: Ui.red.withValues(alpha: .9), width: 2),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Padding(
             padding: EdgeInsets.only(top: 1),
-            child: Icon(Icons.info_rounded, size: 15, color: blue),
+            child: Icon(Icons.info_rounded, size: 16, color: Ui.red),
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -1768,16 +1767,20 @@ class _PlayerScreenState extends State<PlayerScreen>
         ListView(
           padding: const EdgeInsets.fromLTRB(12, 4, 12, 104),
           children: [
+            if (RemoteConfig.instance.streamHintVisible) ...[
+              _tipBoard(),
+              const SizedBox(height: 8),
+            ],
             if (channels.isNotEmpty)
               SizedBox(
-                height: 46,
+                height: 54,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   physics: const BouncingScrollPhysics(),
                   itemCount: channels.length,
                   separatorBuilder: (_, __) => const SizedBox(width: 8),
                   itemBuilder: (context, index) => SizedBox(
-                    width: 148,
+                    width: 164,
                     child: _matchChannelTile(
                       name: _sourceName(index),
                       url: channels[index].url,
@@ -1861,8 +1864,8 @@ class _PlayerScreenState extends State<PlayerScreen>
       final uri = Uri.tryParse(logo);
       final valid = uri != null && (uri.scheme == 'https' || uri.scheme == 'http') && uri.host.isNotEmpty;
       return SizedBox(
-        width: 38,
-        height: 38,
+        width: 46,
+        height: 46,
         child: valid
             ? Image.network(logo, fit: BoxFit.contain,
                 errorBuilder: (_, __, ___) => _relatedTeamInitials(name))
@@ -1870,18 +1873,18 @@ class _PlayerScreenState extends State<PlayerScreen>
       );
     }
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.only(bottom: 12),
       child: Material(
-        color: const Color(0xFF191919),
-        borderRadius: BorderRadius.circular(13),
+        color: Ui.card,
+        borderRadius: BorderRadius.circular(17),
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(13),
+          borderRadius: BorderRadius.circular(17),
           child: Container(
-            padding: const EdgeInsets.fromLTRB(9, 8, 9, 8),
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(13),
-              border: Border.all(color: Ui.red.withValues(alpha: .82), width: 1.1),
+              borderRadius: BorderRadius.circular(17),
+              border: Border.all(color: Ui.red.withValues(alpha: .82), width: 1.5),
             ),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Container(
@@ -1896,14 +1899,14 @@ class _PlayerScreenState extends State<PlayerScreen>
                   crest(home, homeLogo),
                   const SizedBox(height: 3),
                   Text(home, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w700)),
+                    style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700)),
                 ])),
                 Expanded(child: Column(children: [
                   Text(live ? 'LIVE' : timeLabel,
                     style: TextStyle(color: live ? Ui.red : Ui.text,
-                      fontSize: 12, fontWeight: FontWeight.w900)),
+                      fontSize: 13, fontWeight: FontWeight.w900)),
                   const SizedBox(height: 4),
-                  Text(dateLabel, style: TextStyle(color: Ui.redSoft, fontSize: 10, fontWeight: FontWeight.w700)),
+                  Text(dateLabel, style: TextStyle(color: Ui.redSoft, fontSize: 11, fontWeight: FontWeight.w700)),
                   if (!live) ...[
                     const SizedBox(height: 5),
                     const Text('Upcoming match', style: TextStyle(color: Colors.white70, fontSize: 9)),
@@ -1998,7 +2001,7 @@ class _PlayerScreenState extends State<PlayerScreen>
             _start();
           },
           child: Container(
-            padding: EdgeInsets.symmetric(horizontal: compact ? 9 : 13, vertical: compact ? 5 : 14),
+            padding: EdgeInsets.symmetric(horizontal: compact ? 12 : 13, vertical: compact ? 9 : 14),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
@@ -2007,32 +2010,25 @@ class _PlayerScreenState extends State<PlayerScreen>
               ),
             ),
             child: Row(children: [
-              Container(
-                width: compact ? 21 : 27,
-                height: compact ? 21 : 27,
-                padding: const EdgeInsets.all(2),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(7),
-                ),
-                child: Image.asset(
-                  'assets/icon/icon.png',
-                  fit: BoxFit.contain,
-                  errorBuilder: (_, __, ___) => const Icon(
-                    Icons.live_tv_rounded,
-                    color: Colors.black87,
-                    size: 21,
+              if (!compact) ...[
+                Container(
+                  width: 27,
+                  height: 27,
+                  decoration: BoxDecoration(
+                    color: Ui.cardDeep,
+                    borderRadius: BorderRadius.circular(7),
                   ),
+                  child: Icon(Icons.live_tv_rounded, color: Ui.text, size: 19),
                 ),
-              ),
-              SizedBox(width: compact ? 8 : 11),
+                const SizedBox(width: 10),
+              ],
               Expanded(child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       color: Ui.text,
-                      fontSize: compact ? 11 : 15,
+                      fontSize: compact ? 12 : 15,
                       fontWeight: FontWeight.w900,
                     )),
                   if (detail.isNotEmpty) ...[
