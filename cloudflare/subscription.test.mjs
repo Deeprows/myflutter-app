@@ -474,6 +474,26 @@ assert.equal(j.state, "pending");
 assert.match(telegramMessages.at(-1).text, /Premium \/ ad-free subscription token requested/);
 assert.match(telegramMessages.at(-1).text, /Android TV/);
 
+// 14b. 15-day launch offer grants existing Gmail accounts once and preserves paid time.
+sqlite.exec("CREATE TABLE fan_accounts (id TEXT PRIMARY KEY, email TEXT NOT NULL, created_at INTEGER NOT NULL)");
+const PROMO_USER = "a".repeat(64);
+const PROMO_PAID_USER = "b".repeat(64);
+sqlite.prepare("INSERT INTO fan_accounts(id,email,created_at) VALUES(?,?,?)").run(PROMO_USER,"promo@example.com",Date.now());
+sqlite.prepare("INSERT INTO fan_accounts(id,email,created_at) VALUES(?,?,?)").run(PROMO_PAID_USER,"paidpromo@example.com",Date.now());
+const paidPromoExpiry=Date.now()+5*86400000;
+sqlite.prepare("INSERT INTO subs(install_id,email,expires_at,source,updated_at) VALUES(?,?,?,?,?)").run(PROMO_PAID_USER,"paidpromo@example.com",paidPromoExpiry,"paystack",Date.now());
+const promoForm = (o) => ({ method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams(o).toString() });
+let promoPage=await (await call("/sub/admin",promoForm({token:"adm",action:"promo_grant_all"}))).text();
+assert.match(promoPage,/15-day launch offer processed: 2 new grant/);
+const promoExpiry=Number(sqlite.prepare("SELECT expires_at FROM subs WHERE install_id=?").get(PROMO_USER).expires_at);
+assert.ok(promoExpiry-Date.now()>14.9*86400000 && promoExpiry-Date.now()<15.1*86400000);
+const paidPromoAfter=Number(sqlite.prepare("SELECT expires_at FROM subs WHERE install_id=?").get(PROMO_PAID_USER).expires_at);
+assert.ok(paidPromoAfter>=paidPromoExpiry+14.9*86400000,"launch offer stacks on existing paid time");
+promoPage=await (await call("/sub/admin",promoForm({token:"adm",action:"promo_grant_all"}))).text();
+assert.match(promoPage,/0 new grant\(s\)/);
+assert.equal(Number(sqlite.prepare("SELECT expires_at FROM subs WHERE install_id=?").get(PROMO_USER).expires_at),promoExpiry,"repeat campaign run must not double-grant");
+assert.equal(Number(sqlite.prepare("SELECT expires_at FROM subs WHERE install_id=?").get(PROMO_PAID_USER).expires_at),paidPromoAfter,"repeat campaign run must preserve the same expiry");
+
 // 15. not set up: config still answers, the rest says 503; feed unaffected
 const bare = (p) => worker.fetch(new Request("https://f.example.com" + p), {}, ctx);
 assert.equal((await bare("/sub/config")).status, 200);
