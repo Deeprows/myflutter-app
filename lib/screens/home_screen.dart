@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/login_gate.dart';
 import '../services/feed_service.dart';
@@ -11,10 +10,6 @@ import '../models/ticker.dart';
 import '../widgets/news_ticker.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_drawer.dart';
-import '../services/subscription_service.dart';
-import '../services/auth_service.dart';
-import 'auth_screen.dart';
-import 'plans_screen.dart';
 import 'cast_screen.dart';
 import 'shell_screen.dart';
 
@@ -29,8 +24,6 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   DateTime? _lastBack;
   TickerData _ticker = TickerData.empty;
-  bool _festiveDialogShowing = false;
-  final _subscription = SubscriptionService.instance;
 
   @override
   void initState() {
