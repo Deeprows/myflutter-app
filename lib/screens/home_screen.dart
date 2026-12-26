@@ -12,6 +12,8 @@ import '../widgets/news_ticker.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_drawer.dart';
 import '../services/subscription_service.dart';
+import '../services/auth_service.dart';
+import 'auth_screen.dart';
 import 'plans_screen.dart';
 import 'cast_screen.dart';
 import 'shell_screen.dart';
@@ -34,23 +36,19 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _loadHomeTicker();
-    _subscription.addListener(_checkFestiveWelcome);
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkFestiveWelcome());
   }
 
   @override
   void dispose() {
-    _subscription.removeListener(_checkFestiveWelcome);
     super.dispose();
   }
 
   Future<void> _checkFestiveWelcome() async {
-    if (!mounted || _festiveDialogShowing || !_subscription.isFestivePremium) return;
-    final account = _subscription.accountId;
-    if (account == null) return;
+    if (!mounted || _festiveDialogShowing) return;
     _festiveDialogShowing = true;
     final prefs = await SharedPreferences.getInstance();
-    final key = 'festive_premium_welcome_seen_$account';
+    final key = 'festive_offer_popup_seen_v2';
     if (prefs.getBool(key) == true || !mounted) {
       _festiveDialogShowing = false;
       return;
@@ -93,7 +91,9 @@ class _HomeScreenState extends State<HomeScreen> {
               style: TextStyle(color: Color(0xFFFFE4AE), fontSize: 23, fontWeight: FontWeight.w900)),
             const SizedBox(height: 10),
             const Text(
-              'Celebrate the season with 15 days of Deeprowss Premium, on us! Your complimentary access has been added to your account.',
+              AuthService.instance.signedIn
+                  ? 'Celebrate the season with 15 days of Deeprowss Premium, on us! Your complimentary access is being added to your account.'
+                  : 'Celebrate the season with 15 days of Deeprowss Premium, on us! Sign up for free and your Premium gift will be added automatically.',
               textAlign: TextAlign.center,
               style: TextStyle(color: Colors.white, fontSize: 14, height: 1.5, fontWeight: FontWeight.w500),
             ),
@@ -107,12 +107,10 @@ class _HomeScreenState extends State<HomeScreen> {
               child: FilledButton.icon(
                 onPressed: () {
                   Navigator.of(dialogContext).pop();
-                  Navigator.of(context).push(MaterialPageRoute<void>(
-                    builder: (_) => const PlansScreen(),
-                  ));
+                  unawaited(_claimFestiveGift());
                 },
                 icon: const Icon(Icons.workspace_premium_rounded),
-                label: const Text('View my Premium'),
+                label: Text(AuthService.instance.signedIn ? 'View my Premium' : 'Sign up & claim 15 days'),
                 style: FilledButton.styleFrom(
                   backgroundColor: const Color(0xFFFFD889),
                   foregroundColor: const Color(0xFF1B2923),
@@ -131,6 +129,72 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
     _festiveDialogShowing = false;
+  }
+
+  Future<void> _claimFestiveGift() async {
+    if (!AuthService.instance.signedIn) {
+      final registered = await Navigator.of(context).push<bool>(
+        MaterialPageRoute<bool>(builder: (_) => const AuthScreen()),
+      );
+      if (registered != true || !mounted) return;
+    }
+    await _subscription.refresh(force: true);
+    if (!mounted) return;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(builder: (_) => const PlansScreen()),
+    );
+  }
+
+  Widget _festiveOfferCard() {
+    final days = DateTime(2027, 1, 11)
+        .difference(DateTime.now())
+        .inSeconds;
+    final daysToGo = days <= 0 ? 0 : (days / Duration.secondsPerDay).ceil();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(22),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: _claimFestiveGift,
+          child: Ink(
+            padding: const EdgeInsets.all(15),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: const Color(0xFFFFD889).withValues(alpha: .65)),
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF244237), Color(0xFF14231E), Color(0xFF171923)],
+              ),
+            ),
+            child: Row(children: [
+              Container(
+                width: 48, height: 48,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFD889).withValues(alpha: .16),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.card_giftcard_rounded, color: Color(0xFFFFD889), size: 26),
+              ),
+              const SizedBox(width: 12),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('YOUR FESTIVE PREMIUM GIFT',
+                  style: TextStyle(color: Color(0xFFFFE4AE), fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: .7)),
+                const SizedBox(height: 4),
+                const Text('Get 15 days of Premium FREE',
+                  style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w900)),
+                const SizedBox(height: 4),
+                Text('$daysToGo days to go · Register to claim your gift',
+                  style: const TextStyle(color: Color(0xFFD5E1DA), fontSize: 11.5, fontWeight: FontWeight.w600)),
+              ])),
+              const Icon(Icons.arrow_forward_ios_rounded, color: Color(0xFFFFD889), size: 17),
+            ]),
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _loadHomeTicker() async {
@@ -336,6 +400,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final remote = RemoteConfig.instance;
     final sections = <Widget>[];
     var revealIndex = 0;
+    sections.add(_reveal(revealIndex++, _festiveOfferCard()));
     if (remote.designWelcomeVisible) {
       sections.add(_reveal(
         revealIndex++,
