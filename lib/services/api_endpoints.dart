@@ -244,10 +244,10 @@ class ApiEndpoints with WidgetsBindingObserver {
       _matchoraEnabledInThisRelease;
   String get matchoraScheduleUrl => providerUrl('matchora_schedule',
       _url('matchora', 'scheduleUrl',
-          'https://matchora.st/api/v1/schedule?watchable=1'));
+          'https://matchora.st/api/v1/live'));
   String get matchoraBasketballScheduleUrl =>
       _url('matchora', 'basketballScheduleUrl',
-          'https://matchora.st/api/v1/schedule?watchable=1');
+          'https://matchora.st/api/v1/live');
   bool get matchoraReplaysEnabled =>
       _matchoraEnabledInThisRelease;
 
