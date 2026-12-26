@@ -1601,6 +1601,11 @@ async function subscriptions(request, env, url, ctx = null) {
     // phone). When Google sign-in is set up, these routes need a valid Google
     // token and ignore whatever id the app sends: the id is always the
     // verified account's.
+    const festiveGiftRoute = path === "/sub/festive-gift/claim" || path === "/sub/festive-gift/status";
+    if (festiveGiftRoute && !env.GOOGLE_WEB_CLIENT_ID) {
+      return json({ error: "Secure Gmail verification is not configured for festive gifts." }, 503);
+    }
+
     const accountBound =
       path === "/sub/status" ||
       path === "/sub/festive-gift/claim" ||
