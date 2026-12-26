@@ -1636,18 +1636,19 @@ class _PlayerScreenState extends State<PlayerScreen>
                   ),
                 ),
                 if (widget.movie != null) _watchLaterButton(widget.movie!),
-                CastButton(
-                  target: _castTarget,
-                  onCastStarted: _onCastStarted,
-                  onCastOptionsOpened: _onCastStarted,
-                ),
+                if (!match)
+                  CastButton(
+                    target: _castTarget,
+                    onCastStarted: _onCastStarted,
+                    onCastOptionsOpened: _onCastStarted,
+                  ),
                 if (_pipEnabled)
                   IconButton(
                     tooltip: 'Floating player',
                     onPressed: _enterPip,
                     icon: const Icon(Icons.picture_in_picture_alt_rounded),
                   ),
-                if (widget.isLive)
+                if (widget.isLive && !match)
                   Container(
                     padding:
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -1670,6 +1671,7 @@ class _PlayerScreenState extends State<PlayerScreen>
             ),
           ),
           AspectRatio(aspectRatio: 16 / 9, child: video),
+          if (match) _matchOverviewBar(),
           if (match) _matchPlayerTools(),
           if (match)
             Expanded(child: _matchBody())
@@ -1716,6 +1718,68 @@ class _PlayerScreenState extends State<PlayerScreen>
       ),
     ),
   );
+
+  /// Match identity strip with the cast action in place of the old share icon.
+  Widget _matchOverviewBar() {
+    final parts = widget.title.split(RegExp(r'\s+vs\s+', caseSensitive: false));
+    final home = parts.isNotEmpty ? parts.first.trim() : widget.title;
+    final away = parts.length > 1 ? parts.last.trim() : '';
+    String initials(String value) {
+      final words = value.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+      if (words.isEmpty) return '•';
+      return words.length == 1
+          ? words.first.substring(0, 1).toUpperCase()
+          : (words.first.substring(0, 1) + words.last.substring(0, 1)).toUpperCase();
+    }
+    Widget team(String name) => Expanded(
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        CircleAvatar(
+          radius: 22,
+          backgroundColor: Colors.white.withValues(alpha: .09),
+          child: Text(initials(name), style: const TextStyle(
+            color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900)),
+        ),
+        const SizedBox(height: 5),
+        Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w800)),
+      ]),
+    );
+    return Container(
+      color: Colors.black,
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 11),
+      child: Row(children: [
+        team(home),
+        Column(mainAxisSize: MainAxisSize.min, children: [
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            Container(width: 7, height: 7, decoration: const BoxDecoration(
+              color: Color(0xFFFF5265), shape: BoxShape.circle)),
+            const SizedBox(width: 5),
+            const Text('LIVE', style: TextStyle(
+              color: Color(0xFFFF5265), fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1)),
+          ]),
+          if ((widget.subtitle ?? '').trim().isNotEmpty) ...[
+            const SizedBox(height: 5),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 105),
+              child: Text(widget.subtitle!, maxLines: 2, textAlign: TextAlign.center,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: Colors.white.withValues(alpha: .58), fontSize: 9.5)),
+            ),
+          ],
+        ]),
+        team(away),
+        Container(width: 1, height: 42, color: Colors.white24,
+          margin: const EdgeInsets.symmetric(horizontal: 7)),
+        CastButton(
+          target: _castTarget,
+          onCastStarted: _onCastStarted,
+          onCastOptionsOpened: _onCastStarted,
+          color: Colors.white,
+        ),
+      ]),
+    );
+  }
 
   /// Compact playback actions and guidance directly under the match video.
   Widget _matchPlayerTools() {
