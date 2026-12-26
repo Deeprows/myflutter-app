@@ -1616,67 +1616,49 @@ class _PlayerScreenState extends State<PlayerScreen>
   }
 
   Widget _portraitBody(Widget video) {
-    // Match prediction cards explicitly pass chatMatch. Keep comments available
-    // on that match page even if a stale remote config disables global chat.
     final match = widget.matchPlayer || widget.chatMatch != null;
     return SafeArea(
       child: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(4, 4, 12, 4),
-            child: Row(
-              children: [
+          if (!match)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 4, 12, 4),
+              child: Row(children: [
                 IconButton(
                   onPressed: () => Navigator.of(context).maybePop(),
                   icon: const Icon(Icons.arrow_back_rounded),
                 ),
-                Expanded(
-                  child: Text(
-                    widget.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.w900),
-                  ),
-                ),
+                Expanded(child: Text(widget.title, maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900))),
                 if (widget.movie != null) _watchLaterButton(widget.movie!),
-                if (!match)
-                  CastButton(
-                    target: _castTarget,
-                    onCastStarted: _onCastStarted,
-                    onCastOptionsOpened: _onCastStarted,
-                  ),
                 if (_pipEnabled)
-                  IconButton(
-                    tooltip: 'Floating player',
-                    onPressed: _enterPip,
-                    icon: const Icon(Icons.picture_in_picture_alt_rounded),
-                  ),
-                if (widget.isLive && !match)
+                  IconButton(tooltip: 'Floating player', onPressed: _enterPip,
+                    icon: const Icon(Icons.picture_in_picture_alt_rounded)),
+                if (widget.isLive)
                   Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                    decoration: BoxDecoration(
-                        color: Ui.red, borderRadius: BorderRadius.circular(99)),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        LiveDot(size: 6),
-                        SizedBox(width: 6),
-                        Text('LIVE',
-                            style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w900,
-                                letterSpacing: 1)),
-                      ],
-                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(color: Ui.red, borderRadius: BorderRadius.circular(99)),
+                    child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                      LiveDot(size: 6), SizedBox(width: 6),
+                      Text('LIVE', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1)),
+                    ]),
                   ),
-              ],
+              ]),
             ),
-          ),
-          AspectRatio(aspectRatio: 16 / 9, child: video),
+          if (match)
+            AspectRatio(
+              aspectRatio: 16 / 9,
+              child: Stack(fit: StackFit.expand, children: [
+                video,
+                Positioned(left: 12, bottom: 12,
+                  child: _RoundButton(icon: Icons.fullscreen_rounded, onTap: _toggleLandscape)),
+              ]),
+            )
+          else
+            AspectRatio(aspectRatio: 16 / 9, child: video),
           if (match) _matchOverviewBar(),
-          if (match) _matchPlayerTools(),
+          if (match) _playerHintBoard('live'),
           if (match)
             Expanded(child: _matchBody())
           else if (widget.movie != null)
@@ -1732,161 +1714,108 @@ class _PlayerScreenState extends State<PlayerScreen>
     String initials(String value) {
       final words = value.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
       if (words.isEmpty) return '•';
-      return words.length == 1
-          ? words.first.substring(0, 1).toUpperCase()
+      return words.length == 1 ? words.first.substring(0, 1).toUpperCase()
           : (words.first.substring(0, 1) + words.last.substring(0, 1)).toUpperCase();
     }
     Widget team(String name, String logo) {
       final value = logo.trim();
       final imageUrl = RegExp(r'^\d+$').hasMatch(value)
-          ? 'https://media.api-sports.io/football/teams/$value.png'
-          : value;
+          ? 'https://media.api-sports.io/football/teams/$value.png' : value;
       final uri = Uri.tryParse(imageUrl);
-      final validImage = uri != null &&
-          (uri.scheme == 'https' || uri.scheme == 'http') && uri.host.isNotEmpty;
-      return Expanded(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          CircleAvatar(
-            radius: 22,
-            backgroundColor: Colors.white.withValues(alpha: .09),
-            child: validImage
-                ? ClipOval(child: Image.network(imageUrl, width: 40, height: 40,
-                    fit: BoxFit.contain,
-                    errorBuilder: (_, __, ___) => Text(initials(name),
-                      style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900))))
-                : Text(initials(name), style: const TextStyle(
-                    color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900)),
-          ),
-          const SizedBox(height: 5),
-          Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w800)),
-        ]),
-      );
+      final validImage = uri != null && (uri.scheme == 'https' || uri.scheme == 'http') && uri.host.isNotEmpty;
+      return Expanded(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        CircleAvatar(radius: 22, backgroundColor: Colors.white.withValues(alpha: .09),
+          child: validImage
+              ? ClipOval(child: Image.network(imageUrl, width: 40, height: 40, fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => Text(initials(name),
+                    style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900))))
+              : Text(initials(name), style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900))),
+        const SizedBox(height: 4),
+        Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
+          style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w800)),
+      ]));
     }
-    return Container(
-      color: Colors.black,
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 11),
+    return Container(color: Colors.black,
+      padding: const EdgeInsets.fromLTRB(14, 7, 14, 7),
       child: Row(children: [
         team(home, widget.homeLogo ?? ''),
         Column(mainAxisSize: MainAxisSize.min, children: [
-          Row(mainAxisSize: MainAxisSize.min, children: [
-            Container(width: 7, height: 7, decoration: const BoxDecoration(
-              color: Color(0xFFFF5265), shape: BoxShape.circle)),
-            const SizedBox(width: 5),
-            const Text('LIVE', style: TextStyle(
-              color: Color(0xFFFF5265), fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1)),
+          const Row(mainAxisSize: MainAxisSize.min, children: [
+            LiveDot(size: 7), SizedBox(width: 5),
+            Text('LIVE', style: TextStyle(color: Color(0xFFFF5265), fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1)),
           ]),
           if ((widget.subtitle ?? '').trim().isNotEmpty) ...[
-            const SizedBox(height: 5),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 105),
-              child: Text(widget.subtitle!, maxLines: 2, textAlign: TextAlign.center,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: Colors.white.withValues(alpha: .58), fontSize: 9.5)),
-            ),
+            const SizedBox(height: 3),
+            ConstrainedBox(constraints: const BoxConstraints(maxWidth: 105),
+              child: Text(widget.subtitle!, maxLines: 1, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: Colors.white.withValues(alpha: .58), fontSize: 9))),
           ],
         ]),
         team(away, widget.awayLogo ?? ''),
-        Container(width: 1, height: 42, color: Colors.white24,
-          margin: const EdgeInsets.symmetric(horizontal: 7)),
-        CastButton(
-          target: _castTarget,
-          onCastStarted: _onCastStarted,
-          onCastOptionsOpened: _onCastStarted,
-          color: Colors.white,
-        ),
+        Container(width: 1, height: 38, color: Colors.white24, margin: const EdgeInsets.symmetric(horizontal: 7)),
+        CastButton(target: _castTarget, onCastStarted: _onCastStarted,
+          onCastOptionsOpened: _onCastStarted, color: Colors.white),
       ]),
     );
   }
 
-  Widget _matchPlayerTools() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 5, 14, 5),
-      child: Align(
-        alignment: Alignment.centerRight,
-        child: _IconAction(
-          icon: Icons.fullscreen_rounded,
-          tooltip: 'Full screen',
-          onTap: _toggleLandscape,
-        ),
-      ),
-    );
-  }
-
   Widget _matchBody() {
-    // One unified list: primary/backup fixture URLs, Matchora/provider feeds,
-    // and every manually posted Fixtures JSON stream. _entries already
-    // removes duplicate URLs and preserves each stream's playback headers.
     final channels = _entries;
     return Stack(
       children: [
         ListView(
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 104),
+          padding: const EdgeInsets.fromLTRB(12, 4, 12, 104),
           children: [
-            if (channels.isNotEmpty) ...[
-              _relatedMatchHeading('AVAILABLE CHANNELS', channels.length),
+            if (channels.isNotEmpty)
               SizedBox(
-                height: 66,
+                height: 54,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   physics: const BouncingScrollPhysics(),
                   itemCount: channels.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 9),
+                  separatorBuilder: (_, __) => const SizedBox(width: 8),
                   itemBuilder: (context, index) => SizedBox(
-                    width: 190,
+                    width: 158,
                     child: _matchChannelTile(
                       name: _sourceName(index),
                       url: channels[index].url,
                       quality: '',
                       detail: '',
                       playing: index == _srcIdx,
+                      compact: true,
                     ),
                   ),
                 ),
-              ),
-            ] else
+              )
+            else
               _matchEmpty('No channels are currently available for this match.'),
-            _playerHintBoard('live'),
             if (_entries.length <= 2) ...[
               if (_relatedMatchesLoading)
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 18),
-                  child: Center(child: SizedBox(
-                    width: 20, height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )),
+                  child: Center(child: SizedBox(width: 20, height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2))),
                 ),
-              if (_relatedBasketballMatches.isNotEmpty) ...[
-                _relatedMatchHeading('RELATED BASKETBALL MATCHES', _relatedBasketballMatches.length),
-                for (final game in _relatedBasketballMatches)
-                  _relatedBasketballTile(
-                    title: '${game.home} vs ${game.away}',
-                    subtitle: game.league,
-                    live: game.live,
-                    onTap: () => _openRelatedBasketball(game),
-                  ),
-              ],
-              if (_relatedFootballMatches.isNotEmpty) ...[
-                _relatedMatchHeading('RELATED FOOTBALL MATCHES', _relatedFootballMatches.length),
-                for (final game in _relatedFootballMatches)
-                  _relatedBasketballTile(
-                    title: game.title,
-                    subtitle: game.league,
-                    live: game.phaseAt(DateTime.now()) == MatchPhase.live,
-                    onTap: () => _openRelatedFootball(game),
-                  ),
-              ],
+              for (final game in _relatedBasketballMatches)
+                _relatedBasketballTile(
+                  title: '\${game.home} vs \${game.away}',
+                  subtitle: game.league,
+                  live: game.live,
+                  onTap: () => _openRelatedBasketball(game),
+                ),
+              for (final game in _relatedFootballMatches)
+                _relatedBasketballTile(
+                  title: game.title,
+                  subtitle: game.league,
+                  live: game.phaseAt(DateTime.now()) == MatchPhase.live,
+                  onTap: () => _openRelatedFootball(game),
+                ),
             ],
           ],
         ),
         if (widget.chatMatch != null)
-          Positioned(
-            left: 14,
-            right: 14,
-            bottom: 8,
-            child: MatchChat(matchName: widget.chatMatch!),
-          ),
+          Positioned(left: 14, right: 14, bottom: 8,
+            child: MatchChat(matchName: widget.chatMatch!)),
       ],
     );
   }
@@ -1991,16 +1920,17 @@ class _PlayerScreenState extends State<PlayerScreen>
     required String quality,
     required String detail,
     bool playing = false,
+    bool compact = false,
   }) {
     final index = _sources.indexWhere((source) => source.trim() == url.trim());
     final active = index >= 0 && index == _srcIdx;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 9),
+      padding: EdgeInsets.only(bottom: compact ? 0 : 9),
       child: Material(
         // Use the active palette so light themes never pair black cards
         // with black text, while dark themes retain their deep card surface.
         color: Ui.card,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(compact ? 11 : 14),
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
           onTap: index < 0 ? null : () {
@@ -2012,7 +1942,7 @@ class _PlayerScreenState extends State<PlayerScreen>
             _start();
           },
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 14),
+            padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 13, vertical: compact ? 7 : 14),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
@@ -2022,8 +1952,8 @@ class _PlayerScreenState extends State<PlayerScreen>
             ),
             child: Row(children: [
               Container(
-                width: 27,
-                height: 27,
+                width: compact ? 22 : 27,
+                height: compact ? 22 : 27,
                 padding: const EdgeInsets.all(2),
                 decoration: BoxDecoration(
                   color: Colors.white,
@@ -2039,20 +1969,20 @@ class _PlayerScreenState extends State<PlayerScreen>
                   ),
                 ),
               ),
-              const SizedBox(width: 11),
+              SizedBox(width: compact ? 7 : 11),
               Expanded(child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       color: Ui.text,
-                      fontSize: 15,
+                      fontSize: compact ? 11.5 : 15,
                       fontWeight: FontWeight.w900,
                     )),
                   if (detail.isNotEmpty) ...[
                     const SizedBox(height: 3),
                     Text(detail, maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: Ui.muted, fontSize: 10.5)),
+                      style: TextStyle(color: Ui.muted, fontSize: compact ? 9 : 10.5)),
                   ],
                 ],
               )),
@@ -2060,10 +1990,10 @@ class _PlayerScreenState extends State<PlayerScreen>
                 _matchQuality(quality),
                 const SizedBox(width: 6),
               ],
-              _matchQuality('FHD'),
+              if (!compact) _matchQuality('FHD'),
               if (active || playing) ...[
                 const SizedBox(width: 7),
-                Icon(Icons.sensors_rounded, color: Ui.red, size: 17),
+                Icon(Icons.sensors_rounded, color: Ui.red, size: compact ? 14 : 17),
               ],
             ]),
           ),
