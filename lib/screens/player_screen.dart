@@ -1791,7 +1791,6 @@ class _PlayerScreenState extends State<PlayerScreen>
               )
             else
               _matchEmpty('No channels are currently available for this match.'),
-            if (true) ...[
               if (_relatedMatchesLoading)
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 18),
@@ -1826,7 +1825,6 @@ class _PlayerScreenState extends State<PlayerScreen>
                   live: game.phaseAt(DateTime.now()) == MatchPhase.live,
                   onTap: () => _openRelatedFootball(game),
                 ),
-            ],
           ],
         ),
         if (widget.chatMatch != null)
