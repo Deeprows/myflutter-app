@@ -1579,6 +1579,7 @@ async function subscriptions(request, env, url, ctx = null) {
   const dbOnly =
     path === "/sub/status" ||
     path === "/sub/festive-gift/claim" ||
+    path === "/sub/festive-gift/status" ||
     path === "/sub/decoder/issue" ||
     path === "/sub/decoder/access" ||
     path === "/sub/tv-access" ||
@@ -1603,6 +1604,7 @@ async function subscriptions(request, env, url, ctx = null) {
     const accountBound =
       path === "/sub/status" ||
       path === "/sub/festive-gift/claim" ||
+      path === "/sub/festive-gift/status" ||
       path === "/sub/decoder/issue" ||
       path === "/sub/decoder/access" ||
       path === "/sub/tv-access" ||
@@ -1639,6 +1641,9 @@ async function subscriptions(request, env, url, ctx = null) {
     }
     if (path === "/sub/festive-gift/claim" && request.method === "POST") {
       return claimFestiveGift(env, url, request);
+    }
+    if (path === "/sub/festive-gift/status" && request.method === "GET") {
+      return festiveGiftStatus(env, url);
     }
     if (path === "/sub/decoder/issue" && request.method === "POST") {
       const body = await request.json().catch(() => ({}));
@@ -2096,6 +2101,20 @@ async function grantWelcomePremium(env, userId) {
 /** A separate, explicitly accepted festive gift. The verified Google account
  * is the only claim key; the D1 primary key and atomic batch prevent retries,
  * reinstalls, cleared app data, or concurrent requests from granting it twice. */
+async function festiveGiftStatus(env, url) {
+  const id = String(url.searchParams.get("install") || "");
+  if (!/^[a-f0-9]{64}$/.test(id)) return json({ error: "bad account id" }, 400);
+  const row = await env.DB.prepare(
+    "SELECT claimed_at, expires_at FROM festive_gift_claims WHERE user_id=?"
+  ).bind(id).first();
+  return json({
+    claimed: Boolean(row),
+    gift_expires_at: Number(row?.expires_at || 0),
+    expires_at: await expiryOf(env, id),
+    now: Date.now(),
+  });
+}
+
 async function claimFestiveGift(env, url, request) {
   if (request.method !== "POST") return json({ error: "method not allowed" }, 405);
   const body = await request.json().catch(() => ({}));
