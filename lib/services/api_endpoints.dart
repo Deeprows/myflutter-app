@@ -217,6 +217,11 @@ class ApiEndpoints with WidgetsBindingObserver {
     return value is num ? value.toInt().clamp(5, 1440).toInt() : fallback;
   }
 
+  bool get fixturesEnabled => _providerAllowed('fixtures_primary');
+  bool get highlightsEnabled => _providerAllowed('highlights_primary');
+  bool get moviesEnabled => _providerAllowed('movies_primary');
+  bool get tvEnabled => _providerAllowed('tv_primary');
+
   String get fixturesUrl => providerUrl('fixtures_primary',
       _url('fixtures', 'url', AppConfig.fixturesUrl));
   String get highlightsUrl => providerUrl('highlights_primary',
