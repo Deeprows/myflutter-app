@@ -90,7 +90,7 @@ class _HomeScreenState extends State<HomeScreen> {
               textAlign: TextAlign.center,
               style: TextStyle(color: Color(0xFFFFE4AE), fontSize: 23, fontWeight: FontWeight.w900)),
             const SizedBox(height: 10),
-            const Text(
+            Text(
               AuthService.instance.signedIn
                   ? 'Celebrate the season with 15 days of Deeprowss Premium, on us! Your complimentary access is being added to your account.'
                   : 'Celebrate the season with 15 days of Deeprowss Premium, on us! Sign up for free and your Premium gift will be added automatically.',
