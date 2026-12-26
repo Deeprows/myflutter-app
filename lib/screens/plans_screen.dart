@@ -364,7 +364,7 @@ class _PlansScreenState extends State<PlansScreen> {
                 ),
                 const SizedBox(height: 14),
                 if (premium) _activeCard(),
-                _usageFlowCard(),
+                _festiveCountdownCard(),
                 _premiumCard(premium),
                 const SizedBox(height: 12),
                 if (!premium) ...[
@@ -406,77 +406,37 @@ class _PlansScreenState extends State<PlansScreen> {
         child: child,
       );
 
-  Widget _usageFlowCard() {
-    Widget step(IconData icon, String title, String detail,
-        {bool last = false}) {
-      return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        SizedBox(
-          width: 34,
-          child: Column(children: [
-            Container(
-              width: 32,
-              height: 32,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: Ui.red.withValues(alpha: .16),
-                shape: BoxShape.circle,
-                border: Border.all(color: Ui.red.withValues(alpha: .42)),
-              ),
-              child: Icon(icon, size: 17, color: Ui.redSoft),
+  Widget _festiveCountdownCard() {
+    final seconds = DateTime(2027, 1, 11)
+        .difference(DateTime.now())
+        .inSeconds;
+    final days = seconds <= 0 ? 0 : (seconds / Duration.secondsPerDay).ceil();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: _box(
+        highlight: true,
+        child: Row(children: [
+          Container(
+            width: 46, height: 46,
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFD889).withValues(alpha: .15),
+              shape: BoxShape.circle,
             ),
-            if (!last)
-              Container(width: 2, height: 27, color: Ui.line),
-          ]),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.only(top: 1, bottom: 13),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
-              const SizedBox(height: 3),
-              Text(detail, style: TextStyle(color: Ui.muted, fontSize: 12.5, height: 1.35)),
-            ]),
+            child: const Icon(Icons.card_giftcard_rounded, color: Color(0xFFFFD889), size: 25),
           ),
-        ),
-      ]);
-    }
-
-    return _box(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Icon(Icons.route_rounded, color: Ui.redSoft, size: 21),
-          const SizedBox(width: 9),
-          const Expanded(child: Text('How to use your Premium', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900))),
+          const SizedBox(width: 12),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('FESTIVE PREMIUM GIFT',
+              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: .7, color: Color(0xFFFFD889))),
+            const SizedBox(height: 3),
+            Text('$days days to go',
+              style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 2),
+            Text('Register before the offer ends to claim your 15 days of Premium at no cost.',
+              style: TextStyle(color: Ui.muted, fontSize: 12, height: 1.35)),
+          ])),
         ]),
-        const SizedBox(height: 7),
-        Text('A simple watch flow on Deeprowss and Windows EXE.',
-          style: TextStyle(color: Ui.muted, fontSize: 12.5, height: 1.35)),
-        const SizedBox(height: 15),
-        step(Icons.sports_soccer_rounded, 'Choose a live match',
-          'Open Live Events and select the match you want to watch.'),
-        step(Icons.play_circle_fill_rounded, 'Tap “Watch here · Premium”',
-          'On Windows EXE, choose Watch here to play directly on your computer.'),
-        step(Icons.ondemand_video_rounded, 'Enjoy the stream',
-          'Active Premium subscribers can start watching immediately, with no extra activation step.',
-          last: true),
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: Ui.bg.withValues(alpha: .55),
-            borderRadius: BorderRadius.circular(15),
-            border: Border.all(color: Ui.line),
-          ),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Icon(Icons.qr_code_2_rounded, color: Ui.redSoft, size: 22),
-            const SizedBox(width: 9),
-            Expanded(child: Text(
-              'Not subscribed yet? Choose a Premium plan here. You can also keep using “Connect with App” on the EXE to link your phone and cast using its QR option.',
-              style: TextStyle(color: Ui.muted, fontSize: 12.5, height: 1.4),
-            )),
-          ]),
-        ),
-      ]),
+      ),
     );
   }
 
