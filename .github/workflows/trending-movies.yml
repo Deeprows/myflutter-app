@@ -2,11 +2,16 @@ name: Daily Trending Movies push
 
 on:
   schedule:
-    - cron: "0 11 * * *"
+    - cron: "0 11,23 * * *"
   workflow_dispatch:
     inputs:
       dry_run:
         description: "Preview the notification without sending it"
+        required: false
+        type: boolean
+        default: false
+      force_send:
+        description: "Send the current top trending title even if previously sent (testing)"
         required: false
         type: boolean
         default: false
@@ -33,4 +38,5 @@ jobs:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
           DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
+          FORCE_SEND: ${{ inputs.force_send && '1' || '0' }}
         run: node scripts/trending_movie_push.mjs
