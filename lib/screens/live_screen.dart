@@ -529,6 +529,8 @@ class _LiveScreenState extends State<LiveScreen> {
         builder: (_) => PlayerScreen(
           title: f.title,
           subtitle: f.league,
+          homeLogo: f.homeLogo,
+          awayLogo: f.awayLogo,
           url: firstUrl,
           isLive: f.phaseAt(DateTime.now()) == MatchPhase.live,
           chatMatch: f.title,
