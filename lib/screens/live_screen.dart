@@ -801,13 +801,16 @@ class _LiveScreenState extends State<LiveScreen> {
       _scrollMemory.restoreOnce(() => _scroll, () => mounted);
     }
 
-    return AppRefresh(
-      onRefresh: () async {
-        _retries = 0;
-        await _load(remote: true);
-        return !feed.remoteFailedFor('fixtures');
-      },
-      child: CustomScrollView(
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: AppRefresh(
+            onRefresh: () async {
+              _retries = 0;
+              await _load(remote: true);
+              return !feed.remoteFailedFor('fixtures');
+            },
+            child: CustomScrollView(
         controller: _scroll,
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
@@ -876,7 +879,20 @@ class _LiveScreenState extends State<LiveScreen> {
               ),
             ),
         ],
-      ),
+            ),
+          ),
+        ),
+        if (_festiveAccepted)
+          Positioned(
+            left: 12,
+            bottom: MediaQuery.of(context).viewPadding.bottom + 12,
+            child: SafeArea(
+              top: false,
+              right: false,
+              child: _festiveCountdownOverlay(),
+            ),
+          ),
+      ],
     );
   }
 }
