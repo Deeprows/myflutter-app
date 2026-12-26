@@ -1158,6 +1158,9 @@ async function ensureSchema(env) {
       "CREATE TABLE IF NOT EXISTS welcome_premium_grants (user_id TEXT PRIMARY KEY, granted_at INTEGER NOT NULL, expires_at INTEGER NOT NULL)"
     ),
     env.DB.prepare(
+      "CREATE TABLE IF NOT EXISTS festive_gift_claims (user_id TEXT PRIMARY KEY, claimed_at INTEGER NOT NULL, expires_at INTEGER NOT NULL)"
+    ),
+    env.DB.prepare(
       "CREATE TABLE IF NOT EXISTS tokens (token TEXT PRIMARY KEY, days INTEGER NOT NULL, bound_to TEXT, note TEXT, created_at INTEGER NOT NULL DEFAULT 0, redeemed_by TEXT, redeemed_at INTEGER)"
     ),
     env.DB.prepare(
@@ -1575,6 +1578,7 @@ async function subscriptions(request, env, url, ctx = null) {
   // everything else also needs the Paystack key.
   const dbOnly =
     path === "/sub/status" ||
+    path === "/sub/festive-gift/claim" ||
     path === "/sub/decoder/issue" ||
     path === "/sub/decoder/access" ||
     path === "/sub/tv-access" ||
@@ -1598,6 +1602,7 @@ async function subscriptions(request, env, url, ctx = null) {
     // verified account's.
     const accountBound =
       path === "/sub/status" ||
+      path === "/sub/festive-gift/claim" ||
       path === "/sub/decoder/issue" ||
       path === "/sub/decoder/access" ||
       path === "/sub/tv-access" ||
@@ -1631,6 +1636,9 @@ async function subscriptions(request, env, url, ctx = null) {
 
     if (path === "/sub/status" && request.method === "GET") {
       return subStatus(url, env);
+    }
+    if (path === "/sub/festive-gift/claim" && request.method === "POST") {
+      return claimFestiveGift(env, url, request);
     }
     if (path === "/sub/decoder/issue" && request.method === "POST") {
       const body = await request.json().catch(() => ({}));
@@ -2083,6 +2091,54 @@ async function grantWelcomePremium(env, userId) {
     body:"Enjoy 15 days of Premium access, on us. Your existing paid time is preserved."
   });
   return inserted;
+}
+
+/** A separate, explicitly accepted festive gift. The verified Google account
+ * is the only claim key; the D1 primary key and atomic batch prevent retries,
+ * reinstalls, cleared app data, or concurrent requests from granting it twice. */
+async function claimFestiveGift(env, url, request) {
+  if (request.method !== "POST") return json({ error: "method not allowed" }, 405);
+  const id = String(url.searchParams.get("install") || "");
+  if (!/^[a-f0-9]{64}$/.test(id)) return json({ error: "bad account id" }, 400);
+  const now = Date.now();
+  const results = await env.DB.batch([
+    env.DB.prepare(
+      "INSERT OR IGNORE INTO festive_gift_claims(user_id, claimed_at, expires_at) " +
+      "SELECT id, ?, MAX(?, COALESCE((SELECT expires_at FROM subs WHERE install_id=fan_accounts.id),0)) + ? " +
+      "FROM fan_accounts WHERE id=?"
+    ).bind(now, now, 15 * DAY_MS, id),
+    env.DB.prepare(
+      "INSERT INTO subs(install_id,email,expires_at,source,updated_at) " +
+      "SELECT g.user_id,a.email,g.expires_at,'festive_gift',g.claimed_at " +
+      "FROM festive_gift_claims g JOIN fan_accounts a ON a.id=g.user_id " +
+      "WHERE g.user_id=? AND g.claimed_at=? AND changes()=1 " +
+      "ON CONFLICT(install_id) DO UPDATE SET expires_at=MAX(subs.expires_at,excluded.expires_at), " +
+      "email=COALESCE(excluded.email,subs.email),source='festive_gift',updated_at=excluded.updated_at"
+    ).bind(id, now),
+  ]);
+  const claimed = Number(results?.[0]?.meta?.changes ?? results?.[0]?.changes ?? 0) === 1;
+  const row = await env.DB.prepare(
+    "SELECT claimed_at,expires_at FROM festive_gift_claims WHERE user_id=?"
+  ).bind(id).first();
+  if (!row) return json({ error: "This account is not eligible to claim the gift." }, 403);
+  const activeExpiry = await expiryOf(env, id);
+  if (claimed) {
+    await fanPush(env, id, {
+      type: "subscription",
+      kind: "premium_activated",
+      title: "Your Festive Premium Gift Is Active 🎁",
+      body: "Your 15-day Deeprowss Premium gift has been added to your account."
+    });
+  }
+  return json({
+    success: true,
+    claimed,
+    already_claimed: !claimed,
+    expires_at: activeExpiry,
+    gift_expires_at: Number(row.expires_at),
+    now,
+    message: claimed ? "Your 15-day Premium gift has been claimed." : "This account has already claimed its festive gift."
+  }, claimed ? 200 : 200);
 }
 
 async function grantWelcomePremiumToAll(env) {
