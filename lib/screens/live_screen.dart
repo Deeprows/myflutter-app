@@ -200,16 +200,17 @@ class _LiveScreenState extends State<LiveScreen> {
   }
 
   static const String _festiveSeenKey = 'festive_live_popup_seen_v1';
-  static const String _festiveAcceptedKey = 'festive_live_gift_accepted_v1';
 
   Future<void> _restoreFestiveAcceptance() async {
-    final prefs = await SharedPreferences.getInstance();
+    final claimed = await SubscriptionService.instance.hasClaimedFestiveGift();
     if (!mounted) return;
-    setState(() => _festiveAccepted = prefs.getBool(_festiveAcceptedKey) ?? false);
+    setState(() => _festiveAccepted = claimed);
   }
 
   Future<void> _showFestiveGiftPopup() async {
     if (!mounted || _festiveDialogShowing) return;
+    await _restoreFestiveAcceptance();
+    if (!mounted || _festiveAccepted) return;
     _festiveDialogShowing = true;
     final prefs = await SharedPreferences.getInstance();
     if (!mounted || prefs.getBool(_festiveSeenKey) == true) {
@@ -267,9 +268,6 @@ class _LiveScreenState extends State<LiveScreen> {
               child: FilledButton.icon(
                 onPressed: () async {
                   Navigator.of(dialogContext).pop();
-                  final acceptedPrefs = await SharedPreferences.getInstance();
-                  await acceptedPrefs.setBool(_festiveAcceptedKey, true);
-                  if (mounted) setState(() => _festiveAccepted = true);
                   await _claimFestiveGift();
                 },
                 icon: const Icon(Icons.card_giftcard_rounded),
@@ -301,11 +299,19 @@ class _LiveScreenState extends State<LiveScreen> {
       );
       if (registered != true || !mounted) return;
     }
-    await SubscriptionService.instance.refresh(force: true);
+    final result = await SubscriptionService.instance.claimFestiveGift();
     if (!mounted) return;
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(builder: (_) => const PlansScreen()),
-    );
+    if (result['success'] == true) {
+      setState(() => _festiveAccepted = true);
+      final message = (result['message'] ?? 'Your Premium gift is active.').toString();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message)),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text((result['message'] ?? 'Unable to claim your gift.').toString())),
+      );
+    }
   }
 
   Widget _festiveCountdownOverlay() {
