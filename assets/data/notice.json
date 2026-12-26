@@ -1,11 +1,11 @@
 {
   "enabled": true,
   "id": "Latest Update",
-  "title": "🎉 DEEPROWSS UPDATE",
-  "message": "Upgrade to the latest Deeprowss version and enjoy the return of basketball, streaming improvements, refreshed features and more. Claim your 15 days of FREE Premium access from the Premium section while this offer is available. Update now and enjoy the full Deeprowss experience!",
+  "title": "🎉 DEEPROWSS v1.3.17 UPDATE",
+  "message": "Deeprowss v1.3.17 is now available! Update your Android app using the direct APK link. Direct downloads for Android TV, Windows and LG webOS are also available from the Downloads section. Enjoy the latest features and improvements!",
   "popup": true,
-  "button_text": "Update now",
-  "button_url": "https://github.com/Deeprows/myflutter-app/releases",
+  "button_text": "Download Android APK",
+  "button_url": "https://github.com/Deeprows/myflutter-app/releases/download/v1.3.17/Deeprowss-v1.3.17.apk",
   "ok_text": "I understand",
   "expires": ""
 }
