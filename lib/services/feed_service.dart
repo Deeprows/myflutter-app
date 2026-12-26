@@ -46,6 +46,7 @@ class FeedService {
     bool remote = false,
     bool prefetch = false,
   }) async {
+    if (!ApiEndpoints.instance.fixturesEnabled) return const <Fixture>[];
     // Use the download started at app start, if it is still recent.
     final early = _early;
     if (remote && !prefetch && early != null) {
@@ -66,6 +67,7 @@ class FeedService {
   }
 
   Future<List<Highlight>> loadHighlights({bool remote = false}) async {
+    if (!ApiEndpoints.instance.highlightsEnabled) return const <Highlight>[];
     final raw = await _list(
       name: 'highlights',
       asset: 'assets/data/highlights.json',
@@ -1223,13 +1225,13 @@ class FeedService {
   /// Your own channels first, followed by IPTV Nexus and Matchora feeds.
   Future<List<Channel>> loadChannels(
       {bool remote = false, bool force = false}) async {
-    final raw = await _list(
+    final raw = ApiEndpoints.instance.tvEnabled ? await _list(
       name: 'tv',
       asset: 'assets/data/tv.json',
       cacheKey: 'cache_tv',
       remoteUrl: ApiEndpoints.instance.tvUrl,
       remote: remote,
-    );
+    ) : <dynamic>[];
 
     final own = raw.map(Channel.tryParse).whereType<Channel>().toList();
 
@@ -1274,6 +1276,7 @@ class FeedService {
   }
 
   Future<List<Movie>> loadMovies({bool remote = false}) async {
+    if (!ApiEndpoints.instance.moviesEnabled) return const <Movie>[];
     final raw = await _list(
       name: 'movies',
       asset: 'assets/data/movies.json',
