@@ -1385,8 +1385,8 @@ class _PlayerScreenState extends State<PlayerScreen>
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Padding(
-            padding: EdgeInsets.only(top: 1),
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
             child: Icon(Icons.info_rounded, size: 16, color: Ui.red),
           ),
           const SizedBox(width: 8),
