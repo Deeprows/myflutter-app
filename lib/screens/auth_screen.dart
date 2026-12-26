@@ -29,6 +29,9 @@ class _AuthScreenState extends State<AuthScreen> {
       _failure = failure;
       if (failure?.switchTo != null) _signUp = failure!.switchTo == 'signup';
     });
+    if (failure == null && AuthService.instance.signedIn && mounted) {
+      Navigator.of(context).pop(true);
+    }
   }
 
   Future<void> _help() async {
