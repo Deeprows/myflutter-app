@@ -684,10 +684,36 @@ class _AdminMatchChannelsScreenState extends State<AdminMatchChannelsScreen> {
       if (data is! Map || data['hidden_urls'] is! List) {
         throw Exception('The moderation service returned an invalid response.');
       }
+      final hiddenUrls = (data['hidden_urls'] as List)
+          .map((e) => e.toString().trim()).where((e) => e.isNotEmpty).toSet();
+      final records = data['hidden_channels'] is List
+          ? (data['hidden_channels'] as List).whereType<Map>().toList()
+          : <Map>[];
       if (mounted) setState(() {
         _hidden
           ..clear()
-          ..addAll((data['hidden_urls'] as List).map((e) => e.toString()));
+          ..addAll(hiddenUrls);
+        // Keep hidden records visible in the admin screen even though the
+        // public feed correctly filters them out. This makes RESTORE reliable.
+        final existing = _channels.map((r) => r.channel.url.trim()).toSet();
+        for (final record in records) {
+          final url = (record['url'] ?? '').toString().trim();
+          if (url.isEmpty || existing.contains(url)) continue;
+          final provider = (record['provider'] ?? 'API').toString();
+          final name = (record['name'] ?? 'Hidden channel').toString();
+          _channels.add(_AdminChannel(
+            Fixture(
+              id: 'global-hidden:$url',
+              home: 'Hidden channel',
+              away: provider,
+              league: 'Globally hidden',
+              kickoff: DateTime.now(),
+            ),
+            MatchoraChannel(name: name, url: url),
+            provider,
+          ));
+          existing.add(url);
+        }
         _hiddenWarning = null;
       });
     } catch (e) {
@@ -737,6 +763,9 @@ class _AdminMatchChannelsScreenState extends State<AdminMatchChannelsScreen> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(hide ? 'Channel hidden globally for Deeprowss APK users.' : 'Channel restored globally.'),
       ));
+      // Rebuild the source list from the authoritative server state so a
+      // restored stream returns to its original match/provider group.
+      await _load();
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
