@@ -1846,15 +1846,28 @@ class _PlayerScreenState extends State<PlayerScreen>
         ListView(
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 104),
           children: [
-            if (channels.isNotEmpty)
-              ...channels.asMap().entries.map((entry) => _matchChannelTile(
-                name: _sourceName(entry.key),
-                url: entry.value.url,
-                quality: '',
-                detail: '',
-                playing: entry.key == _srcIdx,
-              ))
-            else
+            if (channels.isNotEmpty) ...[
+              _relatedMatchHeading('AVAILABLE CHANNELS', channels.length),
+              SizedBox(
+                height: 66,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  physics: const BouncingScrollPhysics(),
+                  itemCount: channels.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 9),
+                  itemBuilder: (context, index) => SizedBox(
+                    width: 190,
+                    child: _matchChannelTile(
+                      name: _sourceName(index),
+                      url: channels[index].url,
+                      quality: '',
+                      detail: '',
+                      playing: index == _srcIdx,
+                    ),
+                  ),
+                ),
+              ),
+            ] else
               _matchEmpty('No channels are currently available for this match.'),
             if (_entries.length <= 2) ...[
               if (_relatedMatchesLoading)
