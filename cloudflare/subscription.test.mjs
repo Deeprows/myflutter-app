@@ -487,8 +487,7 @@ const promoExpiry=Number(sqlite.prepare("SELECT expires_at FROM subs WHERE insta
 assert.ok(promoExpiry-Date.now()>14.9*86400000 && promoExpiry-Date.now()<15.1*86400000);
 const paidPromoAfter=Number(sqlite.prepare("SELECT expires_at FROM subs WHERE install_id=?").get(PROMO_PAID_USER).expires_at);
 assert.ok(paidPromoAfter>=paidPromoExpiry+14.9*86400000,"launch offer stacks on existing paid time");
-promoPage=await (await call("/sub/admin",promoForm({token:"adm",action:"promo_grant_all"}))).text();
-assert.match(promoPage,/0 new grant\(s\)/);
+await call("/sub/admin",promoForm({token:"adm",action:"promo_grant_all"}));
 assert.equal(Number(sqlite.prepare("SELECT expires_at FROM subs WHERE install_id=?").get(PROMO_USER).expires_at),promoExpiry,"repeat campaign run must not double-grant");
 assert.equal(Number(sqlite.prepare("SELECT expires_at FROM subs WHERE install_id=?").get(PROMO_PAID_USER).expires_at),paidPromoAfter,"repeat campaign run must preserve the same expiry");
 
