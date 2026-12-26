@@ -407,7 +407,7 @@ class _PlansScreenState extends State<PlansScreen> {
       );
 
   Widget _usageFlowCard() {
-    Widget step(String number, IconData icon, String title, String detail,
+    Widget step(IconData icon, String title, String detail,
         {bool last = false}) {
       return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         SizedBox(
@@ -453,11 +453,11 @@ class _PlansScreenState extends State<PlansScreen> {
         Text('A simple watch flow on Deeprowss and Windows EXE.',
           style: TextStyle(color: Ui.muted, fontSize: 12.5, height: 1.35)),
         const SizedBox(height: 15),
-        step('1', Icons.sports_soccer_rounded, 'Choose a live match',
+        step(Icons.sports_soccer_rounded, 'Choose a live match',
           'Open Live Events and select the match you want to watch.'),
-        step('2', Icons.play_circle_fill_rounded, 'Tap “Watch here · Premium”',
+        step(Icons.play_circle_fill_rounded, 'Tap “Watch here · Premium”',
           'On Windows EXE, choose Watch here to play directly on your computer.'),
-        step('3', Icons.ondemand_video_rounded, 'Enjoy the stream',
+        step(Icons.ondemand_video_rounded, 'Enjoy the stream',
           'Active Premium subscribers can start watching immediately, with no extra activation step.',
           last: true),
         Container(
@@ -519,6 +519,13 @@ class _PlansScreenState extends State<PlansScreen> {
                   '$remaining • No ads until $date',
                   style: TextStyle(color: Ui.muted, fontSize: 13),
                 ),
+                if (_sub.isFestivePremium) ...[
+                  const SizedBox(height: 7),
+                  Text(
+                    'Festive-season gift: your complimentary 15-day Premium access is included.',
+                    style: TextStyle(color: Ui.green, fontSize: 12, fontWeight: FontWeight.w700, height: 1.35),
+                  ),
+                ],
                 if (renewalSoon) ...[
                   const SizedBox(height: 6),
                   Text(
