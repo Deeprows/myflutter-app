@@ -1,5 +1,5 @@
 {
-  "_help": "OWNER-MANAGED APP DOWNLOAD LINKS. Edit this file to control the Downloads page in both Deeprowss Cinema for Windows EXE and the receiver website. These are direct HTTPS release-asset URLs. Leave a value empty or set it to off to show Coming soon. Commit changes and refresh the Downloads page.",
+  "_help": "OWNER-MANAGED APP DOWNLOAD LINKS. All populated values must be direct HTTPS release-asset URLs (not GitHub Pages or release-page URLs). Edit this file to control the Downloads page in Deeprowss Cinema for Windows EXE and the receiver website. Leave a value empty or set it to off to show Coming soon. Refresh the Downloads page after committing.",
   "mobile": "https://github.com/Deeprows/myflutter-app/releases/download/v1.3.17/Deeprowss-v1.3.17.apk",
   "androidTv": "https://github.com/Deeprows/myflutter-app/releases/download/v1.3.17/Deeprowss-Android-TV.apk",
   "webos": "https://github.com/Deeprows/myflutter-app/releases/download/v1.3.17/Deeprowss-LG-webOS.ipk",
