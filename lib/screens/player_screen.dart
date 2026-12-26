@@ -519,7 +519,7 @@ class _PlayerScreenState extends State<PlayerScreen>
     final category = '${widget.subtitle ?? ''} ${widget.title}'.toLowerCase();
     final basketball = category.contains('basketball') || category.contains('nba') ||
         category.contains('nbl') || category.contains('euroleague');
-    if (!basketball && !(category.contains('football') || category.contains('soccer') || widget.chatMatch != null)) return;
+    if (!basketball && !(category.contains('football') || category.contains('soccer') || widget.chatMatch != null || widget.matchPlayer)) return;
     if (mounted) setState(() => _relatedMatchesLoading = true);
     try {
       if (basketball) {
@@ -1653,7 +1653,7 @@ class _PlayerScreenState extends State<PlayerScreen>
               aspectRatio: 16 / 9,
               child: Stack(fit: StackFit.expand, children: [
                 video,
-                Positioned(left: 12, bottom: 12,
+                Positioned(right: 12, bottom: 12,
                   child: _RoundButton(icon: Icons.fullscreen_rounded, onTap: _toggleLandscape)),
               ]),
             )
@@ -1770,14 +1770,14 @@ class _PlayerScreenState extends State<PlayerScreen>
           children: [
             if (channels.isNotEmpty)
               SizedBox(
-                height: 54,
+                height: 46,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   physics: const BouncingScrollPhysics(),
                   itemCount: channels.length,
                   separatorBuilder: (_, __) => const SizedBox(width: 8),
                   itemBuilder: (context, index) => SizedBox(
-                    width: 158,
+                    width: 148,
                     child: _matchChannelTile(
                       name: _sourceName(index),
                       url: channels[index].url,
@@ -1791,7 +1791,7 @@ class _PlayerScreenState extends State<PlayerScreen>
               )
             else
               _matchEmpty('No channels are currently available for this match.'),
-            if (_entries.length <= 2) ...[
+            if (true) ...[
               if (_relatedMatchesLoading)
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 18),
@@ -1883,14 +1883,14 @@ class _PlayerScreenState extends State<PlayerScreen>
             padding: const EdgeInsets.fromLTRB(9, 8, 9, 8),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(13),
-              border: Border.all(color: const Color(0xFF45B9E8), width: 1.1),
+              border: Border.all(color: Ui.red.withValues(alpha: .82), width: 1.1),
             ),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                decoration: BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(99)),
+                decoration: BoxDecoration(color: Ui.cardDeep, borderRadius: BorderRadius.circular(99)),
                 child: Text(league, maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800)),
+                  style: TextStyle(color: Ui.text, fontSize: 10, fontWeight: FontWeight.w800)),
               ),
               const SizedBox(height: 7),
               Row(children: [
@@ -1902,10 +1902,10 @@ class _PlayerScreenState extends State<PlayerScreen>
                 ])),
                 Expanded(child: Column(children: [
                   Text(live ? 'LIVE' : timeLabel,
-                    style: TextStyle(color: live ? const Color(0xFFFF6477) : Colors.white,
+                    style: TextStyle(color: live ? Ui.red : Ui.text,
                       fontSize: 12, fontWeight: FontWeight.w900)),
                   const SizedBox(height: 4),
-                  Text(dateLabel, style: const TextStyle(color: Color(0xFF63C8ED), fontSize: 10, fontWeight: FontWeight.w700)),
+                  Text(dateLabel, style: TextStyle(color: Ui.redSoft, fontSize: 10, fontWeight: FontWeight.w700)),
                   if (!live) ...[
                     const SizedBox(height: 5),
                     const Text('Upcoming match', style: TextStyle(color: Colors.white70, fontSize: 9)),
@@ -2000,7 +2000,7 @@ class _PlayerScreenState extends State<PlayerScreen>
             _start();
           },
           child: Container(
-            padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 13, vertical: compact ? 7 : 14),
+            padding: EdgeInsets.symmetric(horizontal: compact ? 9 : 13, vertical: compact ? 5 : 14),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
@@ -2010,8 +2010,8 @@ class _PlayerScreenState extends State<PlayerScreen>
             ),
             child: Row(children: [
               Container(
-                width: compact ? 22 : 27,
-                height: compact ? 22 : 27,
+                width: compact ? 21 : 27,
+                height: compact ? 21 : 27,
                 padding: const EdgeInsets.all(2),
                 decoration: BoxDecoration(
                   color: Colors.white,
@@ -2027,14 +2027,14 @@ class _PlayerScreenState extends State<PlayerScreen>
                   ),
                 ),
               ),
-              SizedBox(width: compact ? 7 : 11),
+              SizedBox(width: compact ? 8 : 11),
               Expanded(child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       color: Ui.text,
-                      fontSize: compact ? 11.5 : 15,
+                      fontSize: compact ? 11 : 15,
                       fontWeight: FontWeight.w900,
                     )),
                   if (detail.isNotEmpty) ...[
