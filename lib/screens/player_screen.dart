@@ -467,8 +467,17 @@ class _PlayerScreenState extends State<PlayerScreen>
           _killPopups();
         },
         onWebResourceError: (e) {
-          if (e.isForMainFrame == true && mounted) {
-            _failoverToNextSource();
+          // Embedded channel pages can report main-frame errors for blocked
+          // trackers or optional resources while the actual iframe is usable.
+          // Only auto-fail over built-in video streams with a reliable signal.
+          if (e.isForMainFrame == true &&
+              mounted &&
+              _stream.usesHtmlPlayer) {
+            if (_attempt < 2) {
+              _start(attempt: _attempt + 1);
+            } else {
+              _failoverToNextSource();
+            }
           }
         },
         onNavigationRequest: _onNavigation,
@@ -743,8 +752,14 @@ class _PlayerScreenState extends State<PlayerScreen>
         // Cross-origin / inaccessible pages remain covered during navigation.
       }
     }
-    if (_waitingForEmbedFrame) return;
-    if (mounted) setState(() => _pageLoading = false);
+    // Some hosts never fire an iframe onload event even after the
+    // containing page has finished. Do not let that keep the loader stuck.
+    if (mounted) {
+      setState(() {
+        _waitingForEmbedFrame = false;
+        _pageLoading = false;
+      });
+    }
   }
 
   Future<void> _start({int attempt = 0}) async {
