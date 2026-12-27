@@ -15,7 +15,7 @@
   "matchora": {
     "channelsEnabled": true,
     "channelsUrl": "https://matchora.st/api/v1/channels",
-    "scheduleEnabled": false,
+    "scheduleEnabled": true,
     "scheduleUrl": "https://matchora.st/api/v1/live",
     "replaysBase": "https://matchora.st",
     "referer": "https://matchora.st/",
@@ -103,7 +103,7 @@
       "adapter": "matchoraSchedule",
       "responseFormat": "matchora-schedule-v1",
       "url": "https://matchora.st/api/v1/live",
-      "enabled": false,
+      "enabled": true,
       "priority": 10,
       "refreshMinutes": 2
     },
@@ -191,7 +191,7 @@
       "adapter": "flyembedMatches",
       "responseFormat": "flyembed-matches-v1",
       "url": "https://flyembed-panel.pages.dev/flyembed/matches",
-      "enabled": false,
+      "enabled": true,
       "priority": 35,
       "refreshMinutes": 2
     }
@@ -207,7 +207,7 @@
     "referer": "https://abisnews.com/"
   },
   "flyembed": {
-    "enabled": false,
+    "enabled": true,
     "matchesUrl": "https://flyembed-panel.pages.dev/flyembed/matches",
     "referer": "https://flyembed-panel.pages.dev/"
   }
