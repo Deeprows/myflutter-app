@@ -191,7 +191,7 @@
       "adapter": "flyembedMatches",
       "responseFormat": "flyembed-matches-v1",
       "url": "https://flyembed-panel.pages.dev/flyembed/matches",
-      "enabled": true,
+      "enabled": false,
       "priority": 35,
       "refreshMinutes": 2
     }
@@ -207,7 +207,7 @@
     "referer": "https://abisnews.com/"
   },
   "flyembed": {
-    "enabled": true,
+    "enabled": false,
     "matchesUrl": "https://flyembed-panel.pages.dev/flyembed/matches",
     "referer": "https://flyembed-panel.pages.dev/"
   }
