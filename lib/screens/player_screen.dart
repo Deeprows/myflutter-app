@@ -514,6 +514,30 @@ class _PlayerScreenState extends State<PlayerScreen>
     }
   }
 
+  String _relatedTeamKey(String value) {
+    var name = value.toLowerCase().trim();
+    name = name.replaceAll(RegExp(r'\\b(?:football club|soccer club|fc|cf|afc|sc|ac|as|rcd|cd)\\b'), ' ');
+    name = name.replaceAll(RegExp(r'[^a-z0-9]'), '');
+    const aliases = {
+      'manchesterunited': 'manutd',
+      'manutd': 'manutd',
+      'manchesterutd': 'manutd',
+      'parissaintgermain': 'psg',
+      'wolves': 'wolverhampton',
+      'wolverhamptonwanderers': 'wolverhampton',
+      'internazionale': 'inter',
+      'intermilan': 'inter',
+    };
+    return aliases[name] ?? name;
+  }
+
+  String _relatedFixtureKey(String home, String away) {
+    final teams = [_relatedTeamKey(home), _relatedTeamKey(away)]..sort();
+    return teams.join('|');
+  }
+
+  final Map<String, List<MatchoraChannel>> _relatedApiChannels = {};
+
   Future<void> _loadRelatedMatches() async {
     if (!widget.matchPlayer && widget.chatMatch == null) return;
     final category = '${widget.subtitle ?? ''} ${widget.title}'.toLowerCase();
@@ -522,34 +546,106 @@ class _PlayerScreenState extends State<PlayerScreen>
     if (!basketball && !(category.contains('football') || category.contains('soccer') || widget.chatMatch != null || widget.matchPlayer)) return;
     if (mounted) setState(() => _relatedMatchesLoading = true);
     try {
+      final feed = FeedService();
       if (basketball) {
         final results = await Future.wait([
-          FeedService().loadBasketballGames(remote: true),
-          FeedService().loadAbisnewsBasketballGames(remote: true),
+          feed.loadBasketballGames(remote: true),
+          feed.loadAbisnewsBasketballGames(remote: true),
         ]);
         final seen = <String>{};
         final games = <BasketballGame>[];
         for (final game in [...results[0], ...results[1]]) {
           final key = '${game.home.toLowerCase()}|${game.away.toLowerCase()}';
-          if (key == '${widget.title.toLowerCase()}' || !seen.add(key)) continue;
+          if (key == widget.title.toLowerCase() || !seen.add(key)) continue;
           final nowSeconds = DateTime.now().millisecondsSinceEpoch ~/ 1000;
           final upcomingOrLive = !game.finished &&
-              (game.live || (game.kickoff > nowSeconds));
+              (game.live || game.kickoff > nowSeconds);
           final available = game.channels.isNotEmpty || game.embedUrl.trim().isNotEmpty;
           if (upcomingOrLive && available) games.add(game);
         }
         if (mounted) setState(() => _relatedBasketballMatches = games.take(12).toList());
       } else {
-        final fixtures = await FeedService().loadFixtures(remote: true);
+        // Load every enabled football source. Matchora's schedule contains
+        // API-only major matches; the other providers enrich posted fixtures.
+        final fixtures = await feed.loadFixtures(remote: true);
+        final results = await Future.wait([
+          feed.loadMatchoraSchedule(remote: true),
+          feed.loadFlyEmbedMatches(remote: true),
+          feed.loadSportsguruSchedule(fixtures: fixtures, remote: true),
+          feed.loadAbisnewsSchedule(fixtures: fixtures, remote: true),
+        ]);
+        final schedule = results[0] as List<MatchoraEvent>;
+        final flyEmbed = results[1] as List<Fixture>;
+        final sportsguru = results[2] as List<MatchoraEvent>;
+        final abisnews = results[3] as List<MatchoraEvent>;
+
+        final channelMap = <String, List<MatchoraChannel>>{};
+        void addEventChannels(Iterable<MatchoraEvent> events) {
+          for (final event in events) {
+            final key = _relatedFixtureKey(event.home, event.away);
+            final list = channelMap.putIfAbsent(key, () => <MatchoraChannel>[]);
+            for (final channel in event.channels) {
+              if (channel.url.trim().isNotEmpty &&
+                  !list.any((existing) => existing.url == channel.url)) {
+                list.add(channel);
+              }
+            }
+          }
+        }
+        addEventChannels(schedule);
+        addEventChannels(sportsguru);
+        addEventChannels(abisnews);
+
+        final combined = <Fixture>[...fixtures, ...flyEmbed];
+        for (final event in schedule) {
+          if (event.channels.isEmpty) continue;
+          final key = _relatedFixtureKey(event.home, event.away);
+          final existing = combined.any((fixture) =>
+              _relatedFixtureKey(fixture.home, fixture.away) == key);
+          if (!existing) {
+            final kickoff = DateTime.fromMillisecondsSinceEpoch(
+              event.kickoff * 1000, isUtc: true,
+            ).toLocal();
+            combined.add(Fixture(
+              id: event.id.isEmpty ? 'matchora:$key' : 'matchora:${event.id}',
+              home: event.home,
+              away: event.away,
+              league: event.league,
+              kickoff: kickoff,
+              url: event.channels.first.url,
+              durationMin: 130,
+            ));
+          }
+        }
+
         final current = widget.chatMatch ?? widget.title;
         final now = DateTime.now();
-        final matches = fixtures.where((f) =>
-          f.title.toLowerCase() != current.toLowerCase() &&
-          f.phaseAt(now) != MatchPhase.ended &&
-          f.hasStream &&
-          (f.url.trim().isNotEmpty || f.manualStreams.any((m) => m.url.trim().isNotEmpty))
-        ).toList();
-        if (mounted) setState(() => _relatedFootballMatches = matches.take(12).toList());
+        final matches = <Fixture>[];
+        final seen = <String>{};
+        for (final fixture in combined) {
+          final key = _relatedFixtureKey(fixture.home, fixture.away);
+          final hasApiChannels = channelMap[key]?.isNotEmpty == true;
+          final available = fixture.hasStream || hasApiChannels;
+          if (!seen.add(key) ||
+              fixture.title.toLowerCase() == current.toLowerCase() ||
+              fixture.phaseAt(now) == MatchPhase.ended ||
+              !available) continue;
+          matches.add(fixture);
+        }
+        matches.sort((a, b) {
+          final aLive = a.phaseAt(now) == MatchPhase.live;
+          final bLive = b.phaseAt(now) == MatchPhase.live;
+          if (aLive != bLive) return aLive ? -1 : 1;
+          return a.kickoff.compareTo(b.kickoff);
+        });
+        if (mounted) {
+          setState(() {
+            _relatedApiChannels
+              ..clear()
+              ..addAll(channelMap);
+            _relatedFootballMatches = matches.take(12).toList();
+          });
+        }
       }
     } catch (_) {
       // Related suggestions are optional; never interrupt playback.
@@ -1979,9 +2075,11 @@ class _PlayerScreenState extends State<PlayerScreen>
   }
 
   void _openRelatedFootball(Fixture game) {
+    final apiChannels = _relatedApiChannels[_relatedFixtureKey(game.home, game.away)] ??
+        const <MatchoraChannel>[];
     final url = game.url.trim().isNotEmpty
         ? game.url.trim()
-        : game.manualStreams.first.url.trim();
+        : (game.manualStreams.isNotEmpty ? game.manualStreams.first.url.trim() : '');
     Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => PlayerScreen(
       title: game.title,
       subtitle: 'Live Football · ${game.league}',
@@ -1989,6 +2087,7 @@ class _PlayerScreenState extends State<PlayerScreen>
       altUrl: game.altUrl,
       moreUrls: game.moreUrls,
       manualStreams: game.manualStreams,
+      matchoraChannels: apiChannels,
       isLive: true,
       matchPlayer: true,
       chatMatch: game.title,
