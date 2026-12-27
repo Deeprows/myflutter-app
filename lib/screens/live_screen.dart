@@ -372,7 +372,12 @@ class _LiveScreenState extends State<LiveScreen> {
     // overwrite a newer one that already arrived.
     final id = remote ? ++_reqId : 0;
 
-    final list = await feed.loadFixtures(remote: remote);
+    final loadedFixtures = await feed.loadFixtures(remote: remote);
+    // Keep the Live Events page free of fixtures from previous Nigeria-time
+    // calendar days, including stale saved copies and third-party feed rows.
+    final list = loadedFixtures
+        .where((fixture) => !_isBeforeNigeriaToday(fixture.kickoff))
+        .toList();
     await ApiEndpoints.instance.init();
     final flyEmbedMatches = await feed.loadFlyEmbedMatches(remote: remote);
     final mergedFixtures = _mergeFlyEmbedMatches(list, flyEmbedMatches);
@@ -462,6 +467,18 @@ class _LiveScreenState extends State<LiveScreen> {
   }
 
 
+  bool _isBeforeNigeriaToday(DateTime kickoff) {
+    final nigeriaNow = DateTime.now().toUtc().add(const Duration(hours: 1));
+    final nigeriaKickoff = kickoff.toUtc().add(const Duration(hours: 1));
+    final today = DateTime.utc(nigeriaNow.year, nigeriaNow.month, nigeriaNow.day);
+    final matchDay = DateTime.utc(
+      nigeriaKickoff.year,
+      nigeriaKickoff.month,
+      nigeriaKickoff.day,
+    );
+    return matchDay.isBefore(today);
+  }
+
   String _flyEmbedTeamKey(String value) => value.toLowerCase()
       .replaceAll(RegExp(r'\b(fc|cf|sc|afc|club)\b'), '')
       .replaceAll(RegExp(r'[^a-z0-9]'), '');
@@ -472,6 +489,7 @@ class _LiveScreenState extends State<LiveScreen> {
   ) {
     final merged = [...fixtures];
     for (final incoming in flyEmbedMatches) {
+      if (_isBeforeNigeriaToday(incoming.kickoff)) continue;
       final index = merged.indexWhere((existing) {
         final sameTeams =
             (_flyEmbedTeamKey(existing.home) == _flyEmbedTeamKey(incoming.home) &&
