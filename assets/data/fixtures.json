@@ -1,10 +1,10 @@
 [
   {
-    "id": "20261230-01",
+    "id": "20261229-01",
     "home": "Hull City",
     "away": "Leeds United",
     "league": "Premier League",
-    "kickoff": "2026-12-30T19:30:00+01:00",
+    "kickoff": "2026-12-29T19:30:00+01:00",
     "duration": 130,
     "url": "",
     "altUrl": "",
@@ -16,11 +16,11 @@
     "manualStreams": []
   },
   {
-    "id": "20261230-02",
+    "id": "20261229-02",
     "home": "Tottenham Hotspur",
     "away": "Brighton",
     "league": "Premier League",
-    "kickoff": "2026-12-30T19:30:00+01:00",
+    "kickoff": "2026-12-29T19:30:00+01:00",
     "duration": 130,
     "url": "",
     "altUrl": "",
@@ -32,11 +32,11 @@
     "manualStreams": []
   },
   {
-    "id": "20261230-03",
+    "id": "20261229-03",
     "home": "Everton",
     "away": "Manchester City",
     "league": "Premier League",
-    "kickoff": "2026-12-30T20:15:00+01:00",
+    "kickoff": "2026-12-29T20:15:00+01:00",
     "duration": 130,
     "url": "",
     "altUrl": "",
