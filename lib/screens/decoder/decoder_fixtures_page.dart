@@ -15,10 +15,9 @@ import 'decoder_flows.dart';
 
 enum _EventFilter { all, live, upcoming, ended }
 
-/// Live Events: every match as one clean card. Tapping a card opens the cast
-/// options (TV / Kodi, receiver page, mirroring, remote). The main and the
-/// backup stream travel together: the main one plays, and the backup takes
-/// over automatically if the main one stops.
+/// Live Events: every match as one clean card. The first available channel
+/// starts as the selected stream; viewers can manually choose another from
+/// the full channel list. No backup channel is armed for automatic switching.
 class DecoderFixturesPage extends StatefulWidget {
   const DecoderFixturesPage({super.key});
   @override
@@ -180,7 +179,9 @@ class _DecoderFixturesPageState extends State<DecoderFixturesPage>
       kind: all.first.kind,
       referer: all.first.referer,
       userAgent: all.first.userAgent,
-      backup: all.length > 1 ? all[1] : null,
+      // Keep every channel available for manual selection, but never arm
+      // the second channel as an automatic backup.
+      backup: null,
       streams: all,
     );
   }
