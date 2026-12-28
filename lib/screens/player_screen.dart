@@ -1267,10 +1267,9 @@ class _PlayerScreenState extends State<PlayerScreen>
               ),
             },
           ),
-          // Keep the player surface black until the page loads and, for
-          // direct video streams, until the first real playback event.
-          if (!_error && (_pageLoading || (_stream.usesHtmlPlayer && !_streamReady)))
-            const Positioned.fill(child: StreamLoadingOverlay()),
+          // The branded loading overlay is intentionally removed. Keep the
+          // player surface available while streams initialize; the failure
+          // recovery overlay below remains visible when a stream fails.
           if (_error)
             Positioned.fill(
               child: StreamLoadingOverlay(
