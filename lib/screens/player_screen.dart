@@ -273,20 +273,10 @@ class _PlayerScreenState extends State<PlayerScreen>
       ? origin.replaceFirst('https://', 'http://')
       : origin;
 
-  /// Match streams are user-controlled: keep the selected channel active
-  /// when it fails and let the viewer choose another channel manually.
-  /// Other player types retain their existing automatic failover behaviour.
+  /// Automatically try the next available channel when a match stream fails.
+  /// The viewer can still select any channel manually from the stream picker.
   void _failoverToNextSource() {
     if (!mounted) return;
-    if (widget.matchPlayer) {
-      setState(() {
-        _error = true;
-        _pageLoading = false;
-        _streamReady = false;
-        _waitingForEmbedFrame = false;
-      });
-      return;
-    }
     _failedSourceIndices.add(_srcIdx);
     for (var i = 0; i < _sources.length; i++) {
       if (_failedSourceIndices.contains(i)) continue;
