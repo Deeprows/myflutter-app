@@ -19,8 +19,8 @@
     ]
   },
   "update": {
-    "apkUrl": "https://github.com/Deeprows/myflutter-app/releases/download/v1.3.17/Deeprowss-v1.3.17.apk",
-    "version": "v1.3.17",
+    "apkUrl": "https://github.com/Deeprows/myflutter-app/releases/download/v1.3.18/Deeprowss-v1.3.18.apk",
+    "version": "v1.3.18",
     "notes": "Basketball is returning to Deeprowss! This update also brings streaming improvements, refreshed features and more. Claim your 15 days of FREE Premium access from the Premium section while this offer is available. Update now and enjoy the full Deeprowss experience!"
   },
   "chat": {
@@ -48,7 +48,7 @@
   },
   "downloads": {
     "_help": "Download Apps page. auto = newest GitHub release file (mobile uses update.apkUrl). Set a key to a full https link to override it, or to off to show Coming soon.",
-    "mobile": "https://github.com/Deeprows/myflutter-app/releases/download/v1.3.17/Deeprowss-v1.3.17.apk",
+    "mobile": "https://github.com/Deeprows/myflutter-app/releases/download/v1.3.18/Deeprowss-v1.3.18.apk",
     "androidTv": "https://github.com/Deeprows/myflutter-app/releases/download/v1.3.17/Deeprowss-Android-TV.apk",
     "webos": "https://github.com/Deeprows/myflutter-app/releases/download/v1.3.17/Deeprowss-LG-webOS.ipk",
     "tizen": "off",
