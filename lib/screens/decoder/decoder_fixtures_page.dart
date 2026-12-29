@@ -16,8 +16,8 @@ import 'decoder_flows.dart';
 enum _EventFilter { all, live, upcoming, ended }
 
 /// Live Events: every match as one clean card. The first available channel
-/// starts as the selected stream; viewers can manually choose another from
-/// the full channel list. No backup channel is armed for automatic switching.
+/// starts first; the next available channel is armed as an automatic backup,
+/// and viewers can still choose any channel from the full channel list.
 class DecoderFixturesPage extends StatefulWidget {
   const DecoderFixturesPage({super.key});
   @override
@@ -179,9 +179,17 @@ class _DecoderFixturesPageState extends State<DecoderFixturesPage>
       kind: all.first.kind,
       referer: all.first.referer,
       userAgent: all.first.userAgent,
-      // Keep every channel available for manual selection, but never arm
-      // the second channel as an automatic backup.
-      backup: null,
+      // Keep every channel available for manual selection and automatically
+      // fall back to the second channel if the primary stream stops.
+      backup: all.length > 1
+          ? CastTarget(
+              title: f.title,
+              url: all[1].url,
+              kind: all[1].kind,
+              referer: all[1].referer,
+              userAgent: all[1].userAgent,
+            )
+          : null,
       streams: all,
     );
   }
@@ -403,7 +411,7 @@ class _DecoderFixturesPageState extends State<DecoderFixturesPage>
         ]),
         const SizedBox(height: 12),
         Text(
-          'Both streams are sent together. The main stream plays first and the backup takes over if it stops.',
+          'The first channel plays automatically. If it fails, Deeprowss switches to the next available channel. You can also change channels manually.',
           style: TextStyle(color: Ui.muted, fontSize: 11.5, height: 1.35),
         ),
       ]),
