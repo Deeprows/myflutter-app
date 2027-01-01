@@ -574,10 +574,10 @@ class _PlayerScreenState extends State<PlayerScreen>
           final key = '${game.home.toLowerCase()}|${game.away.toLowerCase()}';
           if (key == widget.title.toLowerCase() || !seen.add(key)) continue;
           final nowSeconds = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-          final upcomingOrLive = !game.finished &&
-              (game.live || game.kickoff > nowSeconds);
+          final upcomingOnly = !game.finished &&
+              !game.live && game.kickoff > nowSeconds;
           final available = game.channels.isNotEmpty || game.embedUrl.trim().isNotEmpty;
-          if (upcomingOrLive && available) games.add(game);
+          if (upcomingOnly && available) games.add(game);
         }
         if (mounted) setState(() => _relatedBasketballMatches = games.take(12).toList());
       } else {
@@ -1948,8 +1948,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                 ),
               for (final game in _relatedBasketballMatches.where((game) {
                 final nowSeconds = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-                return !game.finished &&
-                    (game.live || game.kickoff > nowSeconds);
+                return !game.finished && !game.live && game.kickoff > nowSeconds;
               }))
                 _relatedMatchCard(
                   home: game.home,
@@ -1967,7 +1966,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                   onTap: () => _openRelatedBasketball(game),
                 ),
               for (final game in _relatedFootballMatches.where(
-                  (game) => game.phaseAt(DateTime.now()) != MatchPhase.ended))
+                  (game) => game.phaseAt(DateTime.now()) == MatchPhase.upcoming))
                 _relatedMatchCard(
                   home: game.home,
                   away: game.away,
