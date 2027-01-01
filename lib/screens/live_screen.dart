@@ -376,9 +376,12 @@ class _LiveScreenState extends State<LiveScreen> {
     final loadedFixtures = await feed.loadFixtures(remote: remote);
     // Keep the Live Events page free of fixtures from previous local calendar
     // days, including stale saved copies and third-party feed rows.
+    final now = DateTime.now();
     final list = loadedFixtures
-        .where((fixture) => !_isBeforeLocalToday(fixture.kickoff) ||
-            fixture.phaseAt(DateTime.now()) == MatchPhase.live)
+        .where((fixture) =>
+            fixture.phaseAt(now) != MatchPhase.ended &&
+            (!_isBeforeLocalToday(fixture.kickoff) ||
+                fixture.phaseAt(now) == MatchPhase.live))
         .toList();
     await ApiEndpoints.instance.init();
     final flyEmbedMatches = await feed.loadFlyEmbedMatches(remote: remote);
@@ -491,7 +494,8 @@ class _LiveScreenState extends State<LiveScreen> {
   ) {
     final merged = [...fixtures];
     for (final incoming in flyEmbedMatches) {
-      if (_isBeforeLocalToday(incoming.kickoff)) continue;
+      if (_isBeforeLocalToday(incoming.kickoff) ||
+          incoming.phaseAt(DateTime.now()) == MatchPhase.ended) continue;
       final index = merged.indexWhere((existing) {
         final sameTeams =
             (_flyEmbedTeamKey(existing.home) == _flyEmbedTeamKey(incoming.home) &&
