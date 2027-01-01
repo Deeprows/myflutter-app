@@ -61,8 +61,9 @@ export function dueGroups(fixtures, nowMs) {
   for (const f of fixtures) {
     const toKick = f.kickoffMs - nowMs;
     let phase = null;
-    if (toKick > 0 && toKick <= REMIND_MINUTES * 60000) phase = "reminder";
-    else if (toKick <= 0 && (toKick > -KICKOFF_GRACE_MIN * 60000 || (f.live && toKick > -12 * 60 * 60 * 1000))) phase = "kickoff";
+    if (f.live && toKick > -12 * 60 * 60 * 1000) phase = "kickoff";
+    else if (toKick > 0 && toKick <= REMIND_MINUTES * 60000) phase = "reminder";
+    else if (toKick <= 0 && toKick > -KICKOFF_GRACE_MIN * 60000) phase = "kickoff";
     if (!phase) continue;
     const key = `${phase}:${f.kickoffMs}`;
     if (!groups.has(key)) groups.set(key, { phase, kickoffMs: f.kickoffMs, matches: [] });
