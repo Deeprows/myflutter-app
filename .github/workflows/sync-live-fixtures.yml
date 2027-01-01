@@ -1,0 +1,38 @@
+name: Sync live sports fixtures
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-live-sports-fixtures
+  cancel-in-progress: true
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Import Matchora schedule into fixtures.json
+        run: node scripts/sync_matchora_fixtures.mjs
+      - name: Commit updated fixtures
+        run: |
+          if git diff --quiet -- assets/data/fixtures.json; then
+            echo "No fixture changes."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/data/fixtures.json
+          git commit -m "Sync live sports fixtures from Matchora"
+          git push
