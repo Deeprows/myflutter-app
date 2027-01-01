@@ -21,6 +21,14 @@
     { days: 365, label: '1 year', ngn_display: '₦16,000' }
   ];
   let selectedDays = 30, selectedCurrency = 'auto', pricingCurrency = 'NGN', manualMethod = 'opay', paymentConfig = {};
+  const PAYSTACK_REFERENCE_KEY = 'deeprowss_paystack_reference_v1';
+  const PAYSTACK_EMAIL_KEY = 'deeprowss_paystack_email_v1';
+  let paystackReference = '';
+  let paystackEmail = '';
+  try {
+    paystackReference = localStorage.getItem(PAYSTACK_REFERENCE_KEY) || '';
+    paystackEmail = localStorage.getItem(PAYSTACK_EMAIL_KEY) || '';
+  } catch (_) {}
 
   function updateSubscriptionButton() {
     const button = $('subscriptionOpen');
@@ -327,7 +335,12 @@
 .gate-total{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;padding:13px 15px;border-radius:15px;background:#ffffff0a;border:1px solid var(--g-line);font-size:12.5px;color:var(--g-mute)}
 .gate-total b{font-size:20px;font-weight:900;color:var(--g-gold);letter-spacing:-.01em}
 .gate-paystack{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px;padding:13px 15px;border:1px solid var(--g-line);border-radius:15px;background:#ffffff08;color:#dbe6f3;font-size:13px;font-weight:800;opacity:.9}
-.gate-coming{padding:5px 10px;border-radius:99px;background:#f59e0b24;color:#fbbf24;font-size:10px;font-weight:900;letter-spacing:.06em;white-space:nowrap}
+.gate-paystack-status{padding:5px 10px;border-radius:99px;background:#34d39924;color:#6ee7b7;font-size:10px;font-weight:900;letter-spacing:.06em;white-space:nowrap}
+.gate-paystack-input{display:block;width:100%;min-height:44px;margin:0 0 10px;padding:12px 14px;border:1px solid #ffffff1f;border-radius:13px;background:#05080e;color:#fff;font-size:14px}
+.gate-paystack-input:focus{outline:none;border-color:var(--g-gold);box-shadow:0 0 0 4px #ffc94d1f}
+.gate-paystack-button{width:100%;min-height:48px;margin:0 0 9px;padding:12px 14px;border:0;border-radius:13px;background:linear-gradient(110deg,#34d399,#059669);color:#03251b;font-size:13.5px;font-weight:900;cursor:pointer}
+.gate-paystack-button:disabled{opacity:.55;cursor:wait}
+.gate-paystack-verify{width:100%;min-height:42px;margin:0 0 12px;padding:10px 14px;border:1px solid #34d39955;border-radius:13px;background:#34d39912;color:#a7f3d0;font-size:12.5px;font-weight:900;cursor:pointer}
 .gate-methods{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:0 0 12px;padding:4px;border-radius:15px;background:#05080e;border:1px solid var(--g-line)}
 .gate-choice{min-width:0;padding:11px 8px;border:0;border-radius:11px;background:transparent;color:#93a4ba;font-size:13px;font-weight:800;text-align:center;cursor:pointer;transition:.18s}
 .gate-choice:hover{color:#fff}
@@ -489,6 +502,83 @@ html.tv .gate-left,html.desktop-app .gate-left{border-bottom:0;border-right:1px 
       current.textContent = 'Your payment has not been confirmed yet. Send your receipt on WhatsApp; once the admin activates your ID, tap this button again.';
     }
   }
+
+  async function startPaystackCheckout() {
+    const email = String($('gatePayEmail') && $('gatePayEmail').value || '').trim().toLowerCase();
+    const status = $('gateStatus');
+    const button = $('gatePayNow');
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/.test(email)) {
+      if (status) status.textContent = 'Enter a valid e-mail address for your Paystack receipt.';
+      return;
+    }
+    if (button) { button.disabled = true; button.textContent = 'Preparing secure checkout…'; }
+    if (status) status.textContent = 'Connecting securely to Paystack…';
+    try {
+      const result = await api('/receiver/sub/start', 'POST', {
+        install_id: deviceId(),
+        email,
+        days: Number(selectedPlan().days),
+        recurring: false
+      });
+      if (!result.ok || !result.data.authorization_url || !result.data.reference) {
+        throw new Error(result.data.error || 'Could not start Paystack checkout. Please try again.');
+      }
+      paystackReference = String(result.data.reference);
+      paystackEmail = email;
+      try {
+        localStorage.setItem(PAYSTACK_REFERENCE_KEY, paystackReference);
+        localStorage.setItem(PAYSTACK_EMAIL_KEY, paystackEmail);
+      } catch (_) {}
+      const verify = $('gateVerifyPayment');
+      if (verify) verify.hidden = false;
+      const opened = openExternal(result.data.authorization_url);
+      if (status) {
+        status.textContent = opened
+          ? 'Paystack checkout opened. Complete payment, return here, then tap “I have paid · Verify payment”.'
+          : 'Checkout was created, but this device could not open it. Please allow external links and try again.';
+      }
+    } catch (e) {
+      if (status) status.textContent = String(e && e.message || e);
+    } finally {
+      if (button) { button.disabled = false; button.textContent = 'Pay securely with Paystack · ' + (selectedPlan().ngn_display || ''); }
+    }
+  }
+
+  async function verifyPaystackPayment() {
+    const status = $('gateStatus');
+    const button = $('gateVerifyPayment');
+    if (!paystackReference) {
+      try { paystackReference = localStorage.getItem(PAYSTACK_REFERENCE_KEY) || ''; } catch (_) {}
+    }
+    if (!paystackReference) {
+      if (status) status.textContent = 'No recent Paystack payment was found. Start checkout first.';
+      return;
+    }
+    if (button) { button.disabled = true; button.textContent = 'Verifying with Paystack…'; }
+    if (status) status.textContent = 'Checking your payment directly with Paystack…';
+    try {
+      const result = await api('/receiver/sub/verify?reference=' + encodeURIComponent(paystackReference));
+      if (result.ok && result.data.status === 'success') {
+        const activated = await issueGuestCode();
+        if (activated) {
+          try { localStorage.removeItem(PAYSTACK_REFERENCE_KEY); } catch (_) {}
+          paystackReference = '';
+          if (status) status.textContent = 'Payment received 🎉 Premium is active. Your Decoder number: ' + pretty(code);
+          await refreshStatusPanel();
+        } else if (status) {
+          status.textContent = 'Payment is confirmed, but your Decoder number could not be issued yet. Tap Verify payment again.';
+        }
+      } else if (result.data.status === 'pending') {
+        if (status) status.textContent = 'Payment is still processing. Wait a moment and tap Verify payment again.';
+      } else {
+        if (status) status.textContent = result.data.error || 'Paystack has not confirmed a successful payment for this reference.';
+      }
+    } catch (_) {
+      if (status) status.textContent = 'Could not verify the payment right now. Check your connection and try again.';
+    } finally {
+      if (button) { button.disabled = false; button.textContent = 'I have paid · Verify payment'; }
+    }
+  }
   function statusPanelMarkup(active, expiry, decoder) {
     const now = Date.now() + serverOffset;
     const remaining = active && expiry ? Math.max(0, Math.ceil((expiry - now) / 86400000)) : 0;
@@ -625,8 +715,12 @@ html.tv .gate-left,html.desktop-app .gate-left{border-bottom:0;border-right:1px 
       planCardsMarkup() +
       '<div class="gate-total"><span>Total · ' + escapeHtml(planLabel(selectedPlan())) + ' (' + escapeHtml(pricingCurrency) + ')</span><b>' + escapeHtml(shownPrice()) + '</b></div>' +
       '<div class="gate-step"><i>2</i>Pay</div>' +
-      '<div class="gate-paystack"><span>Paystack online payment</span><b class="gate-coming">COMING SOON</b></div>' +
-      '<div class="gate-field">Choose manual payment method</div>' +
+      '<div class="gate-paystack"><span>Paystack online payment</span><b class="gate-paystack-status">SECURE</b></div>' +
+      '<label class="gate-field" for="gatePayEmail">E-mail for your payment receipt</label>' +
+      '<input class="gate-paystack-input" id="gatePayEmail" type="email" autocomplete="email" placeholder="you@example.com" value="' + escapeHtml(paystackEmail) + '">' +
+      '<button type="button" class="gate-paystack-button" id="gatePayNow">Pay securely with Paystack · ' + escapeHtml(selectedPlan().ngn_display || '') + '</button>' +
+      '<button type="button" class="gate-paystack-verify" id="gateVerifyPayment"' + (paystackReference ? '' : ' hidden') + '>I have paid · Verify payment</button>' +
+      '<div class="gate-field">Or choose manual payment method</div>' +
       '<div class="gate-methods">' +
         '<button type="button" class="gate-choice ' + (manualMethod === 'opay' ? 'active' : '') + '" data-manual="opay">OPay</button>' +
         '<button type="button" class="gate-choice ' + (manualMethod === 'crypto' ? 'active' : '') + '" data-manual="crypto">USDT · TRC20</button>' +
@@ -634,7 +728,7 @@ html.tv .gate-left,html.desktop-app .gate-left{border-bottom:0;border-right:1px 
       manualAccountMarkup() +
       '<button type="button" class="gate-action" id="gateReceipt">Send payment receipt on WhatsApp</button>' +
       '<button type="button" class="gate-check" id="gateCheck">I have paid · Check Premium activation</button>' +
-      '<div class="gate-status" id="gateStatus">Make your transfer, then send the payment screenshot to our WhatsApp helpline. Your receiver ID is included automatically.</div>' +
+      '<div class="gate-status" id="gateStatus">Pay securely with Paystack, or make a manual transfer and send your receipt on WhatsApp. Your receiver ID is included automatically.</div>' +
       '<div class="gate-helpline"><span>WhatsApp helpline</span><a href="' + escapeHtml(manualHelpUrl()) + '" target="_blank" rel="noopener noreferrer">+234 704 162 9630</a></div>' +
       '</section></div></div>';
   }
@@ -653,6 +747,9 @@ html.tv .gate-left,html.desktop-app .gate-left{border-bottom:0;border-right:1px 
     modal.querySelectorAll('[data-plan]').forEach(b => b.addEventListener('click', () => { selectedDays = Number(b.dataset.plan) || 30; fillModal(); }));
     modal.querySelectorAll('[data-manual]').forEach(b => b.addEventListener('click', () => { manualMethod = b.dataset.manual; fillModal(); }));
     modal.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', () => copyManualValue(b.dataset.copy || '')));
+    $('gatePayNow').onclick = startPaystackCheckout;
+    const verifyPayment = $('gateVerifyPayment');
+    if (verifyPayment) verifyPayment.onclick = verifyPaystackPayment;
     $('gateReceipt').onclick = () => openExternal(manualReceiptUrl());
     $('gateCheck').onclick = checkManualActivation;
     const statusRefresh = $('gateRefreshStatus');
