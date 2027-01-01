@@ -1948,7 +1948,8 @@ class _PlayerScreenState extends State<PlayerScreen>
                 ),
               for (final game in _relatedBasketballMatches.where((game) {
                 final nowSeconds = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-                return !game.finished && !game.live && game.kickoff > nowSeconds;
+                return !game.finished &&
+                    (game.live || game.kickoff > nowSeconds);
               }))
                 _relatedMatchCard(
                   home: game.home,
@@ -1966,7 +1967,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                   onTap: () => _openRelatedBasketball(game),
                 ),
               for (final game in _relatedFootballMatches.where(
-                  (game) => game.phaseAt(DateTime.now()) == MatchPhase.upcoming))
+                  (game) => game.phaseAt(DateTime.now()) != MatchPhase.ended))
                 _relatedMatchCard(
                   home: game.home,
                   away: game.away,
