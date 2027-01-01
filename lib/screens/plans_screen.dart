@@ -12,6 +12,7 @@ import '../services/subscription_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/currency_map.dart';
 import 'browser_screen.dart' show openExternally;
+import 'paystack_checkout_screen.dart';
 
 /// Builds the WhatsApp link for people who pay manually. The person's ID is
 /// added to the message so the new subscription can be switched on for the
@@ -213,6 +214,60 @@ class _PlansScreenState extends State<PlansScreen> {
     }
     if (!await openExternally(link) && mounted) {
       _toast('Could not open WhatsApp');
+    }
+  }
+
+  Future<void> _payWithPaystack() async {
+    if (_busy) return;
+    if (_sub.accountId == null) {
+      _toast('Please sign in with Google before paying with Paystack.');
+      return;
+    }
+    final email = (await _sub.savedEmail()).trim();
+    if (email.isEmpty) {
+      _toast('Your Google account must have a valid e-mail address.');
+      return;
+    }
+
+    setState(() => _busy = true);
+    try {
+      final checkout = await _sub.startCheckout(
+        email: email,
+        recurring: false,
+        days: _plan.days,
+      );
+      if (!mounted) return;
+      final doneUrl = Uri.parse(AppConfig.feedBase)
+          .resolve('/sub/done')
+          .toString();
+      await Navigator.of(context).push<bool>(
+        MaterialPageRoute(
+          builder: (_) => PaystackCheckoutScreen(
+            url: checkout.url,
+            doneUrlPrefix: doneUrl,
+          ),
+        ),
+      );
+      if (!mounted) return;
+
+      // Verify even when the checkout window was closed: the customer may
+      // have completed a transfer before closing the page.
+      final result = await _sub.confirm(checkout.reference);
+      if (!mounted) return;
+      if (result == PaymentResult.active) {
+        await _refreshSubscriptionStatus();
+        if (mounted) _toast('Payment confirmed. Deeprowss Premium is active!');
+      } else if (result == PaymentResult.pending) {
+        _toast('Payment is still processing. Refresh your subscription status shortly.');
+      } else {
+        _toast('Payment was not completed. No Premium access was added.');
+      }
+    } catch (e) {
+      if (mounted) {
+        _toast(e.toString().replaceFirst('Exception: ', ''));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -643,24 +698,44 @@ class _PlansScreenState extends State<PlansScreen> {
         feature('Stream without interruptions'),
         feature('Unlimited movies, series and downloads'),
         feature('Premium Smart Decoder access'),
+        feature('Pay securely by card, bank transfer or USSD with Paystack'),
         feature('Manual payment with OPay or USDT (TRC20)'),
         feature('Plans from 7 days up to 365 days'),
         const SizedBox(height: 12),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(color: Ui.bg.withValues(alpha: .55), borderRadius: BorderRadius.circular(14), border: Border.all(color: Ui.line)),
-          child: Row(children: [
-            const Expanded(child: Text('Paystack online payment', style: TextStyle(fontWeight: FontWeight.w800))),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-              decoration: BoxDecoration(color: Ui.red.withValues(alpha: .18), borderRadius: BorderRadius.circular(20)),
-              child: Text('COMING SOON', style: TextStyle(color: Ui.redSoft, fontSize: 10, fontWeight: FontWeight.w900)),
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton.icon(
+            onPressed: _busy ? null : _payWithPaystack,
+            icon: _busy
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : const Icon(Icons.lock_rounded),
+            label: Text(
+              _busy
+                  ? 'Connecting to Paystack…'
+                  : 'Pay securely with Paystack · ${_plan.ngnDisplay}',
+              style: const TextStyle(fontWeight: FontWeight.w900),
             ),
-          ]),
+            style: FilledButton.styleFrom(
+              backgroundColor: Ui.green,
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(vertical: 15),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
+              ),
+            ),
+          ),
         ),
         const SizedBox(height: 8),
-        Text('For now, pay manually using OPay or USDT below. Your Premium is activated after we confirm your receipt on WhatsApp.',
-          textAlign: TextAlign.center, style: TextStyle(color: Ui.muted, fontSize: 12, height: 1.35)),
+        Text('Your selected ${_plan.label} plan is charged in naira. Premium activates only after Paystack confirms the payment.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: Ui.muted, fontSize: 12, height: 1.35)),
       ]),
     );
   }
