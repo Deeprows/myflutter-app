@@ -1,4 +1,4 @@
-// Sync Matchora's complete daily schedule into the canonical fixtures.json.
+// Sync Matchora's live feed into the canonical fixtures.json.
 // All API timestamps are Unix seconds (UTC); never reinterpret them as local time.
 import { readFile, writeFile } from "node:fs/promises";
 
@@ -6,10 +6,10 @@ const FILE = "assets/data/fixtures.json";
 const ENDPOINTS_FILE = "assets/data/api_endpoints.json";
 const endpointConfig = JSON.parse(await readFile(ENDPOINTS_FILE, "utf8"));
 if (endpointConfig?.matchora?.scheduleEnabled === false) {
-  console.log("Matchora schedule sync is disabled by api_endpoints.json; fixtures.json was not changed.");
+  console.log("Matchora live feed sync is disabled by api_endpoints.json; fixtures.json was not changed.");
   process.exit(0);
 }
-const API = (process.env.MATCHORA_SCHEDULE_URL || "https://matchora.st/api/v1/schedule").replace(/\/$/, "");
+const API = (process.env.MATCHORA_LIVE_URL || endpointConfig?.matchora?.scheduleUrl || "https://matchora.st/api/v1/live").replace(/\/$/, "");
 const WAT_MS = 60 * 60 * 1000;
 const now = Date.now();
 const nigeriaToday = new Date(now + WAT_MS);
@@ -65,7 +65,7 @@ for (const date of dates) {
   url.searchParams.set("date", date);
   url.searchParams.set("_refresh", String(Date.now()));
   const response = await fetch(url, { headers: { accept: "application/json", "cache-control": "no-cache" }, signal: AbortSignal.timeout(20000) });
-  if (!response.ok) throw new Error(`Matchora schedule returned HTTP ${response.status} for ${date}`);
+  if (!response.ok) throw new Error(`Matchora live API returned HTTP ${response.status} for ${date}`);
   const payload = await response.json();
   const rows = rowsOf(payload);
   if (!rows.length && !Array.isArray(payload) && !Object.keys(payload ?? {}).length) throw new Error("Matchora returned an empty/invalid payload");
@@ -81,4 +81,4 @@ if (!Array.isArray(current)) throw new Error("fixtures.json must remain a JSON a
 const manual = current.filter(item => item?.source !== "matchora" && !String(item?.id ?? "").startsWith("matchora:"));
 const next = [...manual, ...imported.values()].sort((a,b) => Date.parse(a.kickoff)-Date.parse(b.kickoff));
 await writeFile(FILE, JSON.stringify(next, null, 2) + "\n");
-console.log(`Matchora sync: ${imported.size} imported/upserted across ${dates.join(", ")}; ${manual.length} manually managed fixtures preserved.`);
+console.log(`Matchora live sync: ${imported.size} imported/upserted across ${dates.join(", ")}; ${manual.length} manually managed fixtures preserved.`);
