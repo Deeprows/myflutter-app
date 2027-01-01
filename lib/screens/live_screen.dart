@@ -724,11 +724,13 @@ class _LiveScreenState extends State<LiveScreen> {
           url: firstUrl,
           isLive: f.phaseAt(DateTime.now()) == MatchPhase.live,
           chatMatch: f.title,
-          referer: visibleMatchChannels.isNotEmpty
-              ? visibleMatchChannels.first.referer
-              : (f.id.startsWith('flyembed:')
-                  ? ApiEndpoints.instance.flyembedReferer
-                  : null),
+          referer: manualStreams.isNotEmpty
+              ? null
+              : (visibleMatchChannels.isNotEmpty
+                  ? visibleMatchChannels.first.referer
+                  : (f.id.startsWith('flyembed:')
+                      ? ApiEndpoints.instance.flyembedReferer
+                      : null)),
           matchoraChannels: visibleMatchChannels,
           manualStreams: manualStreams,
         ),
