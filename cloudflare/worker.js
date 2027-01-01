@@ -3047,6 +3047,7 @@ const FAN_SCHEMA = [
   `CREATE TABLE IF NOT EXISTS fan_post_reports (post_id TEXT NOT NULL, user_id TEXT NOT NULL, reason TEXT NOT NULL, PRIMARY KEY(post_id,user_id))`,
   `CREATE TABLE IF NOT EXISTS fan_accounts (id TEXT PRIMARY KEY, google_sub TEXT NOT NULL UNIQUE, email TEXT NOT NULL, name TEXT NOT NULL, photo TEXT NOT NULL, created_at INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS fan_admin_sessions (token_hash TEXT PRIMARY KEY, email TEXT NOT NULL, expires_at INTEGER NOT NULL, created_at INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS fan_premium_matches (match_key TEXT PRIMARY KEY, match_title TEXT NOT NULL DEFAULT '', provider TEXT NOT NULL DEFAULT '', enabled INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS fan_hidden_match_channels (match_key TEXT NOT NULL, channel_url TEXT NOT NULL, channel_name TEXT NOT NULL DEFAULT '', hidden_at INTEGER NOT NULL, hidden_by TEXT NOT NULL DEFAULT 'deeprows@gmail.com', PRIMARY KEY(match_key,channel_url))`,
   `CREATE TABLE IF NOT EXISTS fan_hidden_global_channels (channel_url TEXT PRIMARY KEY, channel_name TEXT NOT NULL DEFAULT '', provider TEXT NOT NULL DEFAULT '', hidden_at INTEGER NOT NULL, hidden_by TEXT NOT NULL DEFAULT 'deeprows@gmail.com')`,
   `CREATE TABLE IF NOT EXISTS fan_legacy_claims (legacy_id TEXT PRIMARY KEY, account_id TEXT NOT NULL)`,
@@ -3173,6 +3174,12 @@ async function fanZone(request, env, url, ctx) {
     const db = env.DB;
     // APK-only channel moderation. The read endpoint is deliberately a
     // separate Android client contract; other clients never request it.
+    if (url.pathname === '/fan/premium-matches' && request.method === 'GET') {
+      const rows = await db.prepare('SELECT match_key FROM fan_premium_matches WHERE enabled=1').all();
+      const response = json({ok:true, match_keys:(rows.results || []).map(r => r.match_key)});
+      response.headers.set('cache-control','no-store, no-cache, must-revalidate');
+      return response;
+    }
     if (url.pathname === '/fan/hidden-channels' && request.method === 'GET') {
       const rows = await db.prepare('SELECT channel_url FROM fan_hidden_global_channels').all();
       const response = json({ok:true, hidden_urls:(rows.results || []).map(r => r.channel_url)});
@@ -3331,6 +3338,23 @@ async function fanZone(request, env, url, ctx) {
     if (url.pathname.startsWith('/fan/admin/')) {
       const bearer = String(request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
       if (!(await fanAdminTokenValid(db, bearer, env))) return fail('Unauthorized', 401);
+      if (url.pathname === '/fan/admin/premium-matches' && request.method === 'GET') {
+        const rows = await db.prepare('SELECT match_key,match_title,provider,enabled,updated_at FROM fan_premium_matches ORDER BY match_title COLLATE NOCASE').all();
+        const response = json({ok:true,matches:rows.results || []});
+        response.headers.set('cache-control','no-store, no-cache, must-revalidate');
+        return response;
+      }
+      if (url.pathname === '/fan/admin/premium-match' && request.method === 'POST') {
+        const body = await request.json().catch(() => ({}));
+        const matchKey = String(body.match_key || '').trim();
+        const title = String(body.match_title || '').trim().slice(0,200);
+        const provider = String(body.provider || '').trim().slice(0,80);
+        if (!matchKey || matchKey.length > 200 || !title) return fail('Invalid match');
+        const enabled = body.enabled === true ? 1 : 0;
+        await db.prepare('INSERT INTO fan_premium_matches(match_key,match_title,provider,enabled,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(match_key) DO UPDATE SET match_title=excluded.match_title,provider=excluded.provider,enabled=excluded.enabled,updated_at=excluded.updated_at')
+          .bind(matchKey,title,provider,enabled,Date.now()).run();
+        return json({ok:true,match_key:matchKey,enabled:enabled===1});
+      }
       if (url.pathname === '/fan/admin/hidden-channels' && request.method === 'GET') {
         const rows = await db.prepare('SELECT channel_url,channel_name,provider,hidden_at FROM fan_hidden_global_channels ORDER BY hidden_at DESC').all();
         const records = rows.results || [];
