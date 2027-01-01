@@ -38,6 +38,14 @@ class _AdminSection {
 
 final List<_AdminSection> _sections = [
   _AdminSection(
+    title: 'Premium matches',
+    subtitle: 'Lock individual live matches behind a Premium subscription.',
+    icon: Icons.lock_person_rounded,
+    tint: const Color(0xFFF3C76B),
+    native: true,
+    url: (b, t) => '',
+  ),
+  _AdminSection(
     title: 'Manage match channels',
     subtitle: 'Review API streams and hide or restore channels for every Deeprowss APK user.',
     icon: Icons.playlist_remove_rounded,
@@ -139,7 +147,9 @@ class AdminHubScreen extends StatelessWidget {
                         builder: (_) => s.health
                             ? const AdminServiceHealthScreen()
                             : s.native
-                                ? const AdminMatchChannelsScreen()
+                                ? (s.title == 'Premium matches'
+                                    ? const AdminPremiumMatchesScreen()
+                                    : const AdminMatchChannelsScreen())
                                 : AdminPageScreen(section: s),
                       ),
                     ),
@@ -871,6 +881,152 @@ class _AdminMatchChannelsScreenState extends State<AdminMatchChannelsScreen> {
                     );
                   }).toList(),
                 )),
+          ]),
+    );
+  }
+}
+
+
+class _PremiumMatchItem {
+  final String key, title, provider;
+  const _PremiumMatchItem(this.key, this.title, this.provider);
+}
+
+class AdminPremiumMatchesScreen extends StatefulWidget {
+  const AdminPremiumMatchesScreen({super.key});
+  @override
+  State<AdminPremiumMatchesScreen> createState() => _AdminPremiumMatchesScreenState();
+}
+
+class _AdminPremiumMatchesScreenState extends State<AdminPremiumMatchesScreen> {
+  final FeedService _feed = FeedService();
+  final Map<String, bool> _enabled = {};
+  List<_PremiumMatchItem> _matches = const [];
+  String? _token, _error;
+  bool _loading = true;
+  String _query = '';
+
+  String _norm(String value) => value.toLowerCase()
+      .replaceAll(RegExp(r'\\b(?:football club|soccer club|fc|cf|afc|sc|ac|club)\\b'), '')
+      .replaceAll(RegExp(r'[^a-z0-9]'), '');
+
+  String _key(String home, String away, DateTime kickoff) {
+    final teams = [_norm(home), _norm(away)]..sort();
+    final day = kickoff.toUtc();
+    return 'match:v1:${teams[0]}:${teams[1]}:${day.year.toString().padLeft(4, '0')}${day.month.toString().padLeft(2, '0')}${day.day.toString().padLeft(2, '0')}';
+  }
+
+  Future<void> _load() async {
+    setState(() { _loading = true; _error = null; });
+    try {
+      final token = await _createAdminSession();
+      await ApiEndpoints.instance.init();
+      final fixtures = await _feed.loadFixtures(remote: true);
+      final events = await _feed.loadMatchoraSchedule(remote: true);
+      final items = <String, _PremiumMatchItem>{};
+      for (final f in fixtures) {
+        final key = _key(f.home, f.away, f.kickoff);
+        items[key] = _PremiumMatchItem(key, f.title, f.league.isEmpty ? 'Fixtures JSON' : 'Fixtures JSON · ${f.league}');
+      }
+      for (final e in events) {
+        final kickoff = DateTime.fromMillisecondsSinceEpoch(e.kickoff * 1000, isUtc: true);
+        final key = _key(e.home, e.away, kickoff);
+        items.putIfAbsent(key, () => _PremiumMatchItem(key, '${e.home} vs ${e.away}', 'Matchora Live API'));
+      }
+      final response = await http.get(
+        Uri.parse('${AppConfig.feedBase}/fan/admin/premium-matches'),
+        headers: {'authorization': 'Bearer $token', 'cache-control': 'no-cache'},
+      ).timeout(const Duration(seconds: 15));
+      if (response.statusCode != 200) throw Exception('Could not load Premium settings (HTTP ${response.statusCode}).');
+      final data = jsonDecode(response.body);
+      if (data is! Map || data['matches'] is! List) throw Exception('Invalid Premium settings response.');
+      final saved = <String, bool>{};
+      for (final row in data['matches'] as List) {
+        if (row is Map) saved['${row['match_key']}'] = row['enabled'] == 1 || row['enabled'] == true;
+      }
+      if (!mounted) return;
+      setState(() {
+        _token = token;
+        _matches = items.values.toList()..sort((a,b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+        _enabled..clear()..addAll(saved);
+        _loading = false;
+      });
+    } catch (e) {
+      if (mounted) setState(() { _error = e.toString().replaceFirst('Exception: ', ''); _loading = false; });
+    }
+  }
+
+  Future<void> _setPremium(_PremiumMatchItem item, bool enabled) async {
+    final previous = _enabled[item.key] ?? false;
+    setState(() => _enabled[item.key] = enabled);
+    try {
+      var token = _token;
+      if (token == null) throw Exception('Admin session expired. Refresh and try again.');
+      Future<http.Response> send(String t) => http.post(
+        Uri.parse('${AppConfig.feedBase}/fan/admin/premium-match'),
+        headers: {'content-type':'application/json','authorization':'Bearer $t'},
+        body: jsonEncode({'match_key':item.key,'match_title':item.title,'provider':item.provider,'enabled':enabled}),
+      ).timeout(const Duration(seconds: 15));
+      var response = await send(token);
+      if (response.statusCode == 401) {
+        token = await _createAdminSession();
+        _token = token;
+        response = await send(token);
+      }
+      final data = jsonDecode(response.body);
+      if (response.statusCode != 200 || data is! Map || data['ok'] != true) {
+        throw Exception(data is Map ? '${data['error'] ?? 'Could not save setting.'}' : 'Could not save setting.');
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _enabled[item.key] = previous);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
+      }
+    }
+  }
+
+  @override
+  void initState() { super.initState(); _load(); }
+
+  @override
+  Widget build(BuildContext context) {
+    final visible = _matches.where((m) => m.title.toLowerCase().contains(_query.toLowerCase())).toList();
+    return Scaffold(
+      backgroundColor: Ui.bg,
+      appBar: AppBar(backgroundColor: Ui.panel, title: const Text('Premium matches'),
+        actions: [IconButton(onPressed: _loading ? null : _load, icon: const Icon(Icons.refresh_rounded))]),
+      body: _loading ? const Center(child: CircularProgressIndicator()) : _error != null
+        ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(_error!, textAlign: TextAlign.center, style: TextStyle(color: Ui.text)),
+            const SizedBox(height: 12), FilledButton.icon(onPressed: _load, icon: const Icon(Icons.refresh), label: const Text('Try again')),
+          ])))
+        : Column(children: [
+            Padding(padding: const EdgeInsets.all(14), child: TextField(
+              onChanged: (v) => setState(() => _query = v),
+              style: TextStyle(color: Ui.text),
+              decoration: InputDecoration(hintText: 'Search matches', prefixIcon: const Icon(Icons.search), filled: true, fillColor: Ui.card, border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none)),
+            )),
+            Expanded(child: RefreshIndicator(onRefresh: _load, child: ListView.builder(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 24),
+              itemCount: visible.length,
+              itemBuilder: (context, index) {
+                final item = visible[index];
+                final active = _enabled[item.key] ?? false;
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 9), padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  decoration: BoxDecoration(color: Ui.card, borderRadius: BorderRadius.circular(15), border: Border.all(color: Ui.line)),
+                  child: Row(children: [
+                    Icon(active ? Icons.lock_rounded : Icons.sports_soccer_rounded, color: active ? Ui.redSoft : Ui.muted),
+                    const SizedBox(width: 11),
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(item.title, style: TextStyle(color: Ui.text, fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 3), Text(item.provider, style: TextStyle(color: Ui.muted, fontSize: 11)),
+                    ])),
+                    Switch(value: active, onChanged: (v) => _setPremium(item, v), activeColor: Ui.red),
+                  ]),
+                );
+              },
+            ))),
           ]),
     );
   }
