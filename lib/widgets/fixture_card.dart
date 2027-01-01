@@ -264,7 +264,7 @@ class FixtureCard extends StatelessWidget {
                             ),
 
                             Text(
-                              tzShort(kickoff),
+                              'WAT',
                               style: TextStyle(
                                 color: Ui.dim,
                                 fontSize: 8.5,
