@@ -490,7 +490,7 @@ class _LiveScreenState extends State<LiveScreen> {
   ) {
     final merged = [...fixtures];
     for (final incoming in flyEmbedMatches) {
-      if (_isBeforeNigeriaToday(incoming.kickoff)) continue;
+      if (_isBeforeLocalToday(incoming.kickoff)) continue;
       final index = merged.indexWhere((existing) {
         final sameTeams =
             (_flyEmbedTeamKey(existing.home) == _flyEmbedTeamKey(incoming.home) &&
