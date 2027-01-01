@@ -12,6 +12,7 @@ import '../../services/stream_resolver.dart';
 import '../../theme/app_theme.dart';
 import 'decoder_common.dart';
 import 'decoder_flows.dart';
+import '../../utils/premium_gate.dart';
 
 enum _EventFilter { all, live, upcoming, ended }
 
@@ -195,6 +196,7 @@ class _DecoderFixturesPageState extends State<DecoderFixturesPage>
   }
 
   Future<void> _open(Fixture f) async {
+    if (!await PremiumGate.allowPremiumMatch(context, home: f.home, away: f.away, kickoff: f.kickoff)) return;
     final target = _target(f);
     if (target == null) {
       decoderToast(context, 'No stream is available for this match yet.');
