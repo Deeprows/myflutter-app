@@ -23,6 +23,7 @@ import '../services/content_sync.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_refresh.dart';
 import '../utils/format.dart';
+import '../utils/premium_gate.dart';
 import '../widgets/fixture_card.dart';
 import '../widgets/fixture_skeleton.dart';
 import '../services/support_gate.dart';
@@ -644,6 +645,7 @@ class _LiveScreenState extends State<LiveScreen> {
   }
 
   Future<void> _open(Fixture f) async {
+    if (!await PremiumGate.allowPremiumMatch(context, home: f.home, away: f.away, kickoff: f.kickoff)) return;
     final matchora = _matchoraFor(f);
     final sportsguru = _sportsguruFor(f);
     final abisnews = _abisnewsFor(f);
