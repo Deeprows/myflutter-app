@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 
 import '../config.dart';
 import '../screens/plans_screen.dart';
@@ -51,6 +53,50 @@ class PremiumGate {
       body: 'Your free Smart Decoder trial has ended. Subscribe to Premium to watch and cast live events.',
       allowAd: false,
     );
+  }
+
+  /// Checks the server-controlled per-match Premium list before a match opens.
+  static String matchKey(String home, String away, DateTime kickoff) {
+    String norm(String value) => value.toLowerCase()
+        .replaceAll(RegExp(r'\\b(?:football club|soccer club|fc|cf|afc|sc|ac|club)\\b'), '')
+        .replaceAll(RegExp(r'[^a-z0-9]'), '');
+    final teams = [norm(home), norm(away)]..sort();
+    final day = kickoff.toUtc();
+    return 'match:v1:${teams[0]}:${teams[1]}:${day.year.toString().padLeft(4, '0')}${day.month.toString().padLeft(2, '0')}${day.day.toString().padLeft(2, '0')}';
+  }
+
+  static Future<bool> allowPremiumMatch(
+    BuildContext context, {required String home, required String away, required DateTime kickoff}
+  ) async {
+    final service = SubscriptionService.instance;
+    if (service.isPremium || !service.enabled) return true;
+    try {
+      final response = await http.get(
+        Uri.parse('${AppConfig.feedBase}/fan/premium-matches'),
+        headers: const {'cache-control':'no-cache'},
+      ).timeout(const Duration(seconds: 12));
+      final data = jsonDecode(response.body);
+      if (response.statusCode != 200 || data is! Map || data['match_keys'] is! List) {
+        throw Exception('Premium match settings could not be verified.');
+      }
+      final key = matchKey(home, away, kickoff);
+      final locked = (data['match_keys'] as List).any((v) => v.toString() == key);
+      if (!locked) return true;
+      return _gate(
+        context,
+        isLocked: () => !SubscriptionService.instance.isPremium,
+        title: 'Premium match',
+        body: 'This match is available to Premium subscribers only. Upgrade to watch the live stream.',
+        allowAd: false,
+      );
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not verify this match’s access. Please check your connection and try again.')),
+        );
+      }
+      return false;
+    }
   }
 
   /// Free users can start five cast-to-screen sessions per UTC day.
