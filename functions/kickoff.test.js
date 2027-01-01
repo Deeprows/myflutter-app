@@ -39,6 +39,8 @@ assert.equal(dueGroups(fx, KICK + 11 * min).length, 0);          // too late wit
 const lateLive = normalizeFixtures([{ id: "hockey-1", home: "Home", away: "Away", kickoff: "2026-10-05T19:45:00Z", sport: "Hockey", live: true, status: "1P" }]);
 assert.equal(lateLive[0].live, true);
 assert.equal(dueGroups(lateLive, KICK + 30 * min)[0].phase, "kickoff");
+const earlyLive = normalizeFixtures([{ id: "hockey-2", home: "Home", away: "Away", kickoff: "2026-10-05T20:30:00Z", sport: "Hockey", live: true }]);
+assert.equal(dueGroups(earlyLive, KICK)[0].phase, "kickoff"); // live status beats a future/stale kickoff timestamp
 
 // message wording
 let m = buildMessage(dueGroups(fx, KICK - 5 * min)[0], KICK - 5 * min);
