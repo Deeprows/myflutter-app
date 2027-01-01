@@ -33,6 +33,11 @@ class Fixture {
   /// every time a club scores (see scripts/goal_alerts.mjs).
   final bool goalPush;
 
+  /// Provider status is authoritative when a live feed reports a delayed
+  /// kickoff or a match already in progress.
+  final String status;
+  final String sport;
+
   const Fixture({
     required this.id,
     required this.home,
@@ -49,6 +54,8 @@ class Fixture {
     this.scoreLeague = '',
     this.gender = '',
     this.goalPush = false,
+    this.status = '',
+    this.sport = '',
   });
 
   String get title => '$home vs $away';
@@ -114,6 +121,9 @@ class Fixture {
       altUrl.trim().isNotEmpty && altUrl.trim() != url.trim();
 
   MatchPhase phaseAt(DateTime now) {
+    final state = status.trim().toLowerCase();
+    if (const {'live', 'in', '1h', '2h', 'ht', '3p', '2p', '1p', 'ot', 'shootout', 'in progress', 'in_progress'}.contains(state)) return MatchPhase.live;
+    if (const {'finished', 'ft', 'aet', 'pen', 'post', 'ended', 'final', 'complete', 'completed'}.contains(state)) return MatchPhase.ended;
     if (now.isBefore(kickoff)) return MatchPhase.upcoming;
     if (now.isBefore(endTime)) return MatchPhase.live;
     return MatchPhase.ended;
@@ -164,6 +174,8 @@ class Fixture {
       scoreLeague: s('scoreLeague'),
       goalPush: const {'true', '1', 'yes', 'on'}
           .contains('${raw['goalPush'] ?? ''}'.trim().toLowerCase()),
+      status: raw['live'] == true ? 'live' : (raw['finished'] == true ? 'finished' : s('status')),
+      sport: s('sport'),
     );
   }
 }
