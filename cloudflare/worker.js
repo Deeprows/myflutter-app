@@ -35,7 +35,8 @@
  *   GET  /sub/token/mine     has my request been answered? (token ready?)
  *   POST /sub/token/redeem   a phone turns a token into ad-free time
  *   (the three token routes only need the DB binding, not Paystack)
- *   Settings: PAYSTACK_SECRET_KEY (secret), PAYSTACK_PLAN_CODE (optional),
+ *   Settings: PAYSTACK_SECRET_KEY (test/live secret), PAYSTACK_WEBHOOK_SECRET
+ *             (optional whsec_ signing secret), PAYSTACK_PLAN_CODE (legacy),
  *             ADMIN_TOKEN (secret, falls back to STATS_TOKEN),
  *             PRICE_NGN (optional, default 2000), PRICE_NGN_YEAR (optional,
  *             default 20000), PAYSTACK_PLAN_CODE_YEAR (optional),
@@ -2184,8 +2185,14 @@ async function runWelcomeCampaignOnce(env) {
 /** Turns a successful Paystack transaction into premium time, once. */
 async function settle(env, tx) {
   if (!tx || tx.status !== "success") return null;
+  const planDays = Number(tx.metadata?.plan_days || 0);
+  const durationPlan = planDays
+    ? adPlanTable(env).find((p) => p.days === planDays)
+    : null;
   const period = periodOf(env, tx);
-  const need = (period === "year" ? priceYearNgn(env) : priceNgn(env)) * 100;
+  const need = (durationPlan
+    ? durationPlan.price_ngn
+    : period === "year" ? priceYearNgn(env) : priceNgn(env)) * 100;
   if (tx.currency !== "NGN" || Number(tx.amount) < need) {
     return null;
   }
@@ -2221,7 +2228,9 @@ async function settle(env, tx) {
   const expires = await addDays(env, installId, {
     email,
     source: "paystack",
-    days: period === "year" ? YEAR_DAYS : PERIOD_DAYS,
+    days: durationPlan
+      ? durationPlan.days
+      : period === "year" ? YEAR_DAYS : PERIOD_DAYS,
   });
   // Renewals before expiry extend the existing Decoder number. If its
   // expiry has already passed, leave it expired so re-issue creates a new one.
@@ -2265,6 +2274,13 @@ async function subStart(request, env, url, ctx = null) {
     return json({ error: "Enter a valid e-mail address" }, 400);
   }
 
+  const requestedDays = Number(b.days || b.duration_days || 0);
+  const durationPlan = requestedDays
+    ? adPlanTable(env).find((p) => p.days === requestedDays)
+    : null;
+  if (requestedDays && !durationPlan) {
+    return json({ error: "Choose one of the available Premium durations." }, 400);
+  }
   const period = b.period === "year" ? "year" : "month";
   const allChannels = ["card", "ussd", "bank_transfer", "bank", "mobile_money"];
   const channels = Array.isArray(b.channels)
@@ -2277,18 +2293,24 @@ async function subStart(request, env, url, ctx = null) {
     crypto.randomUUID().replace(/-/g, "").slice(0, 10);
   const body = {
     email,
-    amount: (period === "year" ? priceYearNgn(env) : priceNgn(env)) * 100, // kobo
+    amount: (durationPlan
+      ? durationPlan.price_ngn
+      : period === "year" ? priceYearNgn(env) : priceNgn(env)) * 100, // kobo
     currency: "NGN",
     reference,
     callback_url: `${url.origin}/sub/done`,
-    metadata: { install_id: installId, app: "deeprowss", period },
+    metadata: {
+      install_id: installId,
+      app: "deeprowss",
+      ...(durationPlan ? { plan_days: durationPlan.days } : { period }),
+    },
   };
   // Open Paystack straight on the method the person picked (card / USSD / ...).
   if (channels.length) body.channels = channels;
   // A plan makes the card renew by itself every month (card payments only).
   const planCode =
     period === "year" ? env.PAYSTACK_PLAN_CODE_YEAR : env.PAYSTACK_PLAN_CODE;
-  if (b.recurring && planCode) body.plan = planCode;
+  if (!durationPlan && b.recurring && planCode) body.plan = planCode;
 
   const r = await paystack(env, "/transaction/initialize", {
     method: "POST",
@@ -2310,8 +2332,11 @@ async function subStart(request, env, url, ctx = null) {
     .run();
 
   notifyAccessEvent(env, request, ctx, "Premium subscription checkout requested", [
-    ["Account / device", installId], ["Email", email], ["Plan", period],
-    ["Amount", money(period === "year" ? priceYearNgn(env) : priceNgn(env), "NGN")],
+    ["Account / device", installId], ["Email", email],
+    ["Plan", durationPlan ? `${durationPlan.days} days` : period],
+    ["Amount", money(durationPlan
+      ? durationPlan.price_ngn
+      : period === "year" ? priceYearNgn(env) : priceNgn(env), "NGN")],
     ["Paystack reference", reference]
   ]);
 
@@ -2348,10 +2373,42 @@ async function subVerify(url, env) {
   });
 }
 
+function constantTimeHexEqual(a, b) {
+  if (!/^[a-f0-9]{128}$/i.test(a) || !/^[a-f0-9]{128}$/i.test(b)) return false;
+  let diff = 0;
+  for (let i = 0; i < 128; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+async function validPaystackWebhook(raw, request, env) {
+  const modern = request.headers.get("paystack-signature") || "";
+  if (modern && env.PAYSTACK_WEBHOOK_SECRET) {
+    const parts = modern.split(",").map((v) => v.trim());
+    const timestamp = Number(parts.find((v) => v.startsWith("t="))?.slice(2));
+    if (!Number.isInteger(timestamp) || Math.abs(Date.now() / 1000 - timestamp) > 300) {
+      return false;
+    }
+    const signatures = parts
+      .filter((v) => v.startsWith("v1="))
+      .map((v) => v.slice(3).split(":").slice(1).join(":"))
+      .filter((v) => /^[a-f0-9]{128}$/i.test(v));
+    if (!signatures.length) return false;
+    const expected = await hmacHex(env.PAYSTACK_WEBHOOK_SECRET, `${timestamp}.${raw}`);
+    return signatures.some((signature) => constantTimeHexEqual(expected, signature));
+  }
+
+  // Backward compatibility while Paystack still sends the deprecated header.
+  const legacy = request.headers.get("x-paystack-signature") || "";
+  if (!legacy || !env.PAYSTACK_SECRET_KEY) return false;
+  const expected = await hmacHex(env.PAYSTACK_SECRET_KEY, raw);
+  return constantTimeHexEqual(expected, legacy);
+}
+
 async function subWebhook(request, env) {
   const raw = await request.text();
-  const sig = request.headers.get("x-paystack-signature") || "";
-  if (!sig || sig !== (await hmacHex(env.PAYSTACK_SECRET_KEY, raw))) {
+  if (!(await validPaystackWebhook(raw, request, env))) {
     return json({ error: "bad signature" }, 401);
   }
   let ev;
