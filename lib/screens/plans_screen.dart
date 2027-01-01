@@ -246,6 +246,9 @@ class _PlansScreenState extends State<PlansScreen> {
           builder: (_) => PaystackCheckoutScreen(
             url: checkout.url,
             doneUrlPrefix: doneUrl,
+            onPaymentConfirmed: () async =>
+                await _sub.confirm(checkout.reference, tries: 1) ==
+                PaymentResult.active,
           ),
         ),
       );
