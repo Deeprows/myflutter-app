@@ -376,7 +376,8 @@ class _LiveScreenState extends State<LiveScreen> {
     // Keep the Live Events page free of fixtures from previous Nigeria-time
     // calendar days, including stale saved copies and third-party feed rows.
     final list = loadedFixtures
-        .where((fixture) => !_isBeforeNigeriaToday(fixture.kickoff))
+        .where((fixture) => !_isBeforeNigeriaToday(fixture.kickoff) ||
+            fixture.phaseAt(DateTime.now()) == MatchPhase.live)
         .toList();
     await ApiEndpoints.instance.init();
     final flyEmbedMatches = await feed.loadFlyEmbedMatches(remote: remote);
@@ -746,7 +747,10 @@ class _LiveScreenState extends State<LiveScreen> {
 
     for (final f in sorted) {
       final phase = f.phaseAt(now);
-      final day = dayLabel(f.kickoff.toLocal(), now);
+      final day = dayLabel(
+        f.kickoff.toUtc().add(const Duration(hours: 1)),
+        now.toUtc().add(const Duration(hours: 1)),
+      );
 
       final key = phase == MatchPhase.live
           ? 'LIVE NOW'.tr
