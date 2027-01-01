@@ -41,7 +41,8 @@ class PlansScreen extends StatefulWidget {
 class _PlansScreenState extends State<PlansScreen> {
   final _sub = SubscriptionService.instance;
   Map<String, dynamic> _paymentConfig = {};
-  String _manualMethod = 'opay';
+  String _manualMethod = ''; // '' = both alternatives closed
+  bool? _tokenOpen;
 
   AdPlans? _priced;
   String _installId = '';
@@ -437,33 +438,29 @@ class _PlansScreenState extends State<PlansScreen> {
                       height: 84, fit: BoxFit.contain),
                   const SizedBox(height: 6),
                 ],
-                Text(
-                  premium ? 'You are Premium' : 'Choose your plan',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                      fontSize: 24, fontWeight: FontWeight.w900),
-                ),
-                const SizedBox(height: 14),
-                // The campaign countdown is temporary and only appears
-                // while the festive offer is available to non-Premium users.
-                // Once it ends, the permanent subscription status remains the
-                // source of truth for each user's own Premium expiry.
+                _heading(premium ? 'You are Premium' : 'Go Premium', 25),
+                const SizedBox(height: 4),
+                _note(premium
+                    ? 'Renew any time below.'
+                    : 'No ads, unlimited movies and downloads, and Premium Smart Decoder access.'),
+                const SizedBox(height: 16),
                 if (premium)
                   _activeCard()
                 else if (_festiveOfferActive)
                   _festiveCountdownCard(),
-                _premiumCard(premium),
-                const SizedBox(height: 12),
-                if (!premium) ...[
-                  _tokenRequestCard(),
-                  const SizedBox(height: 12),
-                  _continueButton(_startup ? 'Continue with ads' : 'Maybe later'),
-                  const SizedBox(height: 14),
-                ] else _continueButton('Continue'),
-                const SizedBox(height: 14),
-                _manualTokenCard(),
-                const SizedBox(height: 14),
+                _checkoutCard(premium),
+                const SizedBox(height: 22),
+                _heading('Other ways to pay', 16),
+                const SizedBox(height: 8),
                 _manualCard(),
+                const SizedBox(height: 12),
+                _tokenCard(premium),
+                const SizedBox(height: 14),
+                _continueButton(premium
+                    ? 'Continue'
+                    : (_startup ? 'Continue with ads' : 'Maybe later')),
+                const SizedBox(height: 12),
+                _note('WhatsApp helpline: +234 704 162 9630', center: true),
                 _idLine(),
               ],
             ),
@@ -530,233 +527,185 @@ class _PlansScreenState extends State<PlansScreen> {
     );
   }
 
+  Widget _heading(String t, double size) => Text(t,
+      style: TextStyle(fontSize: size, fontWeight: FontWeight.w900));
+
+  Widget _note(String t, {bool center = false}) => Text(t,
+      textAlign: center ? TextAlign.center : TextAlign.start,
+      style: TextStyle(color: Ui.muted, fontSize: 12.5, height: 1.4));
+
   Widget _activeCard() {
     final expiry = _sub.expiresAt;
     final days = _sub.daysLeft;
-    final renewalSoon = days != null && days <= 3;
-    final green = const Color(0xFF18C78B);
-    final softGreen = const Color(0xFFB5FFE4);
+    final soon = days != null && days <= 3;
+    final accent = soon ? const Color(0xFFFFD27A) : const Color(0xFFB5FFE4);
     final decoder = _decoderNumber;
-    final formattedDecoder = decoder != null && decoder.length == 10
+    final shown = decoder != null && decoder.length == 10
         ? '${decoder.substring(0, 3)} ${decoder.substring(3, 6)} ${decoder.substring(6)}'
         : 'Not issued yet';
+    const white = TextStyle(color: Colors.white, fontWeight: FontWeight.w800);
 
-    Widget detail(String label, String value, {bool copyable = false}) {
-      return Expanded(
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 72),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: .075),
-            borderRadius: BorderRadius.circular(15),
-            border: Border.all(color: Colors.white.withValues(alpha: .08)),
-          ),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(label, style: TextStyle(color: softGreen.withValues(alpha: .85), fontSize: 10.5, fontWeight: FontWeight.w900, letterSpacing: .55)),
-            const SizedBox(height: 7),
-            Row(children: [
-              Expanded(child: SelectableText(value, maxLines: 2,
-                style: const TextStyle(color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w900))),
-              if (copyable && decoder != null)
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  constraints: const BoxConstraints.tightFor(width: 28, height: 28),
-                  padding: EdgeInsets.zero,
-                  onPressed: () async {
-                    await Clipboard.setData(ClipboardData(text: decoder));
-                    if (mounted) _toast('Decoder number copied');
-                  },
-                  icon: const Icon(Icons.copy_rounded, size: 15, color: Colors.white70),
-                ),
-            ]),
-          ]),
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF075C46), Color(0xFF082C28)],
         ),
-      );
-    }
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(16, 15, 16, 15),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(25),
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft, end: Alignment.bottomRight,
-            colors: [Color(0xFF075C46), Color(0xFF063B31), Color(0xFF092B29)],
-          ),
-          border: Border.all(color: green.withValues(alpha: .72), width: 1.25),
-          boxShadow: [BoxShadow(color: green.withValues(alpha: .10), blurRadius: 24, offset: const Offset(0, 8))],
-        ),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            const Expanded(child: Text('My subscription', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900))),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-              decoration: BoxDecoration(color: green.withValues(alpha: .24), borderRadius: BorderRadius.circular(99), border: Border.all(color: softGreen.withValues(alpha: .25))),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Container(width: 7, height: 7, decoration: const BoxDecoration(color: Color(0xFFB5FFE4), shape: BoxShape.circle)),
-                const SizedBox(width: 7),
-                const Text('ACTIVE', style: TextStyle(color: Color(0xFFB5FFE4), fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: .5)),
-              ]),
-            ),
-          ]),
-          const SizedBox(height: 17),
-          Row(children: [
-            Container(
-              width: 82, height: 82,
-              decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: softGreen, width: 4)),
-              alignment: Alignment.center,
-              child: Text(days?.toString() ?? '✓', style: const TextStyle(color: Colors.white, fontSize: 29, fontWeight: FontWeight.w900)),
-            ),
-            const SizedBox(width: 15),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(days == null ? 'Premium is active' : '$days days remaining',
-                style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w900, height: 1.1)),
-              const SizedBox(height: 5),
-              Text(renewalSoon ? 'Renew soon to avoid interruption' : 'Premium is running smoothly',
-                style: TextStyle(color: softGreen.withValues(alpha: .9), fontSize: 13, fontWeight: FontWeight.w600)),
-            ])),
-          ]),
-          const SizedBox(height: 16),
-          Row(children: [
-            detail('EXPIRY DATE', expiry == null ? 'Unavailable' : _formatExpiry(expiry)),
-            const SizedBox(width: 9),
-            detail('DECODER NUMBER', formattedDecoder, copyable: true),
-          ]),
-          const SizedBox(height: 13),
-          Text(
-            'Your Premium access is checked against the Deeprowss server. Renew before this date to avoid interruption.',
-            style: TextStyle(color: softGreen.withValues(alpha: .9), fontSize: 12.5, height: 1.45, fontWeight: FontWeight.w600),
-          ),
-          if (_sub.isFestivePremium) ...[
-            const SizedBox(height: 7),
-            const Text('Your complimentary Premium access is included.',
-              style: TextStyle(color: Color(0xFFB5FFE4), fontSize: 12, fontWeight: FontWeight.w800)),
-          ],
-          const SizedBox(height: 13),
-          SizedBox(
-            width: double.infinity, height: 46,
-            child: OutlinedButton(
-              onPressed: _refreshingSubscription ? null : _refreshSubscriptionStatus,
-              style: OutlinedButton.styleFrom(
-                foregroundColor: Colors.white,
-                backgroundColor: Colors.white.withValues(alpha: .07),
-                side: BorderSide(color: softGreen.withValues(alpha: .28)),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              ),
-              child: _refreshingSubscription
-                  ? const SizedBox(width: 19, height: 19, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                  : const Text('Refresh subscription status', style: TextStyle(fontWeight: FontWeight.w900)),
-            ),
-          ),
-        ]),
       ),
-    );
-  }
-
-  Widget _premiumCard(bool premium) {
-    Widget feature(String t) => Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Row(children: [
-        Icon(Icons.check_circle_rounded, size: 18, color: Ui.green),
-        const SizedBox(width: 8),
-        Expanded(child: Text(t, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600))),
-      ]),
-    );
-    return _box(
-      highlight: true,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          Container(
-            width: 42, height: 42,
-            decoration: BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: [Ui.red, Ui.redSoft])),
-            child: const Icon(Icons.workspace_premium_rounded, color: Colors.white, size: 24),
-          ),
-          const SizedBox(width: 12),
-          const Expanded(child: Text('Premium', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900))),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(color: Ui.red.withValues(alpha: .18), borderRadius: BorderRadius.circular(14)),
-            child: Text('NO ADS', style: TextStyle(color: Ui.redSoft, fontSize: 11, fontWeight: FontWeight.w900)),
-          ),
+          const Expanded(child: Text('My subscription', style: white)),
+          Icon(Icons.circle, size: 8, color: accent),
+          const SizedBox(width: 6),
+          Text(soon ? 'Ends soon' : 'Active',
+              style: white.copyWith(color: accent, fontSize: 12.5)),
         ]),
-        const SizedBox(height: 14),
-        _pricingPicker(),
-        const SizedBox(height: 10),
-        Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-          Expanded(child: Text(_plan.shownPrice, style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w900))),
-          Text(' / ' + _plan.label, style: TextStyle(color: Ui.muted, fontSize: 14)),
-        ]),
-        if (_plan.localDisplay != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 3),
-            child: Text('Actual transfer: ' + _plan.ngnDisplay + ' · Local estimate: ' + _plan.localDisplay!,
-              style: TextStyle(color: Ui.muted, fontSize: 12.5, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 8),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(days?.toString() ?? '✓',
+                  style: white.copyWith(fontSize: 72, height: 1.05, color: accent)),
+              const SizedBox(width: 10),
+              Text(
+                  days == null
+                      ? 'Premium is active'
+                      : (days == 1 ? 'day remaining' : 'days remaining'),
+                  style: white.copyWith(fontSize: 18)),
+            ],
           ),
-        const SizedBox(height: 12),
-        feature('No pop-ups'),
-        feature('Stream without interruptions'),
-        feature('Unlimited movies, series and downloads'),
-        feature('Premium Smart Decoder access'),
-        feature('Pay securely by card, bank transfer or USSD with Paystack'),
-        feature('Manual payment with OPay or USDT (TRC20)'),
-        feature('Plans from 7 days up to 365 days'),
-        const SizedBox(height: 12),
-        SizedBox(
-          width: double.infinity,
-          child: FilledButton.icon(
-            onPressed: _busy ? null : _payWithPaystack,
-            icon: _busy
+        ),
+        Text(
+            expiry == null ? 'Expiry date unavailable' : 'Expires ${_formatExpiry(expiry)}',
+            style: white.copyWith(color: Colors.white70, fontSize: 12.5)),
+        if (_sub.isFestivePremium)
+          Text('Your complimentary Premium access is included.',
+              style: white.copyWith(color: accent, fontSize: 12)),
+        const Divider(color: Colors.white24, height: 28),
+        Text('Decoder number',
+            style: white.copyWith(color: Colors.white70, fontSize: 12)),
+        Row(children: [
+          Expanded(
+              child: SelectableText(shown,
+                  style: white.copyWith(fontSize: 21, letterSpacing: 1.5))),
+          if (decoder != null)
+            IconButton(
+              tooltip: 'Copy Decoder number',
+              onPressed: () => _copyPayment(decoder, 'Decoder number'),
+              icon: const Icon(Icons.copy_rounded, size: 19, color: Colors.white),
+            ),
+          IconButton(
+            tooltip: 'Refresh subscription status',
+            onPressed: _refreshingSubscription ? null : _refreshSubscriptionStatus,
+            icon: _refreshingSubscription
                 ? const SizedBox(
                     width: 18,
                     height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  )
-                : const Icon(Icons.lock_rounded),
-            label: Text(
-              _busy
-                  ? 'Connecting to Paystack…'
-                  : 'Pay securely with Paystack · ${_plan.ngnDisplay}',
-              style: const TextStyle(fontWeight: FontWeight.w900),
-            ),
-            style: FilledButton.styleFrom(
-              backgroundColor: Ui.green,
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(vertical: 15),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(18),
-              ),
-            ),
+                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                : const Icon(Icons.refresh_rounded, color: Colors.white),
           ),
-        ),
-        const SizedBox(height: 8),
-        Text('Your selected ${_plan.label} plan is charged in naira. Premium activates only after Paystack confirms the payment.',
-          textAlign: TextAlign.center,
-          style: TextStyle(color: Ui.muted, fontSize: 12, height: 1.35)),
+        ]),
       ]),
     );
   }
 
-  Widget _pricingPicker() {
-    final currency = _priced?.currency ?? _currency;
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [
-        Expanded(child: Text('Pricing country / currency', style: TextStyle(color: Ui.muted, fontSize: 12.5, fontWeight: FontWeight.w700))),
-        if (_loadingPlans) const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+  Widget _checkoutCard(bool premium) {
+    return _box(
+      highlight: true,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Expanded(child: _heading(premium ? 'Renew Premium' : 'Choose your duration', 18)),
+          if (_loadingPlans)
+            const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+        ]),
+        const SizedBox(height: 12),
+        _planGrid(),
+        const SizedBox(height: 12),
+        _countryPicker(),
+        const SizedBox(height: 14),
+        FilledButton.icon(
+          onPressed: _busy ? null : _payWithPaystack,
+          icon: _busy
+              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+              : const Icon(Icons.lock_rounded),
+          label: Text(
+            _busy ? 'Please wait…' : 'Pay ${_plan.ngnDisplay} with Paystack',
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
+          ),
+          style: FilledButton.styleFrom(
+            backgroundColor: const Color(0xFF0BA4DB),
+            foregroundColor: const Color(0xFF011B33),
+            padding: const EdgeInsets.symmetric(vertical: 17, horizontal: 12),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          ),
+        ),
+        const SizedBox(height: 9),
+        _note('Card, bank transfer or USSD. Charged in naira, and Premium activates once Paystack confirms.',
+            center: true),
       ]),
-      const SizedBox(height: 6),
+    );
+  }
+
+  Widget _planGrid() => LayoutBuilder(builder: (context, box) {
+        final width = (box.maxWidth - 8) / 2;
+        return Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final item in _plans)
+            SizedBox(
+              width: width,
+              child: Semantics(
+                button: true,
+                selected: item.days == _plan.days,
+                child: Material(
+                  color: item.days == _plan.days ? Ui.red.withValues(alpha: .16) : Ui.bg,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    side: BorderSide(
+                        color: item.days == _plan.days ? Ui.red : Ui.line,
+                        width: item.days == _plan.days ? 2 : 1),
+                  ),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () => setState(() => _days = item.days),
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        _note(item.label),
+                        const SizedBox(height: 3),
+                        _heading(item.shownPrice, 17),
+                        if (item.usdDisplay != null) _note('≈ ${item.usdDisplay}'),
+                      ]),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ]);
+      });
+
+  Widget _countryPicker() {
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       DropdownButtonFormField<String>(
         key: ValueKey('premium-country-$_country'),
         initialValue: _country,
         isExpanded: true,
-        decoration: const InputDecoration(prefixIcon: Icon(Icons.public_rounded), isDense: true),
+        decoration: const InputDecoration(
+            labelText: 'Show prices for', prefixIcon: Icon(Icons.public_rounded), isDense: true),
         items: [
-          const DropdownMenuItem(value: 'auto', child: Text('Automatic (device region)')),
+          const DropdownMenuItem(value: 'auto', child: Text('My region')),
           for (final item in kPricingCountries)
-            DropdownMenuItem(value: item[0], child: Text(item[1] + ' (' + currencyForCountry(item[0]) + ')')),
+            DropdownMenuItem(
+                value: item[0],
+                child: Text('${item[1]} (${currencyForCountry(item[0])})',
+                    overflow: TextOverflow.ellipsis)),
         ],
         onChanged: (value) {
           if (value == null || value == _country) return;
@@ -764,75 +713,70 @@ class _PlansScreenState extends State<PlansScreen> {
           _loadPlans();
         },
       ),
-      const SizedBox(height: 10),
-      DropdownButtonFormField<int>(
-        key: ValueKey('premium-plan-' + currency + '-' + _plans.length.toString() + '-' + _days.toString()),
-        initialValue: _plan.days,
-        isExpanded: true,
-        decoration: const InputDecoration(labelText: 'Choose Premium duration', prefixIcon: Icon(Icons.timer_outlined), isDense: true),
-        items: [
-          for (final item in _plans)
-            DropdownMenuItem(
-              value: item.days,
-              child: Row(children: [
-                Expanded(child: Text(item.label, style: const TextStyle(fontWeight: FontWeight.w700))),
-                Text(
-                  item.usdDisplay != null
-                      ? item.shownPrice + ' ≈ ' + item.usdDisplay!
-                      : item.shownPrice,
-                  style: const TextStyle(fontWeight: FontWeight.w900),
-                ),
-              ]),
-            ),
-        ],
-        onChanged: (value) { if (value != null) setState(() => _days = value); },
-      ),
       if (_priced != null && _priced!.currency != _currency)
-        Padding(
-          padding: const EdgeInsets.only(top: 5),
-          child: Text('No live rate for ' + _currency + ' yet. Showing ' + _priced!.currency + '.',
-            style: TextStyle(color: Ui.muted, fontSize: 11.5)),
-        ),
+        _note('No live rate for $_currency yet. Showing ${_priced!.currency}.'),
     ]);
   }
 
-  Widget _tokenRequestCard() {
-    final st = _tokenState.state;
-    final days = _plan.days;
-    Widget body;
-    if (_tokenChecking) {
-      body = const Center(
-        child: Padding(
-          padding: EdgeInsets.all(8),
-          child: SizedBox(
-              width: 22,
-              height: 22,
-              child: CircularProgressIndicator(strokeWidth: 2.4)),
+  Widget _option({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required bool open,
+    required VoidCallback onTap,
+    required List<Widget> children,
+  }) =>
+      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        ListTile(
+          onTap: onTap,
+          leading: Icon(icon, color: Ui.redSoft),
+          title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
+          subtitle: _note(subtitle),
+          trailing: Icon(open ? Icons.expand_less_rounded : Icons.expand_more_rounded),
         ),
+        if (open)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+          ),
+      ]);
+
+  Widget _panel(Widget child) => Material(
+        color: Ui.panel,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20), side: BorderSide(color: Ui.line)),
+        child: child,
       );
-    } else if (st == 'ready' && _tokenState.token != null) {
-      body = _tokenReadyBlock();
-    } else if (st == 'pending') {
-      body = _tokenPendingBlock();
-    } else {
-      body = _tokenAskBlock(days);
-    }
-    return _box(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text('Request a token',
-              style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
-          const SizedBox(height: 6),
-          body,
-          if (_tokenError != null) ...[
-            const SizedBox(height: 10),
-            Text(_tokenError!,
-                style: TextStyle(color: Ui.redSoft, fontSize: 13, height: 1.3)),
-          ],
+
+  Widget _tokenCard(bool premium) {
+    final st = _tokenState.state;
+    final open = _tokenOpen ?? (!premium && (st == 'ready' || st == 'pending'));
+    return _panel(_option(
+      icon: Icons.key_rounded,
+      title: premium ? 'Redeem a token' : 'Use or request a token',
+      subtitle: !premium && st == 'ready'
+          ? 'Your token is ready'
+          : (!premium && st == 'pending' ? 'Your request is waiting' : 'Activate Premium with a code'),
+      open: open,
+      onTap: () => setState(() => _tokenOpen = !open),
+      children: [
+        ..._redeemFields(),
+        if (!premium) ...[
+          const Divider(height: 28),
+          if (_tokenChecking)
+            const Center(child: CircularProgressIndicator(strokeWidth: 2.4))
+          else if (st == 'ready' && _tokenState.token != null)
+            _tokenReadyBlock()
+          else if (st == 'pending')
+            _tokenPendingBlock()
+          else
+            _tokenAskBlock(_plan.days),
+          if (_tokenError != null)
+            Text(_tokenError!, style: TextStyle(color: Ui.redSoft, fontSize: 13)),
         ],
-      ),
-    );
+      ],
+    ));
   }
 
   Widget _tokenAskBlock(int days) => Column(
@@ -995,16 +939,7 @@ class _PlansScreenState extends State<PlansScreen> {
         ),
       );
 
-  Widget _manualTokenCard() => _box(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text('Already have a token?',
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
-            const SizedBox(height: 5),
-            Text('Paste the Premium token you received and activate your subscription.',
-                style: TextStyle(color: Ui.muted, fontSize: 13, height: 1.3)),
-            const SizedBox(height: 10),
+  List<Widget> _redeemFields() => [
             TextField(
               controller: _manualToken,
               textCapitalization: TextCapitalization.characters,
@@ -1042,9 +977,7 @@ class _PlansScreenState extends State<PlansScreen> {
               Text(_manualTokenError!,
                   style: TextStyle(color: Ui.redSoft, fontSize: 13, height: 1.3)),
             ],
-          ],
-        ),
-      );
+          ];
 
   Widget _manualCard() {
     final bank = _paymentAccount('opay') ?? {
@@ -1071,58 +1004,8 @@ class _PlansScreenState extends State<PlansScreen> {
         ),
       ]),
     );
-    Widget choice(String id, String label, IconData icon) {
-      final on = _manualMethod == id;
-      return Expanded(child: OutlinedButton.icon(
-        onPressed: () => setState(() => _manualMethod = id),
-        icon: Icon(icon, size: 18),
-        label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-        style: OutlinedButton.styleFrom(
-          foregroundColor: on ? Ui.text : Ui.muted,
-          backgroundColor: on ? Ui.red.withValues(alpha: .16) : Ui.bg,
-          side: BorderSide(color: on ? Ui.red : Ui.line),
-          padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 7),
-        ),
-      ));
-    }
-    return _box(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(_sub.isPremium ? 'Renew Premium manually' : 'Manual Premium payment', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
-        const SizedBox(height: 5),
-        Text('Choose OPay or USDT, transfer the amount, then send your receipt on WhatsApp. We confirm your payment and activate Premium.',
-          style: TextStyle(color: Ui.muted, fontSize: 13, height: 1.35)),
-        const SizedBox(height: 12),
-        Row(children: [
-          choice('opay', 'OPay', Icons.account_balance_rounded),
-          const SizedBox(width: 8),
-          choice('crypto', 'USDT · TRC20', Icons.currency_bitcoin_rounded),
-        ]),
-        const SizedBox(height: 12),
-        Container(
-          padding: const EdgeInsets.all(13),
-          decoration: BoxDecoration(color: Ui.bg.withValues(alpha: .55), borderRadius: BorderRadius.circular(15), border: Border.all(color: Ui.line)),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            if (_manualMethod == 'opay') ...[
-              detail('Provider', (bank['provider'] ?? bank['name'] ?? 'OPay').toString()),
-              detail('Account name', (bank['account_name'] ?? 'Taiwo').toString()),
-              detail('Account number', (bank['account_number'] ?? '').toString(), copy: true),
-              Text('Transfer ' + _plan.ngnDisplay + ' for ' + _plan.label + local + '.',
-                style: TextStyle(color: Ui.muted, fontSize: 12, height: 1.35)),
-            ] else ...[
-              detail('Wallet', (wallet['provider'] ?? wallet['name'] ?? 'USDT').toString()),
-              detail('Network', (wallet['network'] ?? 'TRC20').toString()),
-              detail('Wallet name', (wallet['wallet_name'] ?? wallet['account_name'] ?? 'Taiwo').toString()),
-              detail('Address', (wallet['wallet_address'] ?? wallet['address'] ?? '').toString(), copy: true),
-              Text(
-                ((_plan.usdDisplay ?? (_priced?.currency == 'USD' ? _plan.localDisplay : null)) != null
-                    ? 'Send approximately ' + (_plan.usdDisplay ?? _plan.localDisplay!) + ' worth of USDT'
-                    : 'Send the USDT equivalent of ' + _plan.ngnDisplay) +
-                    ' for ' + _plan.label + ' (naira price: ' + _plan.ngnDisplay + local + '). Use TRC20 only.',
-                style: TextStyle(color: Ui.muted, fontSize: 12, height: 1.35)),
-            ],
-          ]),
-        ),
-        const SizedBox(height: 12),
+    final actions = <Widget>[
+        const SizedBox(height: 10),
         SizedBox(width: double.infinity, child: FilledButton.icon(
           onPressed: (_busy || _sub.accountId == null) ? null : _sendManualReceipt,
           icon: const Icon(Icons.chat_rounded),
@@ -1140,10 +1023,38 @@ class _PlansScreenState extends State<PlansScreen> {
           icon: _busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.verified_user_outlined),
           label: const Text("I've paid — check Premium activation"),
         )),
-        const SizedBox(height: 6),
-        Center(child: Text('WhatsApp helpline: +234 704 162 9630', style: TextStyle(color: Ui.muted, fontSize: 12))),
+    ];
+    Widget method(String id, IconData icon, String title, String subtitle, List<Widget> info) =>
+        _option(
+          icon: icon,
+          title: title,
+          subtitle: subtitle,
+          open: _manualMethod == id,
+          onTap: () => setState(() => _manualMethod = _manualMethod == id ? '' : id),
+          children: [...info, ...actions],
+        );
+    return _panel(Column(children: [
+      method('opay', Icons.account_balance_rounded, 'OPay transfer', 'Send your receipt on WhatsApp', [
+              detail('Provider', (bank['provider'] ?? bank['name'] ?? 'OPay').toString()),
+              detail('Account name', (bank['account_name'] ?? 'Taiwo').toString()),
+              detail('Account number', (bank['account_number'] ?? '').toString(), copy: true),
+              Text('Transfer ' + _plan.ngnDisplay + ' for ' + _plan.label + local + '.',
+                style: TextStyle(color: Ui.muted, fontSize: 12, height: 1.35)),
       ]),
-    );
+      const Divider(height: 1),
+      method('crypto', Icons.currency_bitcoin_rounded, 'USDT (TRC20)', 'Send your receipt on WhatsApp', [
+              detail('Wallet', (wallet['provider'] ?? wallet['name'] ?? 'USDT').toString()),
+              detail('Network', (wallet['network'] ?? 'TRC20').toString()),
+              detail('Wallet name', (wallet['wallet_name'] ?? wallet['account_name'] ?? 'Taiwo').toString()),
+              detail('Address', (wallet['wallet_address'] ?? wallet['address'] ?? '').toString(), copy: true),
+              Text(
+                ((_plan.usdDisplay ?? (_priced?.currency == 'USD' ? _plan.localDisplay : null)) != null
+                    ? 'Send approximately ' + (_plan.usdDisplay ?? _plan.localDisplay!) + ' worth of USDT'
+                    : 'Send the USDT equivalent of ' + _plan.ngnDisplay) +
+                    ' for ' + _plan.label + ' (naira price: ' + _plan.ngnDisplay + local + '). Use TRC20 only.',
+                style: TextStyle(color: Ui.muted, fontSize: 12, height: 1.35)),
+      ]),
+    ]));
   }
 
   Widget _idLine() {
