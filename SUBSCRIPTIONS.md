@@ -55,7 +55,8 @@ payments without exposing credentials:
    that test secret key. Never add it to GitHub, Flutter assets, or
    `api_endpoints.json`.
 3. Keep the existing D1 binding named `DB`. The Worker health endpoint must
-   report both `subscriptions:true` and `paystack:true`.
+   report `subscriptions:true`, `paystack:true` and
+   `paystack_webhook:true`.
 4. Deploy the latest `cloudflare/worker.js` to `deeprowss-feed`. GitHub
    commits do not automatically deploy this Worker.
 5. In Paystack Test Mode > Developers > API Configuration / Webhooks, set the
