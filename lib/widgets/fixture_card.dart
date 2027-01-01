@@ -47,9 +47,8 @@ class FixtureCard extends StatelessWidget {
     final sc = score;
     final live = sc != null ? sc.live : phase == MatchPhase.live;
     final ended = sc != null ? sc.finished : phase == MatchPhase.ended;
-    // Deeprowss displays every fixture in Nigeria time (WAT, UTC+1),
-    // regardless of the phone's configured timezone.
-    final kickoff = f.kickoff.toUtc().add(const Duration(hours: 1));
+    // Convert the absolute kickoff instant to this device's local timezone.
+    final kickoff = f.kickoff.toLocal();
 
     // -------------------------------------------------------------------------
     // STATUS
@@ -264,7 +263,7 @@ class FixtureCard extends StatelessWidget {
                             ),
 
                             Text(
-                              'WAT',
+                              '${tzShort(kickoff)}',
                               style: TextStyle(
                                 color: Ui.dim,
                                 fontSize: 8.5,
