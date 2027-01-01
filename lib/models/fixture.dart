@@ -122,7 +122,7 @@ class Fixture {
 
   MatchPhase phaseAt(DateTime now) {
     final state = status.trim().toLowerCase();
-    if (const {'live', 'in', '1h', '2h', 'ht', '3p', '2p', '1p', 'ot', 'shootout', 'in progress', 'in_progress'}.contains(state)) return MatchPhase.live;
+    if (const {'live', 'in', '1h', '2h', 'ht', '3p', '2p', '1p', 'ot', 'shootout', 'intermission', '1st period', '2nd period', '3rd period', 'in progress', 'in_progress'}.contains(state)) return MatchPhase.live;
     if (const {'finished', 'ft', 'aet', 'pen', 'post', 'ended', 'final', 'complete', 'completed'}.contains(state)) return MatchPhase.ended;
     if (now.isBefore(kickoff)) return MatchPhase.upcoming;
     if (now.isBefore(endTime)) return MatchPhase.live;
