@@ -373,10 +373,10 @@ class _LiveScreenState extends State<LiveScreen> {
     final id = remote ? ++_reqId : 0;
 
     final loadedFixtures = await feed.loadFixtures(remote: remote);
-    // Keep the Live Events page free of fixtures from previous Nigeria-time
-    // calendar days, including stale saved copies and third-party feed rows.
+    // Keep the Live Events page free of fixtures from previous local calendar
+    // days, including stale saved copies and third-party feed rows.
     final list = loadedFixtures
-        .where((fixture) => !_isBeforeNigeriaToday(fixture.kickoff) ||
+        .where((fixture) => !_isBeforeLocalToday(fixture.kickoff) ||
             fixture.phaseAt(DateTime.now()) == MatchPhase.live)
         .toList();
     await ApiEndpoints.instance.init();
@@ -468,14 +468,14 @@ class _LiveScreenState extends State<LiveScreen> {
   }
 
 
-  bool _isBeforeNigeriaToday(DateTime kickoff) {
-    final nigeriaNow = DateTime.now().toUtc().add(const Duration(hours: 1));
-    final nigeriaKickoff = kickoff.toUtc().add(const Duration(hours: 1));
-    final today = DateTime.utc(nigeriaNow.year, nigeriaNow.month, nigeriaNow.day);
-    final matchDay = DateTime.utc(
-      nigeriaKickoff.year,
-      nigeriaKickoff.month,
-      nigeriaKickoff.day,
+  bool _isBeforeLocalToday(DateTime kickoff) {
+    final now = DateTime.now();
+    final localKickoff = kickoff.toLocal();
+    final today = DateTime(now.year, now.month, now.day);
+    final matchDay = DateTime(
+      localKickoff.year,
+      localKickoff.month,
+      localKickoff.day,
     );
     return matchDay.isBefore(today);
   }
@@ -747,10 +747,7 @@ class _LiveScreenState extends State<LiveScreen> {
 
     for (final f in sorted) {
       final phase = f.phaseAt(now);
-      final day = dayLabel(
-        f.kickoff.toUtc().add(const Duration(hours: 1)),
-        now.toUtc().add(const Duration(hours: 1)),
-      );
+      final day = dayLabel(f.kickoff.toLocal(), now.toLocal());
 
       final key = phase == MatchPhase.live
           ? 'LIVE NOW'.tr
