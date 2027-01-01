@@ -2085,7 +2085,9 @@ class _PlayerScreenState extends State<PlayerScreen>
     return Center(child: Text(initials, style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900)));
   }
 
-  void _openRelatedBasketball(BasketballGame game) {
+  Future<void> _openRelatedBasketball(BasketballGame game) async {
+    final kickoff = DateTime.fromMillisecondsSinceEpoch(game.kickoff * 1000, isUtc: true);
+    if (!await PremiumGate.allowPremiumMatch(context, home: game.home, away: game.away, kickoff: kickoff)) return;
     final url = game.embedUrl.trim().isNotEmpty
         ? game.embedUrl.trim()
         : game.channels.first.url.trim();
@@ -2100,7 +2102,8 @@ class _PlayerScreenState extends State<PlayerScreen>
     )));
   }
 
-  void _openRelatedFootball(Fixture game) {
+  Future<void> _openRelatedFootball(Fixture game) async {
+    if (!await PremiumGate.allowPremiumMatch(context, home: game.home, away: game.away, kickoff: game.kickoff)) return;
     final apiChannels = _relatedApiChannels[_relatedFixtureKey(game.home, game.away)] ??
         const <MatchoraChannel>[];
     final url = game.url.trim().isNotEmpty
