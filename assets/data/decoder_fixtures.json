@@ -126,5 +126,21 @@
     "awayLogo": "66",
     "goalPush": true,
     "manualStreams": []
+  },
+  {
+    "id": "20270101-02",
+    "home": "Burnley",
+    "away": "Sheffield United",
+    "league": "Championship",
+    "kickoff": "2027-01-01T18:30:00+01:00",
+    "duration": 130,
+    "url": "",
+    "altUrl": "",
+    "altUrl2": "",
+    "altUrl3": "",
+    "homeLogo": "44",
+    "awayLogo": "62",
+    "goalPush": true,
+    "manualStreams": []
   }
 ]
