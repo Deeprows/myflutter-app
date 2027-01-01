@@ -3,6 +3,7 @@ import '../models/fixture.dart';
 import '../models/matchora_event.dart';
 import '../theme/app_theme.dart';
 import '../utils/l10n.dart';
+import '../utils/premium_gate.dart';
 import 'player_screen.dart';
 
 class MatchStreamSelector extends StatefulWidget {
@@ -19,7 +20,9 @@ class MatchStreamSelector extends StatefulWidget {
 class _MatchStreamSelectorState extends State<MatchStreamSelector> {
   int _tab = 0;
 
-  void _play(String title, String url, {String? referer}) {
+  Future<void> _play(String title, String url, {String? referer}) async {
+    final f = widget.fixture;
+    if (!await PremiumGate.allowPremiumMatch(context, home: f.home, away: f.away, kickoff: f.kickoff)) return;
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PlayerScreen(
       title: widget.fixture.title,
       subtitle: title,
