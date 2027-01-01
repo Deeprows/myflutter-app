@@ -627,7 +627,7 @@ class _PlansScreenState extends State<PlansScreen> {
             const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
         ]),
         const SizedBox(height: 12),
-        _planGrid(),
+        _planPicker(),
         const SizedBox(height: 12),
         _countryPicker(),
         const SizedBox(height: 14),
@@ -655,41 +655,33 @@ class _PlansScreenState extends State<PlansScreen> {
     );
   }
 
-  Widget _planGrid() => LayoutBuilder(builder: (context, box) {
-        final width = (box.maxWidth - 8) / 2;
-        return Wrap(spacing: 8, runSpacing: 8, children: [
+  Widget _planPicker() => DropdownButtonFormField<int>(
+        key: ValueKey('premium-plan-${_priced?.currency}-${_plans.length}-$_days'),
+        initialValue: _plan.days,
+        isExpanded: true,
+        decoration: const InputDecoration(
+            labelText: 'Premium duration', prefixIcon: Icon(Icons.timer_outlined), isDense: true),
+        items: [
           for (final item in _plans)
-            SizedBox(
-              width: width,
-              child: Semantics(
-                button: true,
-                selected: item.days == _plan.days,
-                child: Material(
-                  color: item.days == _plan.days ? Ui.red.withValues(alpha: .16) : Ui.bg,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    side: BorderSide(
-                        color: item.days == _plan.days ? Ui.red : Ui.line,
-                        width: item.days == _plan.days ? 2 : 1),
-                  ),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(14),
-                    onTap: () => setState(() => _days = item.days),
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        _note(item.label),
-                        const SizedBox(height: 3),
-                        _heading(item.shownPrice, 17),
-                        if (item.usdDisplay != null) _note('≈ ${item.usdDisplay}'),
-                      ]),
-                    ),
-                  ),
-                ),
-              ),
+            DropdownMenuItem(
+              value: item.days,
+              child: Row(children: [
+                Expanded(
+                    child: Text(item.label,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w700))),
+                Text(
+                    item.usdDisplay != null
+                        ? '${item.shownPrice} ≈ ${item.usdDisplay}'
+                        : item.shownPrice,
+                    style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+              ]),
             ),
-        ]);
-      });
+        ],
+        onChanged: (value) {
+          if (value != null) setState(() => _days = value);
+        },
+      );
 
   Widget _countryPicker() {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
