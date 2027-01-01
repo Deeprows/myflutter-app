@@ -1791,6 +1791,7 @@ async function subConfig(url, env) {
 // Naira Premium prices per duration. Change them without a rebuild by setting the
 // Worker variable AD_PLANS to JSON such as {"7":700,"30":2000,"90":5000}.
 const DEFAULT_AD_PLANS = {
+  1: 300,
   7: 700,
   14: 1200,
   30: 2000,
@@ -1801,11 +1802,11 @@ const DEFAULT_AD_PLANS = {
 };
 
 function adPlanTable(env) {
-  let table = DEFAULT_AD_PLANS;
+  let table = { ...DEFAULT_AD_PLANS };
   try {
-    if (env.AD_PLANS) table = JSON.parse(env.AD_PLANS);
+    if (env.AD_PLANS) table = { ...DEFAULT_AD_PLANS, ...JSON.parse(env.AD_PLANS) };
   } catch {
-    table = DEFAULT_AD_PLANS;
+    table = { ...DEFAULT_AD_PLANS };
   }
   const out = [];
   for (const [d, p] of Object.entries(table || {})) {
