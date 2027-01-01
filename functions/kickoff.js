@@ -45,6 +45,7 @@ export function normalizeFixtures(data) {
       away,
       league: String(raw.league ?? "").trim(),
       kickoffMs,
+      live: raw.live === true || /^(live|1h|2h|ht|3p|2p|1p|ot|shootout|in progress|in_progress)$/i.test(String(raw.status ?? '')),
     });
   }
   return out;
@@ -61,7 +62,7 @@ export function dueGroups(fixtures, nowMs) {
     const toKick = f.kickoffMs - nowMs;
     let phase = null;
     if (toKick > 0 && toKick <= REMIND_MINUTES * 60000) phase = "reminder";
-    else if (toKick <= 0 && toKick > -KICKOFF_GRACE_MIN * 60000) phase = "kickoff";
+    else if (toKick <= 0 && (toKick > -KICKOFF_GRACE_MIN * 60000 || (f.live && toKick > -12 * 60 * 60 * 1000))) phase = "kickoff";
     if (!phase) continue;
     const key = `${phase}:${f.kickoffMs}`;
     if (!groups.has(key)) groups.set(key, { phase, kickoffMs: f.kickoffMs, matches: [] });
