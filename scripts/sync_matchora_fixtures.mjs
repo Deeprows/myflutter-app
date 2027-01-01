@@ -36,6 +36,7 @@ function normalise(event) {
   const kickoff = unixSeconds(event.kickoff ?? event.timestamp ?? event.start_time);
   if (!id || !home || !away || !kickoff) return null;
   const sport = String(event.sport ?? event.category ?? "Football").trim();
+  if (!/soccer|football|hockey|ice hockey/i.test(sport + " " + String(event.league ?? ""))) return null;
   const live = event.live === true || /^(live|1h|2h|ht|3p|2p|1p|ot|in progress)$/i.test(String(event.status ?? ""));
   const finished = event.finished === true || /^(ft|aet|pen|finished|final|ended|complete|completed)$/i.test(String(event.status ?? ""));
   const status = live ? "live" : finished ? "finished" : String(event.status ?? "upcoming");
