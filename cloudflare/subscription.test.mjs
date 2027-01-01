@@ -158,7 +158,7 @@ await post("/sub/start", { install_id: ID, email: "ada@example.com", recurring: 
 assert.equal(initBody.plan, "PLN_x");
 
 // 9b. duration-based checkout charges the selected existing Premium plan.
-const ID4 = "1234567890abcdef1234567890abcdef";
+const ID4 = "fedcba0987654321fedcba0987654321";
 j = await (await post("/sub/start", {
   install_id: ID4, email: "plan@example.com", days: 7, recurring: false
 })).json();
