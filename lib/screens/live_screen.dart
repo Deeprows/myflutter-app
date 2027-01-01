@@ -682,14 +682,31 @@ class _LiveScreenState extends State<LiveScreen> {
         // Fail open: a moderation service outage must not remove streams.
       }
     }
-    final manualStreams = f.manualStreams;
+    bool validStreamUrl(String value) {
+      final uri = Uri.tryParse(value.trim());
+      return uri != null &&
+          (uri.scheme == 'http' || uri.scheme == 'https') &&
+          uri.host.isNotEmpty;
+    }
+
+    // Keep only structurally valid URLs. Playback failures are handled by
+    // PlayerScreen's automatic failover to the next available source.
+    visibleMatchChannels = visibleMatchChannels
+        .where((channel) => validStreamUrl(channel.url))
+        .toList();
+    final manualStreams = f.manualStreams
+        .where((stream) => validStreamUrl(stream.url))
+        .toList();
+
     // FlyEmbed's fixture URL is itself the API channel, so do not let it
-    // bypass moderation when the admin hides that channel.
+    // bypass moderation when the admin hides that channel. Manual channels
+    // always get first priority, followed by provider channels and fallbacks.
     final fallbackFixtureUrl = f.id.startsWith('flyembed:') ? '' : f.url.trim();
-    final firstUrl = visibleMatchChannels.isNotEmpty
-        ? visibleMatchChannels.first.url
-        : (fallbackFixtureUrl.isNotEmpty ? fallbackFixtureUrl :
-            (manualStreams.isNotEmpty ? manualStreams.first.url : ''));
+    final firstUrl = manualStreams.isNotEmpty
+        ? manualStreams.first.url
+        : (visibleMatchChannels.isNotEmpty
+            ? visibleMatchChannels.first.url
+            : (validStreamUrl(fallbackFixtureUrl) ? fallbackFixtureUrl : ''));
     if (firstUrl.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('No stream for this match yet'.tr)),
