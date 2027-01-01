@@ -133,6 +133,7 @@ export default {
         ),
         subscriptions: Boolean(env.DB),
         paystack: Boolean(env.PAYSTACK_SECRET_KEY),
+        paystack_webhook: Boolean(env.PAYSTACK_WEBHOOK_SECRET),
         fan_zone: Boolean(env.DB && env.GOOGLE_WEB_CLIENT_ID),
         ai_quota_admin: Boolean(env.DB && (env.ADMIN_TOKEN || env.STATS_TOKEN)),
         ai_quota_push: Boolean(env.DB && env.FIREBASE_SERVICE_ACCOUNT && env.AI_QUOTA_ADMIN_EMAIL),
