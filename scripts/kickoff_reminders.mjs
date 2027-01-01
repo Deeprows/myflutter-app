@@ -141,13 +141,15 @@ async function tick(fixtures) {
 async function main() {
   const end = Date.now() + LOOP_MINUTES * 60000;
   let fixtures = readFixtures(true);
-  const upcoming = fixtures.filter((f) => f.kickoffMs > Date.now() - 90000).sort((a, b) => a.kickoffMs - b.kickoffMs)[0];
+  const upcoming = fixtures.filter((f) => f.live || f.kickoffMs > Date.now() - 90000).sort((a, b) => a.live === b.live ? a.kickoffMs - b.kickoffMs : a.live ? -1 : 1)[0];
   console.log(`${fixtures.length} valid fixture(s) in ${FILE}.` + (upcoming
     ? ` Next: ${upcoming.home} vs ${upcoming.away} in ${Math.round((upcoming.kickoffMs - Date.now()) / 60000)} min.`
     : " None upcoming."));
 
   const relevant = (list, now) =>
-    list.filter((f) => f.kickoffMs > now - 90000 && f.kickoffMs < end + 5 * 60000);
+    list.filter((f) => f.live
+      ? f.kickoffMs > now - 12 * 60 * 60 * 1000
+      : f.kickoffMs > now - 90000 && f.kickoffMs < end + 5 * 60000);
 
   if (!relevant(fixtures, Date.now()).length) {
     console.log("No fixture kicks off soon. Nothing to do.");
