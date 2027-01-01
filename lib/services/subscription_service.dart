@@ -789,6 +789,7 @@ class SubscriptionService extends ChangeNotifier {
     required String email,
     required bool recurring,
     String period = 'month',
+    int? days,
     List<String> channels = const [],
   }) async {
     final id = accountId;
@@ -806,6 +807,7 @@ class SubscriptionService extends ChangeNotifier {
             'email': email,
             'recurring': recurring,
             'period': period,
+            if (days != null) 'days': days,
             if (channels.isNotEmpty) 'channels': channels,
           }),
         ),
