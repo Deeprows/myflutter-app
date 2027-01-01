@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
@@ -14,11 +16,13 @@ class PaystackCheckoutScreen extends StatefulWidget {
 
   /// Address prefix that means "payment finished" (the Worker's /sub/done).
   final String doneUrlPrefix;
+  final Future<bool> Function()? onPaymentConfirmed;
 
   const PaystackCheckoutScreen({
     super.key,
     required this.url,
     required this.doneUrlPrefix,
+    this.onPaymentConfirmed,
   });
 
   @override
@@ -29,6 +33,8 @@ class _PaystackCheckoutScreenState extends State<PaystackCheckoutScreen> {
   late final WebViewController _wc;
   bool _loading = true;
   bool _finished = false;
+  bool _checkingPayment = false;
+  Timer? _paymentPoll;
 
   @override
   void initState() {
@@ -57,12 +63,39 @@ class _PaystackCheckoutScreenState extends State<PaystackCheckoutScreen> {
         },
       ))
       ..loadRequest(Uri.parse(widget.url));
+    // Bank transfers settle asynchronously. Check our server in the background
+    // so the hosted Paystack waiting screen can close as soon as payment lands.
+    if (widget.onPaymentConfirmed != null) {
+      _paymentPoll = Timer.periodic(
+        const Duration(seconds: 4),
+        (_) => _checkPayment(),
+      );
+    }
+  }
+
+  Future<void> _checkPayment() async {
+    if (_checkingPayment || _finished || !mounted) return;
+    _checkingPayment = true;
+    try {
+      if (await widget.onPaymentConfirmed?.call() == true) _finish();
+    } catch (_) {
+      // A temporary network issue should leave checkout open and retry later.
+    } finally {
+      _checkingPayment = false;
+    }
   }
 
   void _finish() {
     if (_finished || !mounted) return;
     _finished = true;
+    _paymentPoll?.cancel();
     Navigator.of(context).pop(true);
+  }
+
+  @override
+  void dispose() {
+    _paymentPoll?.cancel();
+    super.dispose();
   }
 
   @override
