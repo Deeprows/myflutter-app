@@ -64,7 +64,8 @@ const DB = {
 
 const worker = (await import("./worker.js")).default;
 const env = {
-  DB, PAYSTACK_SECRET_KEY: "sk_test", PAYSTACK_PLAN_CODE: "PLN_x", ADMIN_TOKEN: "adm",
+  DB, PAYSTACK_SECRET_KEY: "sk_test", PAYSTACK_WEBHOOK_SECRET: "whsec_test",
+  PAYSTACK_PLAN_CODE: "PLN_x", ADMIN_TOKEN: "adm",
   TELEGRAM_BOT_TOKEN: "bot_test_token", TELEGRAM_CHAT_ID: "-1001234567890"
 };
 const ctx = { waitUntil: (promise) => pendingNotifications.push(promise) };
@@ -155,6 +156,36 @@ assert.equal((await (await call(`/sub/status?install=${ID2}`)).json()).active, t
 // 9. recurring checkout sends the plan
 await post("/sub/start", { install_id: ID, email: "ada@example.com", recurring: true });
 assert.equal(initBody.plan, "PLN_x");
+
+// 9b. duration-based checkout charges the selected existing Premium plan.
+const ID4 = "1234567890abcdef1234567890abcdef";
+j = await (await post("/sub/start", {
+  install_id: ID4, email: "plan@example.com", days: 7, recurring: false
+})).json();
+assert.equal(initBody.amount, 70000);
+assert.equal(initBody.currency, "NGN");
+assert.equal(initBody.metadata.plan_days, 7);
+const durationReference = j.reference;
+j = await (await call(`/sub/verify?reference=${durationReference}`)).json();
+assert.equal(j.status, "success");
+assert.ok(j.expires_at - Date.now() > 6.9 * 86400000);
+assert.ok(j.expires_at - Date.now() < 7.1 * 86400000);
+
+// 9c. modern Paystack-Signature webhooks use timestamp + raw-body HMAC.
+const modernBody = JSON.stringify({ event: "charge.success", data: txs.get(ref1) });
+const timestamp = Math.floor(Date.now() / 1000);
+const modernHex = createHmac("sha512", "whsec_test")
+  .update(`${timestamp}.${modernBody}`).digest("hex");
+assert.equal((await call("/sub/webhook", {
+  method: "POST",
+  body: modernBody,
+  headers: { "paystack-signature": `t=${timestamp},v1=whk_test:${modernHex}` },
+})).status, 200);
+assert.equal((await call("/sub/webhook", {
+  method: "POST",
+  body: modernBody,
+  headers: { "paystack-signature": `t=${timestamp - 301},v1=whk_test:${modernHex}` },
+})).status, 401);
 
 // 10. admin: protected, grants days for WhatsApp payers, revokes with 0
 assert.equal((await call("/sub/admin?token=wrong")).status, 403);
