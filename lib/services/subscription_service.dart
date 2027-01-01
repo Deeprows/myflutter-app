@@ -135,6 +135,7 @@ class AdPlan {
 
   /// Shown until the Worker answers (or when it cannot be reached): naira only.
   static List<AdPlan> fallback() => const [
+        AdPlan(days: 1, priceNgn: 300, ngnDisplay: '₦300'),
         AdPlan(days: 7, priceNgn: 700, ngnDisplay: '₦700'),
         AdPlan(days: 14, priceNgn: 1200, ngnDisplay: '₦1,200'),
         AdPlan(days: 30, priceNgn: 2000, ngnDisplay: '₦2,000'),
