@@ -929,7 +929,7 @@ class _AdminPremiumMatchesScreenState extends State<AdminPremiumMatchesScreen> {
         items[key] = _PremiumMatchItem(key, f.title, f.league.isEmpty ? 'Fixtures JSON' : 'Fixtures JSON · ${f.league}');
       }
       for (final e in events) {
-        final kickoff = DateTime.fromMillisecondsSinceEpoch(e.kickoff * 1000, isUtc: true);
+        final kickoff = DateTime.fromMillisecondsSinceEpoch(e.kickoff > 1000000000000 ? e.kickoff : e.kickoff * 1000, isUtc: true);
         final key = _key(e.home, e.away, kickoff);
         items.putIfAbsent(key, () => _PremiumMatchItem(key, '${e.home} vs ${e.away}', 'Matchora Live API'));
       }
