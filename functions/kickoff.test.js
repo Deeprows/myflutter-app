@@ -33,7 +33,12 @@ g = dueGroups(fx, KICK - 4 * min - 30000);
 assert.equal(g[0].phase, "reminder");
 assert.equal(dueGroups(fx, KICK).at(0).phase, "kickoff");        // exactly at kick-off
 assert.equal(dueGroups(fx, KICK + 9 * min).at(0).phase, "kickoff");
-assert.equal(dueGroups(fx, KICK + 11 * min).length, 0);          // too late
+assert.equal(dueGroups(fx, KICK + 11 * min).length, 0);          // too late without a live provider flag
+
+// A Matchora live flag must still trigger the push if the fixture was imported late.
+const lateLive = normalizeFixtures([{ id: "hockey-1", home: "Home", away: "Away", kickoff: "2026-10-05T19:45:00Z", sport: "Hockey", live: true, status: "1P" }]);
+assert.equal(lateLive[0].live, true);
+assert.equal(dueGroups(lateLive, KICK + 30 * min)[0].phase, "kickoff");
 
 // message wording
 let m = buildMessage(dueGroups(fx, KICK - 5 * min)[0], KICK - 5 * min);
