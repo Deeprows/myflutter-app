@@ -1939,7 +1939,11 @@ class _PlayerScreenState extends State<PlayerScreen>
                   child: Center(child: SizedBox(width: 20, height: 20,
                     child: CircularProgressIndicator(strokeWidth: 2))),
                 ),
-              for (final game in _relatedBasketballMatches)
+              for (final game in _relatedBasketballMatches.where((game) {
+                final nowSeconds = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+                return !game.finished &&
+                    (game.live || game.kickoff > nowSeconds);
+              }))
                 _relatedMatchCard(
                   home: game.home,
                   away: game.away,
@@ -1955,7 +1959,8 @@ class _PlayerScreenState extends State<PlayerScreen>
                   live: game.live,
                   onTap: () => _openRelatedBasketball(game),
                 ),
-              for (final game in _relatedFootballMatches)
+              for (final game in _relatedFootballMatches.where(
+                  (game) => game.phaseAt(DateTime.now()) != MatchPhase.ended))
                 _relatedMatchCard(
                   home: game.home,
                   away: game.away,
