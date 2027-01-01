@@ -526,6 +526,8 @@ class _LiveScreenState extends State<LiveScreen> {
         scoreLeague: existing.scoreLeague,
         gender: existing.gender,
         goalPush: existing.goalPush,
+        status: existing.status.isNotEmpty ? existing.status : incoming.status,
+        sport: existing.sport.isNotEmpty ? existing.sport : incoming.sport,
       );
     }
     return merged;
