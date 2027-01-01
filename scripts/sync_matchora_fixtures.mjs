@@ -3,6 +3,12 @@
 import { readFile, writeFile } from "node:fs/promises";
 
 const FILE = "assets/data/fixtures.json";
+const ENDPOINTS_FILE = "assets/data/api_endpoints.json";
+const endpointConfig = JSON.parse(await readFile(ENDPOINTS_FILE, "utf8"));
+if (endpointConfig?.matchora?.scheduleEnabled === false) {
+  console.log("Matchora schedule sync is disabled by api_endpoints.json; fixtures.json was not changed.");
+  process.exit(0);
+}
 const API = (process.env.MATCHORA_SCHEDULE_URL || "https://matchora.st/api/v1/schedule").replace(/\/$/, "");
 const WAT_MS = 60 * 60 * 1000;
 const now = Date.now();
