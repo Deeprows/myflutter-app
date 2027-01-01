@@ -155,16 +155,26 @@ class _PlayerScreenState extends State<PlayerScreen>
   }
 
   late final List<({String url, String? ref, String? ua, String name})> _entries = () {
-    final out = <({String url, String? ref, String? ua, String name})>[
-      (url: widget.url, ref: widget.referer, ua: widget.userAgent, name: 'Main stream'),
-    ];
+    final out = <({String url, String? ref, String? ua, String name})>[];
     void add(String? u, {String? ref, String? ua, String? name}) {
       final t = (u ?? '').trim();
-      if (t.isEmpty || out.any((e) => e.url.trim() == t)) return;
-      final host = Uri.tryParse(t)?.host.replaceFirst('www.', '') ?? '';
-      out.add((url: u!, ref: ref, ua: ua, name: _displayChannelName((name ?? (host.isEmpty ? 'Alternative channel' : host)).trim())));
+      final uri = Uri.tryParse(t);
+      if (uri == null ||
+          (uri.scheme != 'http' && uri.scheme != 'https') ||
+          uri.host.isEmpty ||
+          out.any((e) => e.url.trim() == t)) return;
+      final host = uri.host.replaceFirst('www.', '');
+      out.add((url: t, ref: ref, ua: ua, name: _displayChannelName((name ?? (host.isEmpty ? 'Alternative channel' : host)).trim())));
     }
 
+    // Manually configured match channels are deliberately first so they are
+    // selected for initial playback and appear first in every channel picker.
+    for (final stream in widget.manualStreams) {
+      add(stream.url, name: stream.name);
+    }
+
+    // Then add provider streams and the fixture's own primary/backup URLs.
+    add(widget.url, ref: widget.referer, ua: widget.userAgent, name: 'Main stream');
     add(widget.altUrl, ref: widget.altReferer, ua: widget.altUserAgent, name: 'Stream 2');
     for (var i = 0; i < widget.moreUrls.length; i++) {
       add(widget.moreUrls[i], name: 'Stream ' + (i + 3).toString());
@@ -174,9 +184,6 @@ class _PlayerScreenState extends State<PlayerScreen>
     }
     for (final channel in widget.matchoraChannels) {
       add(channel.url, ref: channel.referer ?? 'https://matchora.pro/', name: channel.name);
-    }
-    for (final stream in widget.manualStreams) {
-      add(stream.url, name: stream.name);
     }
     return out;
   }();
