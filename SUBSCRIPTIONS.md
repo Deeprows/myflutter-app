@@ -1,4 +1,4 @@
-# Free & Premium (manual payment; Paystack coming soon)
+# Free & Premium (Paystack online checkout + manual payment)
 
 On start the app shows a plans page.
 
@@ -17,26 +17,65 @@ On start the app shows a plans page.
   /sub/admin. The grant now issues
   the Premium Decoder number in the admin confirmation, which users can enter
   on the EXE / Android TV. The helpline is **+234 704 162 9630**.
-* **Paystack** is shown as **Coming Soon** and no checkout or payment
-  verification action is exposed until its setup is ready.
+* **Paystack online payment** - users select the same 7, 14, 30, 60, 90,
+  180 or 365-day plan, then pay securely by card, bank transfer or USSD.
+  The Worker initializes the transaction in NGN, verifies it directly with
+  Paystack, and credits exactly the selected duration once. The app checks
+  the returned reference even if the checkout window is closed.
 
 Premium people skip the plans page and go straight into the app.
 
 ## How it works
 
 ```
+App -> Paystack /sub/start -> hosted checkout -> /sub/verify + webhook -> D1 Premium
 App -> WhatsApp receipt + account ID -> admin /sub/admin grant -> D1 Premium
 EXE / Android TV -> WhatsApp receipt + device ID -> admin /sub/admin grant
-Admin grant -> server-issued Decoder number -> /receiver/decoder/validate
+Admin grant / verified Paystack payment -> server-issued Decoder number -> /receiver/decoder/validate
 Movie actions -> /sub/movie-access or /receiver/movie-access -> D1 trial usage
 Paystack /sub/start and /sub/verify remain dormant until checkout is configured.
 ```
 
 The app and receiver load the same duration-based Premium prices and local
-currency estimates from /sub/ad-plans. Both show the same OPay and USDT TRC20
-payment accounts from assets/data/payment_accounts.json. After manual payment
-is confirmed, the admin grants the selected number of days; renewals stack on
-the remaining time. Paystack is labelled Coming Soon in both interfaces.
+currency estimates from /sub/ad-plans. Manual payment remains available with
+OPay and USDT TRC20. Paystack checkout is charged in NGN using the selected
+duration's server-side price; the local-currency amount is an estimate only.
+Renewals stack on the remaining Premium time. The app's checkout screen is
+enabled once the Worker secret is configured and the Worker code is deployed.
+
+## Paystack test-mode setup
+
+The Paystack checkout code is in the Worker and the app. To activate test
+payments without exposing credentials:
+
+1. In the Paystack Dashboard, switch to **Test Mode** and copy the **Test
+   Secret Key**. It must start with `sk_test_`.
+2. In Cloudflare, open Workers & Pages > `deeprowss-feed` > Settings >
+   Variables and Secrets. Add `PAYSTACK_SECRET_KEY` as a **Secret** using
+   that test secret key. Never add it to GitHub, Flutter assets, or
+   `api_endpoints.json`.
+3. Keep the existing D1 binding named `DB`. The Worker health endpoint must
+   report both `subscriptions:true` and `paystack:true`.
+4. Deploy the latest `cloudflare/worker.js` to `deeprowss-feed`. GitHub
+   commits do not automatically deploy this Worker.
+5. In Paystack Test Mode > Developers > API Configuration / Webhooks, set the
+   webhook URL to
+   `https://deeprowss-feed.deeprows.workers.dev/sub/webhook`.
+6. Generate a Test Mode webhook signing secret (`whsec_...`) and add it in
+   Cloudflare as the optional `PAYSTACK_WEBHOOK_SECRET` secret. The Worker
+   also supports the legacy `x-paystack-signature` while that header is sent.
+7. Open the app, sign in with Google, choose one of the seven durations, and
+   tap **Pay securely with Paystack**. Use Paystack's test payment details;
+   no real money moves in Test Mode. Confirm that the Worker health check is
+   green and the app shows Premium only after server verification.
+
+For a successful test card, Paystack currently documents
+`4084 0840 8408 4081`, CVV `408`, and any future expiry date. Use only in
+Test Mode. See [Paystack test payments](https://paystack.com/docs/v2/developer-tools/integration/test-payments/).
+
+The test and live keys and webhook signing secrets are different. Do not switch
+to live mode until test checkout, verification, webhook delivery, and Premium
+activation have all been confirmed.
 
 ## Manual payment setup (Paystack is not required)
 
