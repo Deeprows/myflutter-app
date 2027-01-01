@@ -507,7 +507,7 @@ html.tv .gate-left,html.desktop-app .gate-left{border-bottom:0;border-right:1px 
     const email = String($('gatePayEmail') && $('gatePayEmail').value || '').trim().toLowerCase();
     const status = $('gateStatus');
     const button = $('gatePayNow');
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/.test(email)) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
       if (status) status.textContent = 'Enter a valid e-mail address for your Paystack receipt.';
       return;
     }
