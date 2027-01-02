@@ -119,7 +119,7 @@
     "altUrl2": "",
     "altUrl3": "",
     "homeLogo": "https://media.api-sports.io/football/teams/40.png",
-    "awayLogo": "https://media.api-sports.io/football/teams/134.png",
+    "awayLogo": "https://media.api-sports.io/football/teams/1346.png",
     "goalPush": true,
     "manualStreams": [],
     "homeId": 40,
@@ -193,7 +193,9 @@
     "goalPush": true,
     "manualStreams": [],
     "homeId": 728,
-    "awayId": 530
+    "awayId": 530,
+    "homeLogo": "https://media.api-sports.io/football/teams/728.png",
+    "awayLogo": "https://media.api-sports.io/football/teams/530.png"
   },
   {
     "id": "20270102-09",
@@ -209,7 +211,9 @@
     "goalPush": true,
     "manualStreams": [],
     "homeId": 539,
-    "awayId": 532
+    "awayId": 532,
+    "homeLogo": "https://media.api-sports.io/football/teams/539.png",
+    "awayLogo": "https://media.api-sports.io/football/teams/532.png"
   },
   {
     "id": "20270102-10",
@@ -225,7 +229,9 @@
     "goalPush": true,
     "manualStreams": [],
     "homeId": 548,
-    "awayId": 727
+    "awayId": 727,
+    "homeLogo": "https://media.api-sports.io/football/teams/548.png",
+    "awayLogo": "https://media.api-sports.io/football/teams/727.png"
   },
   {
     "id": "20270102-11",
@@ -241,7 +247,9 @@
     "goalPush": true,
     "manualStreams": [],
     "homeId": 540,
-    "awayId": 529
+    "awayId": 529,
+    "homeLogo": "https://media.api-sports.io/football/teams/540.png",
+    "awayLogo": "https://media.api-sports.io/football/teams/529.png"
   },
   {
     "id": "20270102-12",
@@ -257,7 +265,9 @@
     "goalPush": true,
     "manualStreams": [],
     "homeId": 490,
-    "awayId": 495
+    "awayId": 495,
+    "homeLogo": "https://media.api-sports.io/football/teams/490.png",
+    "awayLogo": "https://media.api-sports.io/football/teams/495.png"
   },
   {
     "id": "20270102-13",
@@ -273,7 +283,9 @@
     "goalPush": true,
     "manualStreams": [],
     "homeId": 502,
-    "awayId": 487
+    "awayId": 487,
+    "homeLogo": "https://media.api-sports.io/football/teams/502.png",
+    "awayLogo": "https://media.api-sports.io/football/teams/487.png"
   },
   {
     "id": "20270102-14",
@@ -289,7 +301,9 @@
     "goalPush": true,
     "manualStreams": [],
     "homeId": 503,
-    "awayId": 517
+    "awayId": 517,
+    "homeLogo": "https://media.api-sports.io/football/teams/503.png",
+    "awayLogo": "https://media.api-sports.io/football/teams/517.png"
   },
   {
     "id": "20270102-15",
@@ -305,7 +319,9 @@
     "goalPush": true,
     "manualStreams": [],
     "homeId": 497,
-    "awayId": 512
+    "awayId": 512,
+    "homeLogo": "https://media.api-sports.io/football/teams/497.png",
+    "awayLogo": "https://media.api-sports.io/football/teams/512.png"
   },
   {
     "id": "20270102-16",
@@ -321,7 +337,9 @@
     "goalPush": true,
     "manualStreams": [],
     "homeId": 1579,
-    "awayId": 489
+    "awayId": 489,
+    "homeLogo": "https://media.api-sports.io/football/teams/1579.png",
+    "awayLogo": "https://media.api-sports.io/football/teams/489.png"
   },
   {
     "id": "20270102-17",
@@ -337,7 +355,9 @@
     "goalPush": true,
     "manualStreams": [],
     "homeId": 106,
-    "awayId": 81
+    "awayId": 81,
+    "homeLogo": "https://media.api-sports.io/football/teams/106.png",
+    "awayLogo": "https://media.api-sports.io/football/teams/81.png"
   },
   {
     "id": "20270102-18",
@@ -353,7 +373,9 @@
     "goalPush": true,
     "manualStreams": [],
     "homeId": 91,
-    "awayId": 84
+    "awayId": 84,
+    "homeLogo": "https://media.api-sports.io/football/teams/91.png",
+    "awayLogo": "https://media.api-sports.io/football/teams/84.png"
   },
   {
     "id": "20270102-19",
@@ -369,7 +391,9 @@
     "goalPush": true,
     "manualStreams": [],
     "homeId": 97,
-    "awayId": 108
+    "awayId": 108,
+    "homeLogo": "https://media.api-sports.io/football/teams/97.png",
+    "awayLogo": "https://media.api-sports.io/football/teams/108.png"
   },
   {
     "id": "20270102-20",
@@ -385,7 +409,9 @@
     "goalPush": true,
     "manualStreams": [],
     "homeId": 96,
-    "awayId": 77
+    "awayId": 77,
+    "homeLogo": "https://media.api-sports.io/football/teams/96.png",
+    "awayLogo": "https://media.api-sports.io/football/teams/77.png"
   },
   {
     "id": "20270102-21",
@@ -401,6 +427,8 @@
     "goalPush": true,
     "manualStreams": [],
     "homeId": 110,
-    "awayId": 94
+    "awayId": 94,
+    "homeLogo": "https://media.api-sports.io/football/teams/110.png",
+    "awayLogo": "https://media.api-sports.io/football/teams/94.png"
   }
 ]
