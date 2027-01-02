@@ -13,7 +13,9 @@
     "goalPush": true,
     "manualStreams": [],
     "homeLogo": "https://media.api-sports.io/football/teams/2939.png",
-    "awayLogo": "https://media.api-sports.io/football/teams/2932.png"
+    "awayLogo": "https://media.api-sports.io/football/teams/2932.png",
+    "homeId": 2939,
+    "awayId": 2932
   },
   {
     "id": "20270101-02",
@@ -29,7 +31,9 @@
     "homeLogo": "https://media.api-sports.io/football/teams/44.png",
     "awayLogo": "https://media.api-sports.io/football/teams/62.png",
     "goalPush": true,
-    "manualStreams": []
+    "manualStreams": [],
+    "homeId": 44,
+    "awayId": 62
   },
   {
     "id": "20270101-01",
@@ -45,7 +49,9 @@
     "homeLogo": "https://media.api-sports.io/football/teams/63.png",
     "awayLogo": "https://media.api-sports.io/football/teams/45.png",
     "goalPush": true,
-    "manualStreams": []
+    "manualStreams": [],
+    "homeId": 63,
+    "awayId": 45
   },
   {
     "id": "20270102-01",
@@ -61,7 +67,9 @@
     "homeLogo": "https://media.api-sports.io/football/teams/51.png",
     "awayLogo": "https://media.api-sports.io/football/teams/33.png",
     "goalPush": true,
-    "manualStreams": []
+    "manualStreams": [],
+    "homeId": 51,
+    "awayId": 33
   },
   {
     "id": "20270102-02",
@@ -77,7 +85,9 @@
     "homeLogo": "https://media.api-sports.io/football/teams/42.png",
     "awayLogo": "https://media.api-sports.io/football/teams/57.png",
     "goalPush": true,
-    "manualStreams": []
+    "manualStreams": [],
+    "homeId": 42,
+    "awayId": 57
   },
   {
     "id": "20270102-03",
@@ -93,7 +103,9 @@
     "homeLogo": "https://media.api-sports.io/football/teams/55.png",
     "awayLogo": "https://media.api-sports.io/football/teams/52.png",
     "goalPush": true,
-    "manualStreams": []
+    "manualStreams": [],
+    "homeId": 55,
+    "awayId": 52
   },
   {
     "id": "20270102-04",
@@ -109,7 +121,9 @@
     "homeLogo": "https://media.api-sports.io/football/teams/40.png",
     "awayLogo": "https://media.api-sports.io/football/teams/134.png",
     "goalPush": true,
-    "manualStreams": []
+    "manualStreams": [],
+    "homeId": 40,
+    "awayId": 1346
   },
   {
     "id": "20270102-05",
@@ -125,7 +139,9 @@
     "homeLogo": "https://media.api-sports.io/football/teams/65.png",
     "awayLogo": "https://media.api-sports.io/football/teams/36.png",
     "goalPush": true,
-    "manualStreams": []
+    "manualStreams": [],
+    "homeId": 65,
+    "awayId": 36
   },
   {
     "id": "20270102-06",
@@ -141,7 +157,9 @@
     "homeLogo": "https://media.api-sports.io/football/teams/746.png",
     "awayLogo": "https://media.api-sports.io/football/teams/64.png",
     "goalPush": true,
-    "manualStreams": []
+    "manualStreams": [],
+    "homeId": 746,
+    "awayId": 64
   },
   {
     "id": "20270102-07",
@@ -157,7 +175,9 @@
     "homeLogo": "https://media.api-sports.io/football/teams/35.png",
     "awayLogo": "https://media.api-sports.io/football/teams/66.png",
     "goalPush": true,
-    "manualStreams": []
+    "manualStreams": [],
+    "homeId": 35,
+    "awayId": 66
   },
   {
     "id": "20270102-08",
@@ -171,7 +191,9 @@
     "altUrl2": "",
     "altUrl3": "",
     "goalPush": true,
-    "manualStreams": []
+    "manualStreams": [],
+    "homeId": 728,
+    "awayId": 530
   },
   {
     "id": "20270102-09",
@@ -185,7 +207,9 @@
     "altUrl2": "",
     "altUrl3": "",
     "goalPush": true,
-    "manualStreams": []
+    "manualStreams": [],
+    "homeId": 539,
+    "awayId": 532
   },
   {
     "id": "20270102-10",
@@ -199,7 +223,9 @@
     "altUrl2": "",
     "altUrl3": "",
     "goalPush": true,
-    "manualStreams": []
+    "manualStreams": [],
+    "homeId": 548,
+    "awayId": 727
   },
   {
     "id": "20270102-11",
@@ -213,7 +239,9 @@
     "altUrl2": "",
     "altUrl3": "",
     "goalPush": true,
-    "manualStreams": []
+    "manualStreams": [],
+    "homeId": 540,
+    "awayId": 529
   },
   {
     "id": "20270102-12",
@@ -227,7 +255,9 @@
     "altUrl2": "",
     "altUrl3": "",
     "goalPush": true,
-    "manualStreams": []
+    "manualStreams": [],
+    "homeId": 490,
+    "awayId": 495
   },
   {
     "id": "20270102-13",
@@ -241,7 +271,9 @@
     "altUrl2": "",
     "altUrl3": "",
     "goalPush": true,
-    "manualStreams": []
+    "manualStreams": [],
+    "homeId": 502,
+    "awayId": 487
   },
   {
     "id": "20270102-14",
@@ -255,7 +287,9 @@
     "altUrl2": "",
     "altUrl3": "",
     "goalPush": true,
-    "manualStreams": []
+    "manualStreams": [],
+    "homeId": 503,
+    "awayId": 517
   },
   {
     "id": "20270102-15",
@@ -269,7 +303,9 @@
     "altUrl2": "",
     "altUrl3": "",
     "goalPush": true,
-    "manualStreams": []
+    "manualStreams": [],
+    "homeId": 497,
+    "awayId": 512
   },
   {
     "id": "20270102-16",
@@ -283,7 +319,9 @@
     "altUrl2": "",
     "altUrl3": "",
     "goalPush": true,
-    "manualStreams": []
+    "manualStreams": [],
+    "homeId": 1579,
+    "awayId": 489
   },
   {
     "id": "20270102-17",
@@ -297,7 +335,9 @@
     "altUrl2": "",
     "altUrl3": "",
     "goalPush": true,
-    "manualStreams": []
+    "manualStreams": [],
+    "homeId": 106,
+    "awayId": 81
   },
   {
     "id": "20270102-18",
@@ -311,7 +351,9 @@
     "altUrl2": "",
     "altUrl3": "",
     "goalPush": true,
-    "manualStreams": []
+    "manualStreams": [],
+    "homeId": 91,
+    "awayId": 84
   },
   {
     "id": "20270102-19",
@@ -325,7 +367,9 @@
     "altUrl2": "",
     "altUrl3": "",
     "goalPush": true,
-    "manualStreams": []
+    "manualStreams": [],
+    "homeId": 97,
+    "awayId": 108
   },
   {
     "id": "20270102-20",
@@ -339,7 +383,9 @@
     "altUrl2": "",
     "altUrl3": "",
     "goalPush": true,
-    "manualStreams": []
+    "manualStreams": [],
+    "homeId": 96,
+    "awayId": 77
   },
   {
     "id": "20270102-21",
@@ -353,6 +399,8 @@
     "altUrl2": "",
     "altUrl3": "",
     "goalPush": true,
-    "manualStreams": []
+    "manualStreams": [],
+    "homeId": 110,
+    "awayId": 94
   }
 ]
